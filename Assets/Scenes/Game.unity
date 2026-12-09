@@ -200,19 +200,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 71013547}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 2090463949}
-        m_TargetAssemblyTypeName: ShopManager, Assembly-CSharp
-        m_MethodName: BuyFireRate
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &71013547
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -332,19 +320,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 98374489}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 2090463949}
-        m_TargetAssemblyTypeName: ShopManager, Assembly-CSharp
-        m_MethodName: BuySpeed
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &98374489
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2425,7 +2401,6 @@ GameObject:
   - component: {fileID: 672883917}
   - component: {fileID: 672883918}
   - component: {fileID: 672883919}
-  - component: {fileID: 672883920}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -2644,18 +2619,6 @@ MonoBehaviour:
   maxLives: 3
   invulnerableWhileDashing: 1
   invulnerabilityTime: 1.2
---- !u!114 &672883920
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 672883912}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 984f610cc3d9bea058b4fce2d02dc19a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChefApplier
 --- !u!1 &818977905
 GameObject:
   m_ObjectHideFlags: 0
@@ -3629,7 +3592,6 @@ GameObject:
   m_Component:
   - component: {fileID: 2090463947}
   - component: {fileID: 2090463948}
-  - component: {fileID: 2090463949}
   - component: {fileID: 2090463951}
   m_Layer: 0
   m_Name: GameManager
@@ -3673,35 +3635,6 @@ MonoBehaviour:
   maxComboMultiplier: 3
   waveBonusPerWave: 40
   flawlessFactor: 2
---- !u!114 &2090463949
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2090463946}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9207b5ab07f37d1bea9b4d34d31e3809, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ShopManager
-  panel: {fileID: 0}
-  isOpen: 0
-  movement: {fileID: 672883917}
-  shooting: {fileID: 672883918}
-  health: {fileID: 672883919}
-  damageText: {fileID: 0}
-  speedText: {fileID: 0}
-  fireRateText: {fileID: 0}
-  healText: {fileID: 0}
-  dashCooldownText: {fileID: 0}
-  damageCost: 40
-  speedCost: 30
-  fireRateCost: 40
-  dashCooldownCost: 50
-  healCost: 60
-  maxLifeCost: 150
-  rerollCost: 60
 --- !u!114 &2090463951
 MonoBehaviour:
   m_ObjectHideFlags: 0

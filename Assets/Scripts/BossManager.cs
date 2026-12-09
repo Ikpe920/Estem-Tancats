@@ -17,7 +17,6 @@ public class BossManager : MonoBehaviour
     public TextMeshProUGUI healthBarName;
 
     private Enemy currentBoss;
-    private int bossMaxHealth;
 
     void Start()
     {
@@ -216,7 +215,6 @@ public class BossManager : MonoBehaviour
 
     // la segona barra (quan hi ha dos caps alhora): una còpia de la primera, a sota
     private Enemy secondBoss;
-    private int secondMax;
     private GameObject bar2;
     private Slider slider2;
     private TextMeshProUGUI name2;
@@ -240,7 +238,6 @@ public class BossManager : MonoBehaviour
             if (slider2 != null && slider2.fillRect != null) fill2 = slider2.fillRect.GetComponent<Image>();
         }
         secondBoss = boss;
-        secondMax = Mathf.Max(1, boss.maxHealth);
         if (name2 != null) name2.text = bossName;
         if (fill2 != null) fill2.color = Color.Lerp(color, Color.white, 0.25f);
         if (slider2 != null) slider2.value = 1f;
@@ -258,7 +255,6 @@ public class BossManager : MonoBehaviour
             return;
         }
         currentBoss = boss;
-        bossMaxHealth = boss.maxHealth;
         healthBarName.text = bossName;
         healthSlider.value = 1f;
         healthBarRoot.SetActive(true);
@@ -313,7 +309,7 @@ public class BossManager : MonoBehaviour
         {
             bool alive2 = secondBoss != null && !secondBoss.IsDead;
             if (bar2.activeSelf != alive2) bar2.SetActive(alive2);
-            if (alive2 && slider2 != null) slider2.value = (float)secondBoss.CurrentHealth / secondMax;
+            if (alive2 && slider2 != null) slider2.value = (float)secondBoss.CurrentHealth / Mathf.Max(1, secondBoss.MaxHealth); // la vida màxima d'ara (dos caps alhora: el WaveSpawner la rebaixa després de crear-los)
             if (!alive2) secondBoss = null;
         }
 
@@ -336,6 +332,6 @@ public class BossManager : MonoBehaviour
             return;
         }
 
-        healthSlider.value = (float)currentBoss.CurrentHealth / bossMaxHealth;
+        healthSlider.value = (float)currentBoss.CurrentHealth / Mathf.Max(1, currentBoss.MaxHealth);
     }
 }

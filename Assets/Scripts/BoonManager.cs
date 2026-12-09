@@ -487,6 +487,10 @@ public class BoonManager : MonoBehaviour
     private bool offering;
     private string offerTitle;
 
+    // s'està triant un plat (o n'hi ha un de pendent per pujar de nivell): el WaveSpawner s'espera abans
+    // d'obrir una altra pantalla (la presentació d'un cap, el canvi de sala), perquè no es trepitgin
+    public bool Busy => offering || (xpMode && pendingLevels > 0 && !PlayerHealth.IsDying);
+
     // mode de prova: puja 'n' nivells de cop (les cartes surten una darrere l'altra, com si fos jugant)
     public void DebugLevelUp(int n)
     {
@@ -551,6 +555,7 @@ public class BoonManager : MonoBehaviour
         const float dur = 1.1f;
         for (float k = 0f; k < dur; k += Time.unscaledDeltaTime)
         {
+            if (PlayerHealth.IsDying) { Destroy(go); yield break; } // la càmera lenta de la mort mana
             if (PauseMenu.IsOpen) { yield return null; continue; }
             float p = k / dur;
             // el joc es va alentint fins gairebé aturar-se
