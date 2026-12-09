@@ -172,6 +172,7 @@ public class RegenHeal : MonoBehaviour
 
     void Update()
     {
+        if (!DishUtil.Active) return; // ni en pausa ni mentre el xef cau
         if (health == null || health.CurrentLives >= health.maxLives) { timer = 0f; return; }
         timer += Time.deltaTime;
         if (timer < every) return;

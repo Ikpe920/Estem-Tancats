@@ -270,6 +270,8 @@ public class WaveSpawner : MonoBehaviour
             if (actManager != null)
                 yield return StartCoroutine(actManager.ShowRoundComplete(currentWave));
             yield return new WaitForSeconds(0.4f);
+            // a l'última onada, primer s'acaba de triar el plat pendent (no es barreja amb la pregunta final)
+            if (finalWave > 0 && currentWave >= finalWave) yield return WaitForDishes();
 
             // el repte del dia: en acabar la 15a onada, guanyes
             if (DailyChallenge.Active && !BossRush.Active && currentWave >= finalWave)
