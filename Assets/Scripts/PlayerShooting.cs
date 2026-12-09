@@ -227,6 +227,7 @@ public class PlayerShooting : MonoBehaviour
     // 'clean': un tret net, sense explosions, perforació ni rebots (els ganivets del pernil)
     void FireExtra(float angle, Sprite sprite = null, bool clean = false)
     {
+        if (projectilePrefabs == null || projectilePrefabs.Length == 0) return;
         Vector2 dir = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
         GameObject prefab = projectilePrefabs[Random.Range(0, projectilePrefabs.Length)];
         Projectile proj = Projectile.Get(prefab, (Vector2)transform.position + dir * spawnOffset, Quaternion.Euler(0f, 0f, angle));

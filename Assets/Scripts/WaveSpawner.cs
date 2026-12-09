@@ -205,6 +205,7 @@ public class WaveSpawner : MonoBehaviour
                 int actNumber = (actManager != null ? actManager.currentAct : 0) + 1;
                 string bossTag = BossRush.Active ? "— " + BossRush.Name(BossRush.Variant) + " · PLAT " + currentWave + " DE " + BossRush.Bosses + " —"
                                : endless && actManager != null ? "— HORES EXTRES · " + ActManager.Clock(actManager.Hour) + " · ONADA " + currentWave + " —" : null;
+                yield return WaitForDishes(); // si s'està triant un plat, la presentació espera
                 for (int k = 0; k < infos.Count; k++)
                 {
                     // fent hores extres (o al menú del xef) tornen enfurismats
@@ -269,6 +270,8 @@ public class WaveSpawner : MonoBehaviour
             if (actManager != null)
                 yield return StartCoroutine(actManager.ShowRoundComplete(currentWave));
             yield return new WaitForSeconds(0.4f);
+            // a l'última onada, primer s'acaba de triar el plat pendent (no es barreja amb la pregunta final)
+            if (finalWave > 0 && currentWave >= finalWave) yield return WaitForDishes();
 
             // el repte del dia: en acabar la 15a onada, guanyes
             if (DailyChallenge.Active && !BossRush.Active && currentWave >= finalWave)
@@ -323,7 +326,10 @@ public class WaveSpawner : MonoBehaviour
 
             // canvi d'escenari: quan l'onada del cap acaba, passem a la sala següent
             if (isBossWave && actManager != null)
+            {
+                yield return WaitForDishes();
                 yield return StartCoroutine(actManager.TransitionToNextAct());
+            }
 
             // (si els plats no van per experiència: 3 opcions a triar entre onades, com abans)
             if (boonManager != null && boonManager.ShouldOffer(currentWave))
@@ -331,6 +337,12 @@ public class WaveSpawner : MonoBehaviour
 
             yield return new WaitForSeconds(timeBetweenWaves);
         }
+    }
+
+    // espera que s'acabi de triar el plat (pujar de nivell o cofre) abans d'obrir una altra pantalla
+    IEnumerator WaitForDishes()
+    {
+        while (boonManager != null && boonManager.Busy) yield return null;
     }
 
     // espera que no quedi cap client. Si algun surt de l'arena el tornem a dins, i si l'onada
@@ -730,6 +742,7 @@ public class WaveSpawner : MonoBehaviour
         AudioManager.SetBossMusic(true);
         BossInfo ghost = GhostInfo();
         int actNumber = (actManager != null ? actManager.currentAct : 0) + 1;
+        yield return WaitForDishes();
         yield return StartCoroutine(BossIntroScreen.Play(ghost, ghost.sprite, actNumber, currentWave, "— CAP SECRET · LES RECEPTES L'HAN DESPERTAT —"));
         SpawnBoss(ghost);
         yield return StartCoroutine(WaitForWaveCleared());

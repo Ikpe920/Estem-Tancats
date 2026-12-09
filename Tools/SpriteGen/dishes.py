@@ -149,6 +149,26 @@ def sopa():
     return [b, broth, galets, steam]
 
 
+def cullera():
+    # el plat de cullera de les postres (cura un cor): un bol de crema de verdures amb la cullera dins
+    b = bowl((236, 230, 214))
+    crema = Part((150, 196, 92), None, outline=False).ellipse(32, 40, 18, 4.5)
+    herba = Part((96, 150, 60), None, outline=False)
+    for (x, y) in ((26, 40), (35, 39), (39, 41)):
+        herba.put(x, y)
+        herba.put(x + 1, y)
+    spoon = Part((214, 216, 226), (150, 152, 166))
+    spoon.ellipse(41, 38, 3.2, 2.2)
+    for t in range(13):
+        spoon.put(43 + t * 0.75, 37 - t * 1.25)
+        spoon.put(44 + t * 0.75, 37 - t * 1.25)
+    steam = Part((250, 250, 250), None, outline=False)
+    for x0 in (25, 32):
+        for t in range(9):
+            steam.put(x0 + math.sin(t * 0.9) * 1.6, 32 - t * 1.6)
+    return [b, crema, herba, spoon, steam]
+
+
 def pastis_nata():
     ps = plate(cy=50, rx=24, ry=8)
     cake = Part((245, 225, 190), (210, 180, 140))
@@ -271,6 +291,7 @@ DISHES = {
     'bombes_de_la_barceloneta': bombes,
     'fuet': fuet,
     'truita_de_patates': truita,
+    'plat_de_cullera': cullera,
 }
 
 
