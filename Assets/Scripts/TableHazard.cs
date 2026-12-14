@@ -39,10 +39,32 @@ public class TableHazard : MonoBehaviour
             if (respawnAt[i] == 0f) respawnAt[i] = Time.time + 15f;
             else if (Time.time >= respawnAt[i])
             {
+                // si hi ha algú just on ha de sortir, no l'encaixem dins la taula: ho tornem a provar d'aquí a un moment
+                if (!SpotFree(spots[i])) { respawnAt[i] = Time.time + 1f; continue; }
                 tables[i] = BuildTable(spots[i]);
                 respawnAt[i] = 0f;
             }
         }
+    }
+
+    static readonly System.Collections.Generic.List<Collider2D> hits = new System.Collections.Generic.List<Collider2D>();
+    static ContactFilter2D anything;
+    static bool filterReady;
+
+    // el lloc de la taula (amb una mica de marge) no té cap client ni el xef a sobre
+    static bool SpotFree(Vector2 pos)
+    {
+        if (!filterReady) { anything = new ContactFilter2D(); anything.NoFilter(); filterReady = true; }
+        hits.Clear();
+        Physics2D.OverlapBox(pos, Table.UprightSize + Vector2.one * 0.6f, 0f, anything, hits);
+        bool free = true;
+        foreach (Collider2D h in hits)
+        {
+            if (h == null) continue;
+            if (h.GetComponentInParent<Enemy>() != null || h.GetComponentInParent<PlayerHealth>() != null) { free = false; break; }
+        }
+        hits.Clear();
+        return free;
     }
 
     GameObject BuildTable(Vector2 pos)

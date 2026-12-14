@@ -16,6 +16,7 @@ public class EndlessChoice : MonoBehaviour
     // obre la pregunta; quan es respon, crida 'onAnswer' (true = continuar en mode infinit)
     public static System.Collections.IEnumerator Ask(Action<bool> onAnswer)
     {
+        while (PauseMenu.IsOpen) yield return null; // primer es tanca el menú de pausa (si no, es barregen)
         bool answered = false;
         EndlessChoice c = new GameObject("PreguntaInfinit").AddComponent<EndlessChoice>();
         c.answer = r => { answered = true; onAnswer?.Invoke(r); };
@@ -65,6 +66,7 @@ public class EndlessChoice : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // en pantalles d'una altra proporció no es retalla res
 
         GameObject bg = new GameObject("Fons", typeof(RectTransform), typeof(Image));
         bg.transform.SetParent(canvasGo.transform, false);

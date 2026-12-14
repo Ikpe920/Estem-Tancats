@@ -28,6 +28,7 @@ public class BossIntroScreen : MonoBehaviour
     private TextMeshProUGUI presents, nameText, filmPre, filmTitle, quote, hint, footer, skip, countText;
     private string fullQuote;
     private Vector2 jitter;
+    private float flashMul = 1f; // amb els flaixos desactivats (accessibilitat), molt més suau
     private float nextJitter;
 
     // el color i el consell de cada cap
@@ -54,7 +55,7 @@ public class BossIntroScreen : MonoBehaviour
         {
             case BossType.Critic: return "Llança ventalls d'estrelles i et salta a sobre: surt del cercle de la NOTA FINAL";
             case BossType.Borratxo: return "Carrega en línia recta i deixa cervesa que rellisca: ataca'l quan queda marejat";
-            case BossType.Cuiner: return "Lanxa-flames i paelles que esclaten: no et quedis davant seu";
+            case BossType.Cuiner: return "Llançaflames i paelles que esclaten: no et quedis davant seu";
             case BossType.Pallas: return "Es teletransporta deixant bombes i fa ploure bitllets: mira on trepitges";
             case BossType.Inspector: return "Espirals de paperassa i segells; a la 2a fase et tanca trossos de la sala";
             case BossType.TvCritic: return "Surt dels focus, aparta't del flaix de la càmera i compte amb el públic";
@@ -86,6 +87,7 @@ public class BossIntroScreen : MonoBehaviour
     // la presentació sencera; acaba quan el combat ha de començar
     public static IEnumerator Play(BossInfo info, Sprite sprite, int act, int wave, string tagLine = null)
     {
+        while (PauseMenu.IsOpen) yield return null; // primer es tanca el menú de pausa (si no, es barregen)
         BossIntroScreen s = new GameObject("PresentacioCap").AddComponent<BossIntroScreen>();
         s.Build(info, sprite, act, wave, tagLine);
         yield return s.Run();
@@ -188,7 +190,7 @@ public class BossIntroScreen : MonoBehaviour
 
         // flaix en aturar-se, i el parpelleig del projector
         float f = t - 0.3f;
-        flash.color = new Color(1f, 0.95f, 0.85f, f >= 0f && f < 0.22f ? 0.6f * (1f - f / 0.22f) : 0f);
+        flash.color = new Color(1f, 0.95f, 0.85f, f >= 0f && f < 0.22f ? 0.6f * (1f - f / 0.22f) * flashMul : 0f);
 
         // el medalló apareix d'una revolada i els raigs giren a poc a poc
         float km = EaseOutBack(Mathf.Clamp01((t - 0.25f) / 0.3f));
@@ -245,6 +247,7 @@ public class BossIntroScreen : MonoBehaviour
     void Build(BossInfo info, Sprite sprite, int act, int wave, string tagLine)
     {
         jingle = JingleFor(info.type);
+        flashMul = Accessibility.Flashes ? 1f : 0.3f;
         GameObject canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler));
         canvasGo.transform.SetParent(transform, false);
         Canvas canvas = canvasGo.GetComponent<Canvas>();
@@ -254,6 +257,7 @@ public class BossIntroScreen : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // en pantalles d'una altra proporció no es retalla res
         canvasRt = canvasGo.GetComponent<RectTransform>();
 
         Color accent = ColorFor(info.type);

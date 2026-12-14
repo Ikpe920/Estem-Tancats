@@ -149,7 +149,7 @@ public class ActManager : MonoBehaviour
             if (!Overtime) return Current != null ? Current.enemySpeedBonus : 0f;
             float max = 0f;
             if (acts != null) foreach (ActData a in acts) if (a != null) max = Mathf.Max(max, a.enemySpeedBonus);
-            return max + 0.04f * OvertimeRooms;
+            return max + 0.04f * Mathf.Min(OvertimeRooms, 8); // amb un sostre: si no, al final ningú no els atrapa
         }
     }
 

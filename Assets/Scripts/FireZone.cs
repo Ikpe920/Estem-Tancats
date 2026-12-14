@@ -13,6 +13,7 @@ public class FireZone : MonoBehaviour
     private float nextTick;
     private int tick;
     private bool lit;
+    private float warnMul = 1f; // avisos més marcats (opcions d'accessibilitat)
 
     // el resplendor del foc a terra: cercle suau (més viu al centre)
     static Sprite glow;
@@ -41,6 +42,7 @@ public class FireZone : MonoBehaviour
     {
         sr = GetComponent<SpriteRenderer>();
         born = Time.time;
+        warnMul = Accessibility.StrongWarnings ? 1.6f : 1f;
 
         float a = Random.value * Mathf.PI * 2f;
         drift = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * driftSpeed;
@@ -56,7 +58,7 @@ public class FireZone : MonoBehaviour
             // avís: el cercle vermell batega cada cop més de pressa, i ja surt algun fum
             float k = age / warningTime;
             float pulse = 0.5f + 0.5f * Mathf.Sin(age * Mathf.Lerp(6f, 22f, k));
-            sr.color = new Color(1f, 0.2f, 0.1f, Mathf.Lerp(0.1f, 0.45f, k) * (0.7f + 0.3f * pulse));
+            sr.color = new Color(1f, 0.2f, 0.1f, Mathf.Clamp01(Mathf.Lerp(0.1f, 0.45f, k) * (0.7f + 0.3f * pulse) * warnMul));
             if (Random.value < k * 0.3f) Fx.Flames(transform.position, Radius * 0.6f, 0.3f);
             return;
         }
@@ -89,8 +91,10 @@ public class FireZone : MonoBehaviour
 
     void Burn(bool hurtEnemies)
     {
-        foreach (Collider2D h in Physics2D.OverlapCircleAll(transform.position, Radius * 0.9f))
+        System.Collections.Generic.List<Collider2D> hits = Phys.Circle(transform.position, Radius * 0.9f);
+        foreach (Collider2D h in hits)
         {
+            if (h == null) continue;
             PlayerHealth ph = h.GetComponent<PlayerHealth>();
             if (ph != null)
             {
@@ -102,5 +106,6 @@ public class FireZone : MonoBehaviour
             Enemy e = h.GetComponent<Enemy>();
             if (e != null) DamageKind.Hit(e, 1, DmgKind.Fire);
         }
+        Phys.Release(hits);
     }
 }

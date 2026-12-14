@@ -99,6 +99,15 @@ public class Fx : MonoBehaviour
 
     static float nextBum;
 
+    // sense recàrrega del domini a l'editor, els temps d'una partida anterior no s'han de quedar
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        nextBum = 0f;
+        nextScorch = 0f;
+        lastScorch = new Vector2(9999f, 9999f);
+    }
+
     static void EmitFlame(Vector2 pos, Vector2 vel, float life, float size0, float size1, int order = 4, float drag = 0f, float rise = 0.6f)
     {
         Sprite[] fr = FlameFrames();
