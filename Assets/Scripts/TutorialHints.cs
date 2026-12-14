@@ -142,8 +142,8 @@ public class TutorialHints : MonoBehaviour
             case Step.Move:
                 return pad ? "Mou-te amb el <b>joystick esquerre</b>" : "Mou-te amb <b>WASD</b> o les fletxes";
             case Step.Shoot:
-                return pad ? "Apunta i dispara amb el <b>joystick dret</b> (o mantén <b>" + GamepadInput.RightTrigger() + "</b>)"
-                           : "Apunta amb el ratolí i dispara amb el <b>clic esquerre</b>";
+                return pad ? "Apunta i llança plats amb el <b>joystick dret</b> (o mantén <b>" + GamepadInput.RightTrigger() + "</b>)"
+                           : "Apunta amb el ratolí i llança plats amb el <b>clic esquerre</b>";
             case Step.Dash:
                 return pad ? "Prem <b>" + GamepadInput.RightShoulder() + "</b> per fer un dash: mentre dura, no et poden tocar"
                            : "Prem <b>ESPAI</b> per fer un dash: mentre dura, no et poden tocar";
@@ -166,6 +166,7 @@ public class TutorialHints : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         group = canvasGo.GetComponent<CanvasGroup>();
         group.alpha = 0f;
         group.blocksRaycasts = false;

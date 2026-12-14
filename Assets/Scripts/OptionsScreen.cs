@@ -90,6 +90,8 @@ public class OptionsScreen : MonoBehaviour
     private TextMeshProUGUI masterText, musicText, sfxText;
     private Button filmButton, vibrationButton, fullscreenButton, difficultyButton, tutorialButton, firstButton;
     private GameObject lastSelected;
+    private CanvasGroup sceneGroup; // el canvas de l'escena, bloquejat mentre som oberts
+    private bool sceneWasInteractable = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Init() { IsOpen = false; }
@@ -104,6 +106,7 @@ public class OptionsScreen : MonoBehaviour
     void Build()
     {
         IsOpen = true;
+        sceneGroup = EndScreenUI.LockSceneCanvas(out sceneWasInteractable);
         lastSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
 
         GameObject canvasGo = new GameObject("CanvasOpcions", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -115,6 +118,7 @@ public class OptionsScreen : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         // fons fosc que tapa el menú (i els clics)
         GameObject bg = new GameObject("Fons", typeof(RectTransform), typeof(Image));
@@ -283,8 +287,8 @@ public class OptionsScreen : MonoBehaviour
             "<b><color=#FFCC4D>COMANDAMENT</color></b>\n\n" +
             "Moure-se:  <b>joystick esquerre</b>\n" +
             "Apuntar i llançar:  <b>joystick dret</b> (o <b>gallet dret</b>)\n" +
-            "Dash:  <b>botó superior dret</b>\n" +
-            "Habilitat del xef:  <b>botó superior esquerre</b>\n" +
+            "Dash:  <b>" + GamepadInput.RightShoulder() + "</b>\n" +
+            "Habilitat del xef:  <b>" + GamepadInput.LeftShoulder() + "</b>\n" +
             "Bolcar una taula:  <b>" + GamepadInput.West() + "</b>\n" +
             "Veure els teus plats:  <b>" + GamepadInput.SelectButton() + "</b> (mantenir)\n" +
             "Pausa:  <b>" + GamepadInput.StartButton() + "</b>";
@@ -334,9 +338,16 @@ public class OptionsScreen : MonoBehaviour
     {
         AudioManager.Play("ui_back");
         IsOpen = false;
+        UnlockScene(); // abans de tornar a triar el botó de sota, que si no no es pot seleccionar
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(lastSelected);
         Destroy(gameObject);
     }
 
-    void OnDestroy() { IsOpen = false; }
+    void UnlockScene()
+    {
+        EndScreenUI.UnlockSceneCanvas(sceneGroup, sceneWasInteractable);
+        sceneGroup = null;
+    }
+
+    void OnDestroy() { IsOpen = false; UnlockScene(); }
 }

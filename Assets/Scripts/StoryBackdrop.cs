@@ -42,6 +42,8 @@ public class StoryBackdrop : MonoBehaviour
     private RectTransform scene, crowd;
     private readonly List<Person> clients = new List<Person>();
     private Person chef;
+    private readonly List<Person> drawOrder = new List<Person>(); // es reaprofita cada fotograma
+    static readonly System.Comparison<Person> ByDepth = (a, b) => b.root.anchoredPosition.y.CompareTo(a.root.anchoredPosition.y);
     private Sprite chefDown, chefLeft, chefRight;
     private float chefLookUntil;
 
@@ -372,9 +374,13 @@ public class StoryBackdrop : MonoBehaviour
         }
 
         // els de més avall (més a prop) es dibuixen al davant
-        List<Person> all = new List<Person>(clients) { chef };
-        all.Sort((a, b) => b.root.anchoredPosition.y.CompareTo(a.root.anchoredPosition.y));
-        for (int i = 0; i < all.Count; i++) all[i].root.SetSiblingIndex(i);
+        drawOrder.Clear();
+        drawOrder.AddRange(clients);
+        drawOrder.Add(chef);
+        drawOrder.Sort(ByDepth);
+        // només es mou el que ha canviat de lloc (moure'l refà el dibuix del canvas)
+        for (int i = 0; i < drawOrder.Count; i++)
+            if (drawOrder[i].root.GetSiblingIndex() != i) drawOrder[i].root.SetSiblingIndex(i);
     }
 
     // ---------- PECES I TEXTURES ----------
