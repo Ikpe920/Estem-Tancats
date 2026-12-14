@@ -241,6 +241,10 @@ public class EnemyProjectile : MonoBehaviour
         PlayerHealth ph = other.GetComponent<PlayerHealth>();
         if (ph != null)
         {
+            // la bola de gel del Gelater alenteix: ho fem aquí perquè, en tornar a la reserva, l'objecte
+            // es desactiva i potser BossShotFx ja no rep el seu OnTriggerEnter2D
+            BossShotFx fx = GetComponent<BossShotFx>();
+            if (fx != null && fx.enabled && fx.slowOnHit > 0f) PlayerSlow.Apply(fx.slowOnHit, 1.4f, "GLAÇAT!");
             ph.TakeDamage(); // cada cop que toca el jugador, perdi un cor
             Despawn();
         }
