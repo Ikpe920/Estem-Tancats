@@ -213,11 +213,18 @@ public class SoupTrail : MonoBehaviour
         {
             DishUtil.HitCircle(pos, radius, dmg, 0f, DmgKind.Fire);
             if (slow)
-                foreach (Collider2D c in Physics2D.OverlapCircleAll(pos, radius))
+            {
+                List<Collider2D> hits = Phys.Circle(pos, radius); // sense crear llistes noves
+                try
                 {
-                    Enemy e = c.GetComponentInParent<Enemy>();
-                    if (e != null && !e.IsDead) e.Slow(0.5f, 0.6f);
+                    for (int i = 0; i < hits.Count; i++)
+                    {
+                        Enemy e = hits[i] != null ? hits[i].GetComponentInParent<Enemy>() : null;
+                        if (e != null && !e.IsDead) e.Slow(0.5f, 0.6f);
+                    }
                 }
+                finally { Phys.Release(hits); }
+            }
             if (sr != null) sr.color = soup != null ? new Color(1f, 1f, 1f, Mathf.Clamp01((life - t) / 1f) * 0.9f)
                                                     : new Color(0.95f, 0.7f, 0.3f, 0.35f * (1f - t / life) + 0.1f);
             if (Random.value < 0.3f) Fx.Ripple(pos + Random.insideUnitCircle * radius * 0.6f, 0.6f, new Color(1f, 0.9f, 0.6f));
@@ -420,6 +427,7 @@ public class FuetWhip : MonoBehaviour
     public int level = 1;
     private float next;
     private float side = 1f;
+    private readonly HashSet<Enemy> lashed = new HashSet<Enemy>();
 
     void Update()
     {
@@ -437,10 +445,11 @@ public class FuetWhip : MonoBehaviour
         float h = 0.9f * Mathf.Sqrt(DishArea.Mul);
         Vector2 center = (Vector2)transform.position + new Vector2(dir * (w * 0.5f + 0.3f), 0.1f);
         StartCoroutine(Show(center, w, h, dir));
+        lashed.Clear(); // un client amb més d'un collider només rep un cop per fuetada
         foreach (Collider2D c in Physics2D.OverlapBoxAll(center, new Vector2(w, h), 0f))
         {
             Enemy e = c.GetComponentInParent<Enemy>();
-            if (e == null || e.IsDead) continue;
+            if (e == null || e.IsDead || !lashed.Add(e)) continue;
             bool embotits = SetBonuses.Has(SetId.Embotits); // conjunt Embotits: el fuet fa el doble de mal i empeny
             e.TakeDamage((2 + level + DishUtil.Bonus) * (embotits ? 2 : 1));
             if (embotits && !e.IsDead) e.Knockback(new Vector2(dir, 0f), 7f, 0.12f);
