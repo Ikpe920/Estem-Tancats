@@ -52,8 +52,10 @@ public class Bottle : MonoBehaviour
 
     void Explode()
     {
-        foreach (Collider2D h in Physics2D.OverlapCircleAll(transform.position, blastRadius))
+        System.Collections.Generic.List<Collider2D> hits = Phys.Circle(transform.position, blastRadius);
+        foreach (Collider2D h in hits)
         {
+            if (h == null) continue;
             PlayerHealth ph = h.GetComponent<PlayerHealth>();
             if (ph != null)
             {
@@ -64,6 +66,7 @@ public class Bottle : MonoBehaviour
             Enemy e = h.GetComponent<Enemy>();
             if (e != null) DamageKind.Hit(e, enemyDamage, DmgKind.Explosion);
         }
+        Phys.Release(hits);
 
         Fx.Explosion(transform.position, blastRadius, 1.2f);
         Fx.Glass(transform.position, 14); // estelles de vidre verd

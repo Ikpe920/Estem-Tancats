@@ -54,11 +54,14 @@ public class PropsHazard : MonoBehaviour
     // no posem una caixa a sobre de res sòlid (taules, parets, clients, el jugador)
     bool IsFree(Vector2 pos)
     {
-        foreach (Collider2D c in Physics2D.OverlapCircleAll(pos, 1.6f))
+        System.Collections.Generic.List<Collider2D> hits = Phys.Circle(pos, 1.6f);
+        bool free = true;
+        foreach (Collider2D c in hits)
         {
-            if (!c.isTrigger) return false;
+            if (c != null && !c.isTrigger) { free = false; break; }
         }
-        return true;
+        Phys.Release(hits);
+        return free;
     }
 
     void Build(Vector2 pos)

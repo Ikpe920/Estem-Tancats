@@ -47,6 +47,13 @@ public static class WaveEvents
         last = WaveEventKind.None;
         ForcedNext = WaveEventKind.None;
         Enemy.OnKilled -= HappyHourDrop;
+        // si la partida s'ha tallat a mitja onada, la corrutina morta no ha pogut netejar res:
+        // la velocitat d'Enemy ja es reinicia sola i el jugador és nou, només cal oblidar l'estat
+        NoShooting = false;
+        hitThisWave = false;
+        crazyActive = false;
+        crazySpeed = 0f;
+        darkness = null; // s'ha destruït amb l'escena
     }
 
     public static string Title(WaveEventKind k)
@@ -223,7 +230,7 @@ public static class WaveEvents
             Progression.AddTips(15);
             Achievements.Unlock("review");
             Transform p = PlayerRef.Transform;
-            if (p != null) HazardFx.Popup((Vector2)p.position + Vector2.up * 1.8f, "★★★★★ CINC ESTRELLES! +15 propines", new Color(1f, 0.9f, 0.4f), 2f);
+            if (p != null) HazardFx.Popup((Vector2)p.position + Vector2.up * 1.8f, "CINC ESTRELLES! +15 propines", new Color(1f, 0.9f, 0.4f), 2f);
             AudioManager.Play("challenge");
         }
         BirthdayCake.ClearAll();

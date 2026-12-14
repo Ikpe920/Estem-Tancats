@@ -89,6 +89,9 @@ public class HandbagShot : MonoBehaviour
 {
     static float slowedUntil;
     private Vector2 velocity;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetSlow() { slowedUntil = 0f; } // sense recàrrega del domini, no s'ha d'arrossegar
     private float dieAt;
 
     public void Launch(Vector2 v) { velocity = v; dieAt = Time.time + 2.2f; }
@@ -188,6 +191,7 @@ public class ScreenFlash : MonoBehaviour
     static ScreenFlash instance;
     private Image img;
     private float until, duration;
+    private float flashMul = 1f; // es llegeix l'opció un cop per flaix (no cada frame)
 
     public static void Blind(float seconds)
     {
@@ -205,6 +209,7 @@ public class ScreenFlash : MonoBehaviour
             instance.img = ig.GetComponent<Image>();
             instance.img.raycastTarget = false;
         }
+        instance.flashMul = Accessibility.Flashes ? 1f : 0.3f;
         instance.duration = seconds;
         instance.until = Time.time + seconds;
     }
@@ -213,7 +218,7 @@ public class ScreenFlash : MonoBehaviour
     {
         float left = until - Time.time;
         float a = left <= 0f ? 0f : Mathf.Clamp01(left / duration);
-        img.color = new Color(1f, 1f, 0.95f, 0.92f * a * a * (Accessibility.Flashes ? 1f : 0.3f)); // accessibilitat: flaixos suaus
+        img.color = new Color(1f, 1f, 0.95f, 0.92f * a * a * flashMul); // accessibilitat: flaixos suaus
     }
 }
 

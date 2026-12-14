@@ -34,6 +34,23 @@ public class DarknessHazard : MonoBehaviour
 
         int size = 512;
         float worldSize = 70f; // unitats que cobreix la capa
+
+        GameObject go = new GameObject("Foscor");
+        go.transform.SetParent(transform, false);
+        overlay = go.AddComponent<SpriteRenderer>();
+        overlay.sprite = DarkSprite(lightRadius, darkness, size, worldSize);
+        overlay.sortingOrder = 90; // per sobre de tot el món, per sota de la interfície
+    }
+
+    // la textura de la foscor es fa un sol cop per a cada mida de llum (fer-la costa: 512x512 píxels)
+    static readonly System.Collections.Generic.Dictionary<Vector2, Sprite> cache = new System.Collections.Generic.Dictionary<Vector2, Sprite>();
+
+    static Sprite DarkSprite(float lightRadius, float darkness, int size, float worldSize)
+    {
+        Vector2 key = new Vector2(lightRadius, darkness);
+        Sprite cached;
+        if (cache.TryGetValue(key, out cached) && cached != null) return cached;
+
         float unitsPerPixel = worldSize / size;
 
         Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -53,11 +70,9 @@ public class DarknessHazard : MonoBehaviour
         tex.SetPixels32(px);
         tex.Apply();
 
-        GameObject go = new GameObject("Foscor");
-        go.transform.SetParent(transform, false);
-        overlay = go.AddComponent<SpriteRenderer>();
-        overlay.sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size / worldSize);
-        overlay.sortingOrder = 90; // per sobre de tot el món, per sota de la interfície
+        Sprite sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size / worldSize);
+        cache[key] = sp;
+        return sp;
     }
 
     void LateUpdate()

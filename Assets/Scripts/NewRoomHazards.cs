@@ -103,14 +103,17 @@ public class BarrelRollHazard : MonoBehaviour
                 PlayerMovement pm = PlayerRef.Movement;
                 if (pm != null) pm.Knockback(dir, 12f, 0.2f);
             }
-            foreach (Collider2D h in Physics2D.OverlapCircleAll(pos, 0.9f))
+            System.Collections.Generic.List<Collider2D> hits = Phys.Circle(pos, 0.9f); // sense crear una llista nova cada frame
+            foreach (Collider2D h in hits)
             {
+                if (h == null) continue;
                 Enemy e = h.GetComponentInParent<Enemy>();
                 if (e == null || e.IsDead || hit.Contains(e)) continue;
                 hit.Add(e);
                 DamageKind.Hit(e, 6, DmgKind.None);
                 if (!e.IsDead) e.Knockback(dir + Random.insideUnitCircle * 0.5f, 10f, 0.2f);
             }
+            Phys.Release(hits);
             yield return null;
         }
         if (go != null)

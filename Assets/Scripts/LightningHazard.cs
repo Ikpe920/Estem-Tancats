@@ -47,13 +47,14 @@ public class LightningHazard : MonoBehaviour
         fill.transform.SetParent(transform, true);
         fill.transform.localScale = Vector3.zero;
 
+        float warnMul = Accessibility.StrongWarnings ? 1.6f : 1f; // avisos més marcats (opcions d'accessibilitat)
         float t = 0f;
         while (t < warningTime)
         {
             t += Time.deltaTime;
             float k = Mathf.Clamp01(t / warningTime);
             fill.transform.localScale = Vector3.one * radius * 2f * k;
-            warn.color = new Color(1f, 0.9f, 0.3f, Mathf.Lerp(0.12f, 0.4f, k));
+            warn.color = new Color(1f, 0.9f, 0.3f, Mathf.Clamp01(Mathf.Lerp(0.12f, 0.4f, k) * warnMul));
             yield return null;
         }
 
@@ -79,8 +80,10 @@ public class LightningHazard : MonoBehaviour
 
         DarknessHazard.Flash(); // a la Teulada, el llamp il·lumina un instant
 
-        foreach (Collider2D h in Physics2D.OverlapCircleAll(pos, radius))
+        System.Collections.Generic.List<Collider2D> hits = Phys.Circle(pos, radius);
+        foreach (Collider2D h in hits)
         {
+            if (h == null) continue;
             PlayerHealth ph = h.GetComponent<PlayerHealth>();
             if (ph != null)
             {
@@ -91,5 +94,6 @@ public class LightningHazard : MonoBehaviour
             Enemy e = h.GetComponent<Enemy>();
             if (e != null) e.TakeDamage(enemyDamage);
         }
+        Phys.Release(hits);
     }
 }
