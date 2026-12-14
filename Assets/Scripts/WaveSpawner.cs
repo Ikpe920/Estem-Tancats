@@ -324,6 +324,7 @@ public class WaveSpawner : MonoBehaviour
 
                 endless = true;
                 RunStats.endless = true;
+                if (PlayerRef.Health != null) PlayerRef.Health.ClearInvulnerability(); // tornen els clients
                 if (actManager != null) actManager.StartOvertime(currentWave + 1); // comencen les hores extres
             }
 
@@ -766,6 +767,7 @@ public class WaveSpawner : MonoBehaviour
         yield return WaitForDishes();
         yield return StartCoroutine(BossIntroScreen.Play(ghost, ghost.sprite, actNumber, currentWave, "— CAP SECRET · LES RECEPTES L'HAN DESPERTAT —"));
         SpawnBoss(ghost);
+        if (PlayerRef.Health != null) PlayerRef.Health.ClearInvulnerability(); // ara sí que lluites
         yield return StartCoroutine(WaitForWaveCleared());
         inWave = false;
         AudioManager.SetBossMusic(false);

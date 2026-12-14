@@ -41,7 +41,7 @@ public class DamageNumber : MonoBehaviour
             for (int i = recent.Count - 1; i >= 0; i--)
             {
                 DamageNumber r = recent[i];
-                if (r == null || !r.gameObject.activeSelf || r.crit || Time.time - r.born > 0.4f) // un reaprofitat com a crític ja no hi suma { recent.RemoveAt(i); continue; }
+                if (r == null || !r.gameObject.activeSelf || r.crit || Time.time - r.born > 0.4f) { recent.RemoveAt(i); continue; } // un reaprofitat com a crític ja no hi suma
                 if (((Vector2)r.start - pos).sqrMagnitude > 0.8f * 0.8f) continue;
                 r.value += amount;
                 r.tmp.SetText("{0}", r.value); // sense crear cadenes noves

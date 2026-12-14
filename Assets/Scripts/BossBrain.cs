@@ -75,7 +75,7 @@ public static class DamageKind
     {
         switch (k)
         {
-            case DmgKind.Fire: return "lanxa-flames, sopa, foc";
+            case DmgKind.Fire: return "llançaflames, sopa, foc";
             case DmgKind.Ice: return "trets gelats";
             case DmgKind.Explosion: return "calçots, bombes, cava";
             case DmgKind.Crit: return "cops crítics";
@@ -894,7 +894,7 @@ public class BossDrunkBrain : BossBrain
 }
 
 // =====================================================================
-//  3. EL XEF RENEGAT — lanxa-flames i paelles que esclaten (punt feble: gel)
+//  3. EL XEF RENEGAT — llançaflames i paelles que esclaten (punt feble: gel)
 // =====================================================================
 public class BossChefBrain : BossBrain
 {
@@ -909,7 +909,7 @@ public class BossChefBrain : BossBrain
 
     protected override IEnumerator Brain()
     {
-        // FLAMBÉ: el lanxa-flames (com el del jugador), que et va seguint a poc a poc
+        // FLAMBÉ: el llançaflames (com el del jugador), que et va seguint a poc a poc
         Say("FLAMBÉ!", new Color(1f, 0.55f, 0.2f));
         hold = true;
         Vector2 aim = ToPlayer;
@@ -924,7 +924,7 @@ public class BossChefBrain : BossBrain
         for (float t = 0f; t < burn && Alive; t += Time.deltaTime)
         {
             aim = Vector3.RotateTowards(aim, ToPlayer, (phase2 ? 1.3f : 0.8f) * Time.deltaTime, 0f);
-            Fx.FlameJet(Pos, aim, range, halfA, 1f); // el mateix raig que el lanxa-flames del jugador
+            Fx.FlameJet(Pos, aim, range, halfA, 1f); // el mateix raig que el llançaflames del jugador
             if (PlayerInCone(Pos, aim, range, halfA))
             {
                 PlayerMovement pm = PlayerRef.Movement;

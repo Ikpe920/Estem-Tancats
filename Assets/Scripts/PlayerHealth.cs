@@ -26,6 +26,7 @@ public class PlayerHealth : MonoBehaviour
 
     private int lives;
     private float nextDamageTime;
+    private float safeUntil; // invulnerable sense parpelleig (després de guanyar l'última onada)
     private SpriteRenderer spriteRenderer;
     private PlayerMovement movement;
     private Color baseColor = Color.white;
@@ -47,7 +48,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (lives <= 0) return;
         if (GodMode) return;
-        if (Time.time < nextDamageTime) return; // encara és invulnerable
+        if (Time.time < nextDamageTime || Time.time < safeUntil) return; // encara és invulnerable
         if (invulnerableWhileDashing && movement != null && movement.DashInvulnerable) return;
         if (dodgeChance > 0f && UnityEngine.Random.value < dodgeChance) // Carquinyolis: esquiva el cop
         {
@@ -146,8 +147,11 @@ public class PlayerHealth : MonoBehaviour
     // uns segons sense poder rebre mal (p. ex. en guanyar l'última onada)
     public void GrantInvulnerability(float s)
     {
-        nextDamageTime = Mathf.Max(nextDamageTime, Time.time + s);
+        safeUntil = Mathf.Max(safeUntil, Time.time + s); // no parpelleja: no t'han tocat
     }
+
+    // quan torna a començar la lluita (el cap secret, les hores extres), s'acaba la protecció
+    public void ClearInvulnerability() { safeUntil = 0f; }
 
     // cura un cor (la botiga en dona un per cop)
     public void Heal(int amount)
