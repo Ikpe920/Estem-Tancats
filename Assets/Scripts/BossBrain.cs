@@ -146,6 +146,16 @@ public class BossShotFx : MonoBehaviour
 
     void Awake() { rb = GetComponent<Rigidbody2D>(); born = Time.time; }
 
+    // el tret torna de la reserva: tot com un BossShotFx acabat de posar, i apagat fins que SpawnShot l'encengui
+    // (si el reaprofita un client normal, es queda apagat i sense efectes)
+    public void ResetForReuse()
+    {
+        spin = 0f; bounces = 0; fuse = 0f; burstShots = 0; burstRadius = 0f; burstSprite = null;
+        slowOnHit = 0f; trail = null; trailColor = Color.white; accel = 0f; curve = 0f;
+        born = Time.time; nextTrail = 0f; prefab = null;
+        enabled = false;
+    }
+
     void Update()
     {
         if (spin != 0f) transform.Rotate(0f, 0f, spin * Time.deltaTime);
@@ -207,7 +217,10 @@ public class BossShotFx : MonoBehaviour
                 BossBrain.SpawnShot(prefab, burstSprite, pos, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), 5.5f, 0.55f);
             }
         }
-        Destroy(gameObject);
+        // torna a la reserva (si no és un tret de la reserva, es destrueix com abans)
+        EnemyProjectile ep = GetComponent<EnemyProjectile>();
+        if (ep != null) EnemyProjectile.Kill(ep);
+        else Destroy(gameObject);
     }
 
     void OnTriggerEnter2D(Collider2D other)
@@ -354,11 +367,11 @@ public abstract class BossBrain : MonoBehaviour
     public static void ClearBattlefield()
     {
         int n = 0;
-        foreach (EnemyProjectile ep in Object.FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None))
+        foreach (EnemyProjectile ep in EnemyProjectile.ActiveCopy())
         {
             if (ep == null) continue;
             if (n++ < 25) Fx.Poof(ep.transform.position);
-            Object.Destroy(ep.gameObject);
+            EnemyProjectile.Kill(ep);
         }
         foreach (BossPuddle p in Object.FindObjectsByType<BossPuddle>(FindObjectsSortMode.None))
             if (p != null) Object.Destroy(p.gameObject);
@@ -541,7 +554,8 @@ public abstract class BossBrain : MonoBehaviour
     {
         if (prefab == null) return null;
         dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector2.right;
-        GameObject s = Object.Instantiate(prefab, from + dir * 0.9f, Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg));
+        GameObject s = EnemyProjectile.Spawn(prefab, from + dir * 0.9f, Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg));
+        if (s == null) return null;
         s.transform.localScale = Vector3.one * scale;
         SpriteRenderer sr = s.GetComponentInChildren<SpriteRenderer>();
         if (sr != null)
@@ -553,7 +567,10 @@ public abstract class BossBrain : MonoBehaviour
         if (ep != null) ep.lifetime = 6f;
         Rigidbody2D srb = s.GetComponent<Rigidbody2D>();
         if (srb != null) srb.linearVelocity = dir * speed * DifficultyShotMul;
-        BossShotFx fx = s.AddComponent<BossShotFx>();
+        // els trets reaprofitats ja el tenen (net i apagat): s'encén en lloc d'afegir-ne un altre
+        BossShotFx fx = s.GetComponent<BossShotFx>();
+        if (fx == null) fx = s.AddComponent<BossShotFx>();
+        fx.enabled = true;
         fx.Init(prefab);
         return fx;
     }

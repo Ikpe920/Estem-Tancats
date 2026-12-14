@@ -430,7 +430,8 @@ public class Enemy : MonoBehaviour
     void Shoot()
     {
         Vector2 dir = ((Vector2)player.position - (Vector2)transform.position).normalized;
-        GameObject s = Instantiate(shotPrefab, (Vector2)transform.position + dir * 0.6f, Quaternion.identity);
+        GameObject s = EnemyProjectile.Spawn(shotPrefab, (Vector2)transform.position + dir * 0.6f, Quaternion.identity); // de la reserva de trets
+        if (s == null) return;
         Rigidbody2D srb = s.GetComponent<Rigidbody2D>();
         if (srb != null) srb.linearVelocity = dir * shotSpeed;
     }

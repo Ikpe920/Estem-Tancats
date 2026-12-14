@@ -33,7 +33,8 @@ static class BossShot
     public static void Fire(GameObject prefab, Vector2 from, Vector2 dir, float speed)
     {
         if (prefab == null) return;
-        GameObject s = Object.Instantiate(prefab, from + dir * 0.8f, Quaternion.identity);
+        GameObject s = EnemyProjectile.Spawn(prefab, from + dir * 0.8f, Quaternion.identity); // de la reserva de trets
+        if (s == null) return;
         Rigidbody2D rb = s.GetComponent<Rigidbody2D>();
         if (rb != null) rb.linearVelocity = dir.normalized * speed;
     }

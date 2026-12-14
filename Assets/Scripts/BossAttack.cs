@@ -43,7 +43,7 @@ public class BossAttack : MonoBehaviour
             Vector2 dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
             Vector2 pos = (Vector2)transform.position + dir * transform.localScale.x * 0.6f;
 
-            GameObject s = Instantiate(shotPrefab, pos, Quaternion.identity);
+            GameObject s = EnemyProjectile.Spawn(shotPrefab, pos, Quaternion.identity); // de la reserva de trets
             s.GetComponent<Rigidbody2D>().linearVelocity = dir * shotSpeed;
         }
     }

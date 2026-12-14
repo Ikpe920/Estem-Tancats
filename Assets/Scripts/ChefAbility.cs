@@ -185,11 +185,11 @@ public class ChefAbility : MonoBehaviour
                     if (Random.value < 0.55f) Fx.FlameAt(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * rr, Mathf.Lerp(0.5f, 0.85f, t / 0.35f), 0.4f);
                 }
                 // els trets dels clients que l'ona toca es fonen
-                foreach (EnemyProjectile ep in FindObjectsByType<EnemyProjectile>(FindObjectsSortMode.None))
+                foreach (EnemyProjectile ep in EnemyProjectile.ActiveCopy())
                     if (ep != null && Vector2.Distance(ep.transform.position, p) <= rr + 0.4f)
                     {
                         Fx.Sparkles(ep.transform.position, new Color(1f, 0.8f, 0.4f), 3, 0.3f);
-                        Destroy(ep.gameObject);
+                        EnemyProjectile.Kill(ep);
                     }
                 yield return null;
             }

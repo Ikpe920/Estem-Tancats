@@ -47,7 +47,7 @@ public class BossPhases : MonoBehaviour
         Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
         Vector2 pos = (Vector2)transform.position + dir * transform.localScale.x * 0.5f;
 
-        GameObject s = Instantiate(projectilePrefab, pos, Quaternion.identity);
+        GameObject s = EnemyProjectile.Spawn(projectilePrefab, pos, Quaternion.identity); // de la reserva de trets
         s.GetComponent<Rigidbody2D>().linearVelocity = dir * shotSpeed;
     }
 
