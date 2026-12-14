@@ -129,6 +129,8 @@ public class CodexScreen : MonoBehaviour
 
     private RectTransform root, content;
     private GameObject lastSelected;
+    private CanvasGroup sceneGroup; // el canvas de l'escena, bloquejat mentre som oberts
+    private bool sceneWasInteractable = true;
     private Image detailIcon;
     private TextMeshProUGUI detailName, detailText, countText;
     const int Tabs = 6;
@@ -148,6 +150,7 @@ public class CodexScreen : MonoBehaviour
     void Build()
     {
         IsOpen = true;
+        sceneGroup = EndScreenUI.LockSceneCanvas(out sceneWasInteractable);
         dishes = BoonManager.DefaultDishes();
         lastSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
 
@@ -160,6 +163,7 @@ public class CodexScreen : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         root = Rect(canvasGo.transform, "Fons", Vector2.zero, Vector2.one);
         root.gameObject.AddComponent<Image>().color = Bg;
@@ -510,11 +514,18 @@ public class CodexScreen : MonoBehaviour
     {
         AudioManager.Play("ui_back");
         IsOpen = false;
+        UnlockScene(); // abans de tornar a triar el botó de sota, que si no no es pot seleccionar
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(lastSelected);
         Destroy(gameObject);
     }
 
-    void OnDestroy() { IsOpen = false; }
+    void UnlockScene()
+    {
+        EndScreenUI.UnlockSceneCanvas(sceneGroup, sceneWasInteractable);
+        sceneGroup = null;
+    }
+
+    void OnDestroy() { IsOpen = false; UnlockScene(); }
 }
 
 // quan una casella es marca (ratolí o comandament), en mostra el detall

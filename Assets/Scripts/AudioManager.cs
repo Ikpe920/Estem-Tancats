@@ -63,6 +63,7 @@ public class AudioManager : MonoBehaviour
     };
 
     private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
+    private readonly Dictionary<string, AudioClip> sfxClips = new Dictionary<string, AudioClip>(); // pel nom curt (sense muntar el camí cada cop)
     private readonly Dictionary<string, float> lastPlayed = new Dictionary<string, float>();
     private readonly List<KeyValuePair<string, float>> playing = new List<KeyValuePair<string, float>>(); // so i quan acaba
     private AudioSource[] voices;
@@ -120,11 +121,17 @@ public class AudioManager : MonoBehaviour
 
     void PlayInternal(string name, float volume, float pitch)
     {
-        AudioClip clip = Clip("Audio/Sfx/" + name);
-        if (clip == null) return;
-
+        // primer el temps mínim: és el que més sovint fa callar un so, i no cal ni buscar-lo
         float now = Time.unscaledTime;
         if (MinGap.TryGetValue(name, out float gap) && lastPlayed.TryGetValue(name, out float last) && now - last < gap) return;
+
+        AudioClip clip;
+        if (!sfxClips.TryGetValue(name, out clip))
+        {
+            clip = Clip("Audio/Sfx/" + name);
+            sfxClips[name] = clip;
+        }
+        if (clip == null) return;
 
         // quants sons sonen ara (i quants d'aquest mateix)
         int same = 0;

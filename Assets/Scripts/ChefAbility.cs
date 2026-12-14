@@ -51,6 +51,7 @@ public class ChefAbility : MonoBehaviour
     // HUD
     private Image fill, ring;
     private TextMeshProUGUI keyText, nameText;
+    private int shownSecs = -1; // els segons que mostra ara el comptador (-1: la tecla)
     private RectTransform hudRoot;
     private float pop;
 
@@ -550,6 +551,7 @@ public class ChefAbility : MonoBehaviour
         cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         cs.referenceResolution = new Vector2(1920f, 1080f);
         cs.matchWidthOrHeight = 0.5f;
+        cs.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         GameObject r = new GameObject("Rellotge", typeof(RectTransform), typeof(Image));
         hudRoot = r.GetComponent<RectTransform>();
@@ -607,7 +609,13 @@ public class ChefAbility : MonoBehaviour
         float k = 1f - Mathf.Clamp01(left / def.cooldown);
         fill.fillAmount = k;
         fill.color = Ready ? def.color : new Color(def.color.r * 0.5f, def.color.g * 0.5f, def.color.b * 0.5f, 0.9f);
-        keyText.text = Ready ? KeyName() : Mathf.CeilToInt(left).ToString();
+        if (Ready) { keyText.text = KeyName(); shownSecs = -1; }
+        else
+        {
+            // el número només es refà quan canvia (no un text nou a cada fotograma)
+            int secs = Mathf.CeilToInt(left);
+            if (secs != shownSecs) { shownSecs = secs; keyText.text = secs.ToString(); }
+        }
         pop = Mathf.MoveTowards(pop, 0f, Time.unscaledDeltaTime * 2f);
         float pulse = Ready ? 1f + 0.04f * Mathf.Sin(Time.unscaledTime * 5f) : 1f;
         hudRoot.localScale = Vector3.one * (pulse + 0.35f * pop);

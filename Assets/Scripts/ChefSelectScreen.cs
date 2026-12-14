@@ -22,6 +22,7 @@ public class ChefSelectScreen : MonoBehaviour
     public static bool IsOpen { get; private set; }
 
     private Action onConfirm;
+    private Action onCancel; // en tornar enrere (per exemple, a la tria de mode)
     private int selected;
     private readonly List<Card> cards = new List<Card>();
     private float nextTurn;
@@ -49,13 +50,14 @@ public class ChefSelectScreen : MonoBehaviour
         public Sprite[] sprites = new Sprite[4];
     }
 
-    // obre la pantalla; quan el jugador confirma, es crida onConfirm
-    public static void Open(Action confirm)
+    // obre la pantalla; quan el jugador confirma, es crida onConfirm (i si torna enrere, cancel)
+    public static void Open(Action confirm, Action cancel = null)
     {
         if (IsOpen) return;
         GameObject go = new GameObject("ChefSelectScreen");
         ChefSelectScreen s = go.AddComponent<ChefSelectScreen>();
         s.onConfirm = confirm;
+        s.onCancel = cancel;
     }
 
     void Awake()
@@ -85,7 +87,7 @@ public class ChefSelectScreen : MonoBehaviour
     {
         if (helpText == null) return;
         helpText.text = GamepadInput.UsingGamepad
-            ? "Creu triar  ·  ↑↓ vestit  ·  " + GamepadInput.LeftShoulder() + "/" + GamepadInput.RightShoulder() + " dificultat  ·  " + GamepadInput.North() + " reptes  ·  "
+            ? "Creueta: triar  ·  ↑↓ vestit  ·  " + GamepadInput.LeftShoulder() + "/" + GamepadInput.RightShoulder() + " dificultat  ·  " + GamepadInput.North() + " reptes  ·  "
               + GamepadInput.South() + " començar  ·  " + GamepadInput.East() + " tornar"
             : "← → triar  ·  V vestit  ·  Tab dificultat  ·  R reptes  ·  Enter començar  ·  Esc tornar";
     }
@@ -249,8 +251,11 @@ public class ChefSelectScreen : MonoBehaviour
 
     void Close()
     {
+        if (done) return;
         done = true;
+        Action a = onCancel;
         Destroy(gameObject);
+        a?.Invoke();
     }
 
     void SetDifficulty(int d)
@@ -312,6 +317,7 @@ public class ChefSelectScreen : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         // fons fosc que tapa el menú (i els seus clics)
         RectTransform bg = Rect(canvasGo.transform, "Fons", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

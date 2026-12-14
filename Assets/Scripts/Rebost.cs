@@ -30,7 +30,7 @@ public static class PowerUps
         D("propines", "Pot de propines", "+10% de propines en acabar la partida", 5, 150, 300, 450, 600, 750),
         D("canvis", "Segona opinió", "+1 canvi de cartes a cada oferta", 2, 250, 500),
         D("experiencia", "Llibre de receptes", "+10% d'experiència", 5, 150, 300, 450, 600, 750),
-        D("imant", "Davantal amb butxaques", "Recolleixes les monedes un 15% més lluny", 3, 100, 200, 300),
+        D("imant", "Davantal amb butxaques", "Reculls les monedes un 15% més lluny", 3, 100, 200, 300),
         D("cartes", "Carta llarga", "+1 carta a cada oferta", 1, 900),
         D("esmorzar", "Esmorzar de forquilla", "Comences la partida amb un complement a l'atzar", 1, 500),
         D("compl", "Taula de complements", "+1 espai per a complements", 1, 1200),
@@ -87,6 +87,8 @@ public class RebostScreen : MonoBehaviour
     private TextMeshProUGUI tipsText;
     private readonly List<System.Action> refreshers = new List<System.Action>();
     private GameObject lastSelected;
+    private CanvasGroup sceneGroup; // el canvas de l'escena, bloquejat mentre som oberts
+    private bool sceneWasInteractable = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Init() { IsOpen = false; }
@@ -100,6 +102,7 @@ public class RebostScreen : MonoBehaviour
     void Build()
     {
         IsOpen = true;
+        sceneGroup = EndScreenUI.LockSceneCanvas(out sceneWasInteractable);
         lastSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
 
         GameObject canvasGo = new GameObject("CanvasRebost", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -111,6 +114,7 @@ public class RebostScreen : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         RectTransform root = Rect(canvasGo.transform, "Fons", Vector2.zero, Vector2.one);
         root.gameObject.AddComponent<Image>().color = Bg;
@@ -203,9 +207,16 @@ public class RebostScreen : MonoBehaviour
     {
         AudioManager.Play("ui_back");
         IsOpen = false;
+        UnlockScene(); // abans de tornar a triar el botó de sota, que si no no es pot seleccionar
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(lastSelected);
         Destroy(gameObject);
     }
 
-    void OnDestroy() { IsOpen = false; }
+    void UnlockScene()
+    {
+        EndScreenUI.UnlockSceneCanvas(sceneGroup, sceneWasInteractable);
+        sceneGroup = null;
+    }
+
+    void OnDestroy() { IsOpen = false; UnlockScene(); }
 }
