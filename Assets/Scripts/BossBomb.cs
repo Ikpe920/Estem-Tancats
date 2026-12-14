@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections;
 using UnityEngine;
 
@@ -47,12 +48,15 @@ public class BossBomb : MonoBehaviour
 
         CameraFX.Shake(0.26f, 0.22f);
 
-        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, radius);
-        foreach (Collider2D h in hits)
+        List<Collider2D> hits = Phys.Circle(transform.position, radius); // sense crear llistes noves
+        for (int i = 0; i < hits.Count; i++)
         {
+            Collider2D h = hits[i];
+            if (h == null) continue;
             PlayerHealth ph = h.GetComponent<PlayerHealth>();
             if (ph != null) ph.TakeDamage(); // cada cop que toca el jugador, perdi un cor
         }
+        Phys.Release(hits);
 
         yield return new WaitForSeconds(0.12f);
         Destroy(gameObject);

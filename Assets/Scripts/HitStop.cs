@@ -22,7 +22,8 @@ public class HitStop : MonoBehaviour
     }
 
     // force = true: ignora el temps mínim entre pauses (per a coses grans, com matar un cap)
-    public static void Do(float duration, bool force = false)
+    // gap: el temps mínim fins a la pausa següent (sense comptar les forçades)
+    public static void Do(float duration, bool force = false, float gap = 0.12f)
     {
         if (duration <= 0f) return;
         if (Time.timeScale < 0.5f) return;                       // pausat (menú de plats...) o ja en pausa d'impacte
@@ -34,7 +35,7 @@ public class HitStop : MonoBehaviour
             instance = go.AddComponent<HitStop>();
         }
 
-        nextAllowed = Time.unscaledTime + duration + 0.12f;
+        nextAllowed = Mathf.Max(nextAllowed, Time.unscaledTime + duration + gap); // una forçada no escurça l'espera d'un crític
         instance.StartCoroutine(instance.Run(duration));
     }
 

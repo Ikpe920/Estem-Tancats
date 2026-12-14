@@ -308,8 +308,11 @@ public class OllaPressio : MonoBehaviour
         GamepadInput.Rumble(0.5f, 0.4f, 0.2f);
         CameraFX.Shake(0.2f, 0.2f);
 
-        foreach (Collider2D c in Physics2D.OverlapCircleAll(pos, Radius))
+        List<Collider2D> hits = Phys.Circle(pos, Radius); // sense crear llistes noves
+        for (int i = 0; i < hits.Count; i++)
         {
+            Collider2D c = hits[i];
+            if (c == null) continue;
             Enemy other = c.GetComponentInParent<Enemy>();
             if (other != null && other != enemy && !other.IsDead)
             {
@@ -321,6 +324,7 @@ public class OllaPressio : MonoBehaviour
             PlayerHealth ph = c.GetComponentInParent<PlayerHealth>();
             if (ph != null) ph.TakeDamage(); // el dash ho esquiva, com qualsevol altre cop
         }
+        Phys.Release(hits);
     }
 }
 

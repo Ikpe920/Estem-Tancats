@@ -23,6 +23,8 @@ public class PlayerMovement : MonoBehaviour
     private Vector2 dashDirection;
     private Vector2 facing = Vector2.down; // ultima direccio on ha mirat el jugador
     private float afterImageTimer;
+    private float dashBufferedUntil;       // un dash premut una mica abans d'hora es fa igualment
+    const float DashBuffer = 0.12f;
 
     public float dashSpeed = 16f;          // velocitat del dash
     public float dashDuration = 0.18f;     // durada del dash en segons
@@ -86,9 +88,10 @@ public class PlayerMovement : MonoBehaviour
             if (kb.wKey.isPressed || kb.upArrowKey.isPressed)    v.y += 1f;
         }
 
-        if (v == Vector2.zero && Gamepad.current != null)
+        Gamepad pad = GamepadInput.ActivePad; // el mateix comandament que la resta del joc (no salta amb Steam/DS4Windows)
+        if (v == Vector2.zero && pad != null)
         {
-            Vector2 stick = Gamepad.current.leftStick.ReadValue();
+            Vector2 stick = pad.leftStick.ReadValue();
             if (stick.magnitude > 0.2f) v = stick; // zona morta
         }
 
@@ -131,6 +134,10 @@ public class PlayerMovement : MonoBehaviour
 
     void UpdateDash()
     {
+        // amb el joc pausat no es guarda cap dash (ni se'n queda cap de guardat)
+        if (Time.timeScale == 0f) dashBufferedUntil = 0f;
+        else if (DashPressed()) dashBufferedUntil = Time.time + DashBuffer;
+
         if (isDashing)
         {
             if (Time.time >= dashEndTime) isDashing = false;
@@ -140,7 +147,8 @@ public class PlayerMovement : MonoBehaviour
 
         if (Time.timeScale == 0f) return;     // no fer dash amb la botiga oberta
         if (Time.time < nextDashTime) return; // encara en cooldown
-        if (!DashPressed()) return;
+        if (Time.time >= dashBufferedUntil) return; // no s'ha premut (o fa massa estona)
+        dashBufferedUntil = 0f;
 
         dashDirection = GetDashDirection();
         // dibuix animat: s'estira en la direcció del dash
@@ -160,7 +168,8 @@ public class PlayerMovement : MonoBehaviour
     bool DashPressed()
     {
         if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) return true;
-        if (Gamepad.current != null && Gamepad.current.rightShoulder.wasPressedThisFrame) return true;
+        Gamepad pad = GamepadInput.ActivePad;
+        if (pad != null && pad.rightShoulder.wasPressedThisFrame) return true;
         return false;
     }
 

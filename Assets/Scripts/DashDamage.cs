@@ -31,13 +31,17 @@ public class DashDamage : MonoBehaviour
             wasDashing = true;
         }
 
-        foreach (Collider2D h in Physics2D.OverlapCircleAll(transform.position, radius))
+        List<Collider2D> hits = Phys.Circle(transform.position, radius); // sense crear llistes noves a cada fotograma
+        for (int i = 0; i < hits.Count; i++)
         {
-            Enemy e = h.GetComponent<Enemy>();
-            if (e == null || hitThisDash.Contains(e)) continue;
+            Collider2D h = hits[i];
+            if (h == null) continue;
+            Enemy e = h.GetComponentInParent<Enemy>(); // també si el col·lisionador és en un fill
+            if (e == null || e.IsDead || hitThisDash.Contains(e)) continue;
             hitThisDash.Add(e);
-            e.TakeDamage(damage);
+            DamageKind.Hit(e, damage, DmgKind.None); // com els altres cops (experiència del xef inclosa)
             if (SetBonuses.Has(SetId.DashRefund)) movement.ReduceDashCooldown(0.4f); // Dash picant
         }
+        Phys.Release(hits);
     }
 }

@@ -104,6 +104,7 @@ public static class Achievements
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Init()
     {
+        LastPlayerHit = -999f; // sense recàrrega de domini, que no quedi el de la partida anterior
         Enemy.OnKilled -= OnKilled;
         Enemy.OnKilled += OnKilled;
     }
