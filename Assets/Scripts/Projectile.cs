@@ -32,7 +32,7 @@ public class Projectile : MonoBehaviour
     static readonly Dictionary<GameObject, Stack<Projectile>> pools = new Dictionary<GameObject, Stack<Projectile>>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetPools() { pools.Clear(); }
+    static void ResetPools() { pools.Clear(); chaining = false; } // sense recàrrega de domini, que no quedi encallat
 
     private GameObject sourcePrefab;  // de quin prefab ve (null = creat a mà, es destrueix com abans)
     private bool launched;            // ja s'ha preparat amb Launch (si no, Start fa el que feia abans)
@@ -149,6 +149,7 @@ public class Projectile : MonoBehaviour
         // jerarquia visual: els trets del xef, una mica més petits, translúcids i per sota de tot
         // (els dels enemics van per sobre i amb contorn: sempre es veu el que et fa mal)
         transform.localScale *= 0.85f;
+        if (flicker) baseScale = transform.localScale; // el batec del foc parteix de la mida ja reduïda
         if (renderers != null)
             foreach (SpriteRenderer r in renderers)
                 if (r != null) { Color c = r.color; c.a *= 0.78f; r.color = c; r.sortingOrder = 2; }
@@ -304,7 +305,7 @@ public class Projectile : MonoBehaviour
         }
         Enemy enemy = other.GetComponent<Enemy>();
         if (enemy == null) enemy = other.GetComponentInParent<Enemy>();
-        if (enemy == null) return;
+        if (enemy == null || enemy.IsDead) return; // un client mort no es menja el tret
         if (alreadyHit.Contains(enemy)) return;
 
         // el de la safata para els trets que li arriben pel davant
@@ -317,7 +318,7 @@ public class Projectile : MonoBehaviour
 
         alreadyHit.Add(enemy);
 
-        HitEnemy(enemy);
+        HitEnemy(enemy, true);
 
         if (explosionRadius > 0f) Explode(enemy);
 
@@ -345,14 +346,15 @@ public class Projectile : MonoBehaviour
         AudioManager.Play("bounce");
     }
 
-    void HitEnemy(Enemy e)
+    // direct: l'impacte del tret mateix (no passa pel límit d'una explosió cada 0,25 s)
+    void HitEnemy(Enemy e, bool direct = false)
     {
         Fx.Hit(e.transform.position, rb != null ? rb.linearVelocity : Vector2.zero, isCrit);
         if (slowDuration > 0f && explosionRadius <= 0f) Fx.Snowflake(e.transform.position); // el gel s'hi queda enganxat
-        if (damage > 0) DamageKind.Hit(e, damage, explosionRadius > 0f ? DmgKind.Explosion : slowDuration > 0f ? DmgKind.Ice : DmgKind.None, isCrit);
+        if (damage > 0) DamageKind.Hit(e, damage, explosionRadius > 0f ? DmgKind.Explosion : slowDuration > 0f ? DmgKind.Ice : DmgKind.None, isCrit, direct);
+        else e.Knockback(rb != null ? rb.linearVelocity : Vector2.zero, 3f, 0.06f); // un tret lateral sense mal: només empeny una mica
         if (knockback > 0f && damage > 0 && e != null && !e.IsDead) e.Knockback(rb != null ? rb.linearVelocity : Vector2.zero, knockback, 0.1f);
         if (slowDuration > 0f && Evo.Has(EvoId.Granissat) && e != null && !e.IsDead) e.Freeze(0.8f); // Granissat: el glaça del tot
-        else e.Knockback(rb != null ? rb.linearVelocity : Vector2.zero, 3f, 0.06f); // un tret lateral sense mal: només empeny una mica
         if (slowDuration > 0f) e.Slow(slowFactor, slowDuration);
         if (e != null)
         {
@@ -394,17 +396,37 @@ public class Projectile : MonoBehaviour
             foreach (Enemy e in alreadyHit) if (e != null && e != center) { next = e; break; }
             if (next != null)
             {
-                chaining = true;
-                Vector2 p = next.transform.position;
-                Fx.Explosion(p, radius * 0.8f, 0.7f);
-                DishUtil.HitCircle(p, radius * 0.8f, damage, 0f, DmgKind.Explosion);
-                chaining = false;
+                // s'espera una mica: els clients d'aquesta explosió encara no poden rebre'n una altra (0,25 s)
+                if (WaveSpawner.Instance != null)
+                    WaveSpawner.Instance.StartCoroutine(ChainLater(next, next.transform.position, radius * 0.8f, damage));
+                else
+                    ChainBlast(next.transform.position, radius * 0.8f, damage);
             }
         }
 
         // plats de conjunt: Calçots gelats deixen una zona gelada on ha explotat
         if (slowDuration > 0f && SetBonuses.Has(SetId.FrostBlast))
             FrostZone.Spawn(origin, radius, Mathf.Clamp(slowFactor, 0.3f, 0.7f), 3f);
+    }
+
+    static System.Collections.IEnumerator ChainLater(Enemy next, Vector2 fallback, float r, int dmg)
+    {
+        yield return new WaitForSeconds(0.26f);
+        // si el client encara hi és, esclata on és ara; si no, on era
+        Vector2 p = next != null && !next.IsDead ? (Vector2)next.transform.position : fallback;
+        ChainBlast(p, r, dmg);
+    }
+
+    static void ChainBlast(Vector2 p, float r, int dmg)
+    {
+        if (chaining) return;
+        chaining = true;
+        try
+        {
+            Fx.Explosion(p, r, 0.7f);
+            DishUtil.HitCircle(p, r, dmg, 0f, DmgKind.Explosion);
+        }
+        finally { chaining = false; }
     }
 
     // empeny un client lluny del centre de l'explosió

@@ -15,6 +15,10 @@ public class PlayerHealth : MonoBehaviour
     public static bool GodMode;              // només el posa el mode de prova (DebugMode)
     public static bool IsDying { get; private set; } // la seqüència de mort està en marxa
 
+    // sense recàrrega de domini, el mode de prova no ha de sobreviure a sortir del Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { GodMode = false; }
+
     [Header("Mort")]
     public float deathSlowMotion = 0.25f;    // el temps del joc va a aquesta velocitat mentre caus
     public float deathHoldTime = 1.0f;       // segons (reals) de càmera lenta abans del fos
@@ -63,7 +67,7 @@ public class PlayerHealth : MonoBehaviour
         nextDamageTime = Time.time + invulnerabilityTime;
         OnLivesChanged?.Invoke(lives);
         CameraFX.Shake(0.18f, 0.16f);
-        if (lives > 0) HitStop.Do(0.07f); // una mica de pausa quan et toquen
+        if (lives > 0) HitStop.Do(0.07f, true); // una mica de pausa quan et toquen (encara que just hi hagi hagut un crític)
         if (lives > 0) Squash.Hit(gameObject, 0.32f); // dibuix animat: el xef s'aixafa i rebota
 
         if (lives <= 0)
@@ -137,6 +141,12 @@ public class PlayerHealth : MonoBehaviour
         maxLives = Mathf.Clamp(n, 1, MaxLivesCap);
         lives = maxLives;
         OnLivesChanged?.Invoke(lives);
+    }
+
+    // uns segons sense poder rebre mal (p. ex. en guanyar l'última onada)
+    public void GrantInvulnerability(float s)
+    {
+        nextDamageTime = Mathf.Max(nextDamageTime, Time.time + s);
     }
 
     // cura un cor (la botiga en dona un per cop)

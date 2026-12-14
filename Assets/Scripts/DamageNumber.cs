@@ -16,7 +16,7 @@ public class DamageNumber : MonoBehaviour
     static readonly Stack<DamageNumber> pool = new Stack<DamageNumber>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetPool() { pool.Clear(); }
+    static void ResetPool() { pool.Clear(); recent.Clear(); }
 
     private TextMeshPro tmp;
     private Vector3 start;
@@ -41,10 +41,10 @@ public class DamageNumber : MonoBehaviour
             for (int i = recent.Count - 1; i >= 0; i--)
             {
                 DamageNumber r = recent[i];
-                if (r == null || !r.gameObject.activeSelf || Time.time - r.born > 0.4f) { recent.RemoveAt(i); continue; }
+                if (r == null || !r.gameObject.activeSelf || r.crit || Time.time - r.born > 0.4f) // un reaprofitat com a crític ja no hi suma { recent.RemoveAt(i); continue; }
                 if (((Vector2)r.start - pos).sqrMagnitude > 0.8f * 0.8f) continue;
                 r.value += amount;
-                r.tmp.text = r.value.ToString();
+                r.tmp.SetText("{0}", r.value); // sense crear cadenes noves
                 r.tmp.fontSize = Mathf.Min(5.5f, 3.2f + r.value * 0.04f) * Accessibility.TextMul; // creix una mica
                 r.born = Time.time;
                 return;
@@ -59,7 +59,8 @@ public class DamageNumber : MonoBehaviour
         dn.transform.localScale = Vector3.one;
 
         TextMeshPro t = dn.tmp;
-        t.text = isCrit ? amount + "!" : amount.ToString();
+        if (isCrit) t.SetText("{0}!", amount);
+        else t.SetText("{0}", amount);
         t.fontSize = (isCrit ? 6f : 3.2f) * Accessibility.TextMul;
         t.color = isCrit ? CritColor : NormalColor;
         t.outlineWidth = isCrit ? 0.3f : 0.25f;
@@ -103,6 +104,7 @@ public class DamageNumber : MonoBehaviour
     void Release()
     {
         gameObject.SetActive(false);
+        recent.Remove(this); // que un número ja retirat no rebi més cops
         pool.Push(this);
     }
 

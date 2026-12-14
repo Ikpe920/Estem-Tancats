@@ -21,11 +21,15 @@ public static class DamageKind
     public static float FireMul = 1f; // el safrà: el foc fa més mal (el BoonManager el torna a 1 a cada partida)
     static float nextPopup;
 
-    public static void Hit(Enemy e, int damage, DmgKind kind, bool crit = false)
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { nextPopup = 0f; Current = DmgKind.None; }
+
+    // direct: l'impacte directe d'un tret que explota (no compta per al límit de les explosions)
+    public static void Hit(Enemy e, int damage, DmgKind kind, bool crit = false, bool direct = false)
     {
         if (e == null) return;
         // un client només pot rebre una explosió cada 0,25 s (si no, set explosions a sobre fan set vegades mal)
-        if (kind == DmgKind.Explosion)
+        if (kind == DmgKind.Explosion && !direct)
         {
             if (Time.time - e.lastBlastTime < 0.25f) return;
             e.lastBlastTime = Time.time;
@@ -332,7 +336,9 @@ public abstract class BossBrain : MonoBehaviour
         float time = Time.time - fightStart;
         string key = "boss_time_" + Codex.ClientKey(e);
         float best = PlayerPrefs.GetFloat(key, 0f);
-        bool record = best <= 0f || time < best;
+        // el menú Infernal (caps més durs) i el mode fàcil (caps amb menys vida) no compten per al rècord
+        bool counts = !(BossRush.Active && BossRush.Variant == BossRush.Menu.Infernal) && Progression.EnemyHealthMul >= 1f;
+        bool record = counts && (best <= 0f || time < best);
         if (record) { PlayerPrefs.SetFloat(key, time); PlayerPrefs.Save(); }
         HazardFx.Popup(Pos + Vector2.up * 3f, (record ? "NOU RÈCORD! " : "TEMPS: ") + BossRush.Clock(time),
                        record ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.95f, 0.85f), 2f);
@@ -596,6 +602,12 @@ public abstract class BossBrain : MonoBehaviour
         return list;
     }
 
+    // avisos més marcats amb l'opció d'accessibilitat (com els cercles de Telegraph)
+    protected static float WarnA(float a)
+    {
+        return Mathf.Min(1f, a * (Accessibility.StrongWarnings ? 1.6f : 1f));
+    }
+
     // cercles d'avís a terra; quan s'acaba el temps, crida 'onBlast' a cada punt
     protected IEnumerator Telegraph(List<Vector2> spots, float radius, Color color, float time, System.Action<Vector2> onBlast)
     {
@@ -636,7 +648,7 @@ public abstract class BossBrain : MonoBehaviour
         sr.sprite = sprite;
         sr.sortingOrder = 20;
         go.transform.localScale = Vector3.one * 0.9f;
-        SpriteRenderer shadow = HazardFx.MakeCircle(to, radius, new Color(warn.r, warn.g, warn.b, 0.1f), -2);
+        SpriteRenderer shadow = HazardFx.MakeCircle(to, radius, new Color(warn.r, warn.g, warn.b, WarnA(0.1f)), -2);
         Destroy(go, time + 0.2f); Destroy(shadow.gameObject, time + 0.2f); // si el cap mor a mig atac
         float spin = Random.Range(-720f, 720f);
         for (float t = 0f; t < time; t += Time.deltaTime)
@@ -645,7 +657,7 @@ public abstract class BossBrain : MonoBehaviour
             Vector2 p = Vector2.Lerp(from, to, k) + Vector2.up * Mathf.Sin(k * Mathf.PI) * 3f;
             go.transform.position = p;
             go.transform.Rotate(0f, 0f, spin * Time.deltaTime);
-            if (shadow != null) shadow.color = new Color(warn.r, warn.g, warn.b, Mathf.Lerp(0.1f, 0.45f, k));
+            if (shadow != null) shadow.color = new Color(warn.r, warn.g, warn.b, WarnA(Mathf.Lerp(0.1f, 0.45f, k)));
             yield return null;
         }
         Destroy(go);
@@ -707,14 +719,14 @@ public abstract class BossBrain : MonoBehaviour
     {
         hold = true;
         Vector2 dir = ToPlayer;
-        SpriteRenderer line = BossFx.Line(Pos, dir, length, width, new Color(color.r, color.g, color.b, 0.15f), "AvisCap");
+        SpriteRenderer line = BossFx.Line(Pos, dir, length, width, new Color(color.r, color.g, color.b, WarnA(0.15f)), "AvisCap");
         Destroy(line.gameObject, time + 0.3f);
         for (float t = 0f; t < time; t += Time.deltaTime)
         {
             if (t < time * 0.75f) dir = ToPlayer; // l'últim moment ja no et segueix
             line.transform.rotation = Quaternion.Euler(0f, 0f, Angle(dir));
             line.transform.position = Pos + dir * (length * 0.5f);
-            line.color = new Color(color.r, color.g, color.b, Mathf.Lerp(0.15f, 0.55f, t / time));
+            line.color = new Color(color.r, color.g, color.b, WarnA(Mathf.Lerp(0.15f, 0.55f, t / time)));
             yield return null;
             if (enemy == null || enemy.IsDead) break;
         }
@@ -1095,11 +1107,11 @@ public class BossInspectorBrain : BossBrain
         for (int s = 0; s < stamps && Alive; s++)
         {
             Vector2 p = ClampArena(PlayerPos, 2f);
-            SpriteRenderer sq = BossFx.Line(p - Vector2.right * 1.6f, Vector2.right, 3.2f, 3.2f, new Color(Ink.r, Ink.g, Ink.b, 0.12f), "Segell");
+            SpriteRenderer sq = BossFx.Line(p - Vector2.right * 1.6f, Vector2.right, 3.2f, 3.2f, new Color(Ink.r, Ink.g, Ink.b, WarnA(0.12f)), "Segell");
             Destroy(sq.gameObject, 1f);
             for (float t = 0f; t < 0.75f; t += Time.deltaTime)
             {
-                if (sq != null) sq.color = new Color(Ink.r, Ink.g, Ink.b, Mathf.Lerp(0.12f, 0.5f, t / 0.75f));
+                if (sq != null) sq.color = new Color(Ink.r, Ink.g, Ink.b, WarnA(Mathf.Lerp(0.12f, 0.5f, t / 0.75f)));
                 yield return null;
             }
             if (sq != null) Destroy(sq.gameObject);
@@ -1126,11 +1138,11 @@ public class BossInspectorBrain : BossBrain
             else zone = new Vector2(c.x, c.y + (Pos.y < c.y ? 1f : -1f) * size.y / 3f);
 
             Say("ZONA TANCADA!", Ink, 1.4f);
-            SpriteRenderer warn = BossFx.Line(zone - Vector2.right * zoneSize.x * 0.5f, Vector2.right, zoneSize.x, zoneSize.y, new Color(Ink.r, Ink.g, Ink.b, 0.08f), "ZonaAvís");
+            SpriteRenderer warn = BossFx.Line(zone - Vector2.right * zoneSize.x * 0.5f, Vector2.right, zoneSize.x, zoneSize.y, new Color(Ink.r, Ink.g, Ink.b, WarnA(0.08f)), "ZonaAvís");
             Destroy(warn.gameObject, 2f);
             for (float t = 0f; t < 1.6f; t += Time.deltaTime)
             {
-                if (warn != null) warn.color = new Color(Ink.r, Ink.g, Ink.b, 0.08f + 0.18f * Mathf.Abs(Mathf.Sin(t * 9f)));
+                if (warn != null) warn.color = new Color(Ink.r, Ink.g, Ink.b, WarnA(0.08f + 0.18f * Mathf.Abs(Mathf.Sin(t * 9f))));
                 yield return null;
             }
             if (warn != null) Destroy(warn.gameObject);
