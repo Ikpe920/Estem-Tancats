@@ -4,31 +4,42 @@ Joc d'acció 2D (*roguelite* d'onades) fet amb Unity. Ets el xef d'un restaurant
 
 - **40 onades** repartides en **8 sales**: la Sala, la Barra, la Cuina, la Terrassa, la Teulada, el Celler, la Cambra frigorífica i el Plató.
 - **Un cap cada 5 onades**: el Crític (5), el Borratxo (10), el Xef renegat (15), el Client VIP (20), la Inspectora (25), el Sommelier (30), el Gelater boig (35) i, al final, la Crítica de la tele (40).
-- **5 caps**, un al final de cada acte: el Crític Gastronòmic, el Borratxo de la Barra, el Xef Renegat, el Client VIP i la Inspectora.
+- **Un cap secret**: si en una partida trobes almenys 6 de les 8 **receptes perdudes** (una per sala, un pergamí que apareix uns segons en alguna onada), després de l'onada 40 surt el **Fantasma del Restaurant**.
 - Entre onades tries un **plat** (millora). Si en combines alguns, completes **conjunts** amb efectes especials.
 - Les **ratxes** (encadenar clients sense que et toquin) multipliquen els punts. El rècord es guarda.
+- Cada xef té una **habilitat** pròpia amb recàrrega (tecla Q).
+
+### Modes de joc
+
+En prémer **Jugar** al menú principal tries el mode i després el xef:
+- **El Servei**: la partida de sempre (la història, 40 onades, 8 sales i 8 caps; i, si aguantes, hores extres).
+- **Menú degustació** (*Boss Rush*): només caps, l'un darrere l'altre i contra rellotge. Comences amb 4 plats (dos cofres) i cada cap deixa un cofre i un cor. Hi ha 5 menús, cadascun amb el seu rècord: Clàssic (els 8 caps en ordre), Del xef (tots enfurismats), Sorpresa (ordre a l'atzar), Infernal (4 plats de dos caps alhora) i Fantasma (els 8 caps i el Fantasma de postres; cal haver-lo vençut a El Servei).
+- **Repte del dia**: una partida curta de 15 onades (3 sales i 3 caps) amb una regla que canvia cada dia i és la mateixa per a tothom (només plats rars, un sol cor, clients amb pressa, tot és especial, sense dash, paella calenta o festa d'elit). Té el seu rècord del dia i, el primer cop que el superes cada dia, dona 60 propines (120 amb un sol cor).
 
 ### Propines, dificultat i reptes
 
-- En acabar cada partida guanyes **propines**: punts / 25 + onada × 4, multiplicat segons la dificultat.
-- Amb les propines **desbloqueges xefs**. El Xef està obert des del principi; la resta costen: Carnisser 200, Pastisser 350, Sushiman 550 i Pizzer 800.
+- En acabar cada partida guanyes **propines**: punts / 25 + onada × 4, multiplicat segons la dificultat (i +10% per cada nivell del *Pot de propines* del Rebost).
+- Amb les propines **desbloqueges xefs**. El Xef està obert des del principi; la resta costen: Carnisser 200, Pastisser 350, Sushiman 550 i Pizzer 800. Cada xef també té dos **vestits** per comprar: De gala (150) i Festa major (300).
 - La **dificultat** es tria a la pantalla de triar xef:
   - Fàcil: +1 cor i clients més fluixos (×0,75 propines).
   - Normal: com sempre.
   - Difícil: més clients, més forts i més ràpids (×1,5 propines).
 - Hi ha **10 reptes** que donen propines la primera vegada que els completes (botó *Reptes* o tecla R a la pantalla de triar xef).
+- A més, hi ha **38 medalles** (assoliments) que també donen propines; es veuen al Receptari.
 
 ### Xefs
 
-En prémer **Jugar** tries el xef. El joc recorda el que vas triar per a la propera partida.
+Després de triar el mode tries el xef. El joc recorda el que vas triar per a la propera partida.
 
-| Xef | Punt fort | Punt feble |
-|---|---|---|
-| El Xef | equilibrat | cap |
-| El Carnisser | 4 cors i +1 de dany | més lent i dispara més a poc a poc |
-| El Pastisser | dispara molt ràpid i el dash es recarrega abans | només 2 cors |
-| El Sushiman | 3 trets en ventall des del principi | dispara més a poc a poc, i els trets dels costats fan menys mal |
-| El Pizzer | pizzes que travessen tots els clients i tornen a la mà (+1 de dany) | llança més a poc a poc |
+| Xef | Punt fort | Punt feble | Habilitat (Q) |
+|---|---|---|---|
+| El Xef | equilibrat | cap | Ona de calor: esclat de foc al voltant que fa mal, empeny i esborra els trets (10 s) |
+| El Carnisser | 4 cors i +1 de dany | més lent i dispara més a poc a poc | Ganivetada: cop a terra amb mal crític enorme que glaça (9 s) |
+| El Pastisser | dispara molt ràpid i el dash es recarrega abans | només 2 cors | Glassa: glaça els clients del voltant i el terra (13 s) |
+| El Sushiman | 3 trets en ventall des del principi | dispara més a poc a poc, i els trets dels costats fan menys mal | Tall de katana: travessa la sala d'una estrebada (8 s) |
+| El Pizzer | pizzes que travessen els clients i tornen a la mà | llança molt més a poc a poc | Forn de llenya: un anell de foc et segueix i acaba en fogonada (14 s) |
+
+L'habilitat fa més mal com més nivell tens.
 
 ### Experiència
 
@@ -41,11 +52,15 @@ Com a Vampire Survivors o Brotato, no pots tenir-ho tot:
 - **Complements** (com els objectes passius): millores simples (mal, velocitat, crítics, àrea...). En caben **6**.
 - Tornar a triar un plat el **puja de nivell**. Amb una taula plena només surten millores dels que tens. Els de curar i de punts no ocupen espai.
 - **Plats estrella**: una especialitat al nivell màxim + el seu complement fan sortir una carta daurada que la transforma (per exemple, Paella mixta + Cafè sol → Paella gegant). N'hi ha 19 (cada especialitat en té un, i cada complement en fa evolucionar algun); al Receptari es veu la recepta de cada un.
-- Dos plats de tipus que combinen completen un **conjunt**.
+- Dos plats de tipus que combinen completen un **conjunt**. N'hi ha 19.
 
 ### El Rebost
 
-Al menú principal, el **Rebost** ven millores permanents amb propines: +1 cor, més crítics, llançar i caminar més ràpid, dash, invulnerabilitat, més propines, més canvis de cartes, una carta més, començar amb un complement, i +1 espai a cada taula.
+Al menú principal, el **Rebost** ven 14 millores permanents amb propines: fins a +2 cors, més crítics, llançar i caminar més ràpid, dash que es recarrega abans, més invulnerabilitat, més propines, més experiència, imant més gran, més canvis de cartes, una carta més, començar amb un complement, i +1 espai a cada taula.
+
+### El Receptari
+
+També al menú principal, el **Receptari** guarda tot el que has descobert entre partides, en 6 pestanyes: plats (i plats estrella), conjunts, clients i caps despatxats, receptes perdudes, medalles i xifres.
 
 ### Mode infinit: hores extres
 
@@ -58,15 +73,19 @@ En acabar l'onada 40 pots acabar la partida o fer **hores extres** (mode infinit
 
 ### Onades especials
 
-A partir de l'onada 3, un 30% de les onades (mai la d'un cap ni dues seguides) tenen un esdeveniment:
+A partir de l'onada 3, un 30% de les onades (mai la d'un cap ni dues seguides) tenen un d'aquests 9 esdeveniments:
 
 | Esdeveniment | Què passa |
 |---|---|
 | Hora punta | el doble de clients, que surten el doble de ràpid (×1,5 punts) |
-| Tall de llum | se'n va la llum: només veus al teu voltant (no a la Teulada) |
+| Tall de llum | se'n va la llum: només veus al teu voltant (no a la Teulada ni al Celler, que ja són foscos) |
 | Client VIP | un client daurat amb corona fuig de tu: si el despatxes abans de 15 s, dona molts punts i monedes |
 | Happy hour | els clients deixen premis en morir |
 | Racions gegants | la meitat de clients, però enormes i resistents (×3 punts) |
+| Inspecció sanitària | de tant en tant, 4 s sense poder llançar menjar (el dash i l'habilitat sí) (×1,5 punts) |
+| Festa d'aniversari | pastissos per la sala: si els dispares esclaten i esquitxen; si els toques, monedes |
+| Hora boja | els clients van més ràpids... i tu també corres i llances més de pressa (×1,5 punts) |
+| Ressenya en directe | si acabes l'onada sense que et toquin, propines |
 
 ### Clients especials
 
@@ -87,18 +106,25 @@ A partir de certes onades, alguns clients surten amb un comportament propi:
 | L'Influencer | onada 12 | Es queda lluny i crida seguidors (fins a 6). Com a molt n'hi ha 2 alhora |
 | El Mim | onada 14 | De tant en tant es fa gairebé invisible |
 
+A partir de l'onada 6, de tant en tant surt un **client d'elit**: més gran, amb corona, el triple de vida i el quàdruple de punts, i amb un atac copiat d'un cap (envestida, ventall de taps, terra glaçat o esclat en morir).
+
+Les tres últimes sales tenen perills propis: bótes que rodolen i vi que frena al Celler; estalactites i fred que et glaça si et quedes quiet a la Cambra; i el focus en directe, tomàquets i focus que cauen al Plató.
+
 ## Controls
 
 | Acció | Teclat i ratolí | Comandament (Xbox · PlayStation) |
 |---|---|---|
 | Moure's | WASD o fletxes | Joystick esquerre |
-| Apuntar i disparar | Ratolí + clic esquerre | Joystick dret (o RT · R2), amb una mica d'ajuda a apuntar |
+| Apuntar i disparar | Ratolí + clic esquerre (mantingut) | Joystick dret (o RT · R2), amb una mica d'ajuda a apuntar |
 | Dash | Espai | RB · R1 |
+| Habilitat del xef | Q o clic dret | LB · L1 |
 | Bolcar una taula | E | X · Quadrat |
+| Veure els plats que tens | Mantenir Tab | Mantenir View · Share |
 | Triar plat | Clic o 1–5 · H cura · R canvia les opcions | Creu o joystick per triar · A · Creu per agafar · X · Quadrat cura · Y · Triangle canvia |
-| Triar xef | Fletxes o 1–4 · Tab dificultat · R reptes · Enter | Creu · LB/RB dificultat · Y reptes · A |
+| Triar xef | Fletxes (o A/D) o 1–4 · Fletxa amunt o V vestit · Tab dificultat · R reptes · Enter o Espai per jugar · Esc enrere | Creu (amunt/avall vestit) · LB/RB dificultat · Y reptes · A o Start per jugar · B enrere |
+| Hores extres, després de l'onada 40 | Enter continuar · Esc acabar | A o Start continuar · B acabar |
 | Pausa | Esc | Start · Options (B · Cercle per tornar) |
-| Menús | Ratolí | Creu o joystick i A · Creu |
+| Menús | Ratolí · Esc per tornar | Creu o joystick i A · Creu · B · Cercle per tornar |
 
 Amb comandament:
 - els textos d'ajuda diuen els botons del comandament que tens connectat (Xbox, PlayStation o Switch);
@@ -120,6 +146,7 @@ Amb comandament:
 | F8 | Fa sortir un client especial de cada tipus |
 | F9 | La propera onada tindrà un esdeveniment (cada cop que el prems, en tria un altre) |
 | F10 | +500 propines |
+| F11 | Puja un nivell (amb Shift, cinc) |
 
 ## Obrir el projecte
 
@@ -143,7 +170,7 @@ Assets/
 
 Scripts principals:
 
-- `WaveSpawner`: les onades, els caps i el final de la partida.
+- `WaveSpawner`: les onades, els caps (els 5 primers són a l'escena; el Sommelier, el Gelater, la Crítica de la tele i el Fantasma s'afegeixen per codi) i el final de la partida.
 - `ActManager`: el canvi d'acte (fons, dificultat i clients de cada sala).
 - `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats), la botiga i la seva interfície. `XpCoin`: les monedes d'experiència que deixen els clients.
 - `SetBonuses`: els conjunts de plats.
@@ -160,7 +187,16 @@ Scripts principals:
 - `StoryBackdrop`: el fons animat de la pantalla de la història (el restaurant de nit, el cartell "TANCAT", els llums i els clients que envolten el xef).
 - `WalkAnimator`: l'animació de caminar (alterna el sprite amb els fotogrames de `Resources/Walk/<sprite>_1` i `_2`).
 - `GamepadInput`: detecta si es juga amb comandament, els noms dels botons, la vibració i la selecció de botons als menús.
-- `ChefRoster` i `ChefSelectScreen`: els xefs que es poden triar i la pantalla per triar-los.
+- `ChefRoster` i `ChefSelectScreen`: els xefs que es poden triar (i els vestits) i la pantalla per triar-los. `ChefAbility`: l'habilitat de cada xef.
+- `ModeSelectScreen`, `BossRush` i `DailyChallenge`: la tria de mode, el Menú degustació i el Repte del dia.
+- `Progression`, `Rebost`, `Achievements`, `Codex` i `LostRecipes`: propines, reptes i xefs desbloquejats, el Rebost, les medalles, el Receptari i les receptes perdudes.
+- `WaveEvents`, `EnemyVariants`, `NewClients` i `EliteClients`: els esdeveniments de les onades i els clients especials i d'elit.
 - `PauseMenu`, `TutorialHints`, `OffscreenIndicators`, `DebugMode`, `HitStop` i `CameraFX`: es creen sols o es criden des de qualsevol lloc. No cal posar-los a cap escena.
 
 Els noms de les escenes són a `SceneNames.cs`. Si en reanomenes una, canvia-la allà i a la llista del build.
+
+## Problemes coneguts i millores futures
+
+- **La càmera no és *pixel-perfect***: els sprites són a 64 píxels per unitat i la càmera té mida ortogràfica 5, de manera que l'escala en pantalla no és un nombre enter i, segons la resolució, alguns píxels es veuen una mica desiguals. Es podria arreglar amb el component *Pixel Perfect Camera*.
+- **No hi ha capes de física separades**: tot és a la capa *Default* i els xocs es filtren per codi. Fer capes (jugador, clients, trets...) i configurar-ne la matriu de col·lisions seria més net i més ràpid.
+- **No hi ha tests automàtics**: les comprovacions de compilació s'han fet fora de l'Editor, i cal obrir el projecte a Unity per confirmar que compila net abans de fer el build.
