@@ -7,7 +7,9 @@ public class MainMenu : MonoBehaviour
     public void Play()
     {
         Time.timeScale = 1f;
-        if (ChefSelectScreen.IsOpen || ModeSelectScreen.IsOpen) return;
+        // ni tampoc si hi ha Opcions, Rebost o Receptari oberts a sobre
+        if (ChefSelectScreen.IsOpen || ModeSelectScreen.IsOpen
+            || OptionsScreen.IsOpen || RebostScreen.IsOpen || CodexScreen.IsOpen) return;
         ModeSelectScreen.Open(this);
     }
 
@@ -18,7 +20,7 @@ public class MainMenu : MonoBehaviour
         if (ChefSelectScreen.IsOpen) return;
         BossRush.Active = false;
         DailyChallenge.Active = false;
-        ChefSelectScreen.Open(() => Iris.LoadScene(SceneNames.Story));
+        ChefSelectScreen.Open(() => Iris.LoadScene(SceneNames.Story), BackToModes);
     }
 
     // el repte del dia: 15 onades amb la regla d'avui (sense la història)
@@ -32,7 +34,7 @@ public class MainMenu : MonoBehaviour
             RunStats.Reset();
             DailyChallenge.Begin();
             Iris.LoadScene(SceneNames.Game);
-        });
+        }, BackToModes);
     }
 
     // el Menú Degustació: els 8 caps seguits, contra rellotge (sense història)
@@ -48,7 +50,13 @@ public class MainMenu : MonoBehaviour
             DailyChallenge.Active = false;
             BossRush.Begin(m);
             Iris.LoadScene(SceneNames.Game);
-        });
+        }, BackToModes);
+    }
+
+    // enrere des de la tria de xef: es torna a la tria de mode, no al menú principal
+    void BackToModes()
+    {
+        if (this != null) ModeSelectScreen.Open(this);
     }
 
     public void Quit()

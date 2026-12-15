@@ -27,6 +27,17 @@ public class PauseMenu : MonoBehaviour
     private Button vibrationButton;
     private Button filmButton;
     private TextMeshProUGUI helpText;
+    private Button restartButton, menuButton;
+
+    // "Tornar a començar" i "Menú principal" demanen una segona pulsació (no es perd la partida per error)
+    const float ConfirmTime = 3f;
+    const string ConfirmLabel = "Segur? Torna-hi a prémer";
+    private Button armedButton;
+    private string armedLabel;
+    private float armedUntil;
+
+    // l'últim fotograma en què hi havia una pantalla pròpia oberta (triar plat, presentació del cap...)
+    private int lastCustomScreenFrame = -10;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Init()
@@ -59,16 +70,26 @@ public class PauseMenu : MonoBehaviour
     {
         Build();
         root.SetActive(false);
+        GamepadInput.OnModeChanged += OnInputModeChanged;
     }
 
     void OnDestroy()
     {
+        GamepadInput.OnModeChanged -= OnInputModeChanged;
         if (IsOpen) Time.timeScale = 1f;
         IsOpen = false;
     }
 
+    // si es canvia de teclat a comandament (o de comandament) amb la pausa oberta, els textos d'ajuda també
+    void OnInputModeChanged()
+    {
+        if (IsOpen) RefreshVibration();
+    }
+
     void Update()
     {
+        if (GamepadInput.CustomScreens > 0) lastCustomScreenFrame = Time.frameCount;
+        if (armedButton != null && Time.unscaledTime >= armedUntil) Disarm();
         if (!PausePressed()) return;
 
         if (IsOpen) Resume();
@@ -95,7 +116,11 @@ public class PauseMenu : MonoBehaviour
         if (IsOpen || root == null) return;
         if (PlayerHealth.IsDying) return;
         if (Time.timeScale < 0.5f) return; // una altra pantalla ja ha pausat el joc (o una pausa d'impacte)
+        // ni sobre una pantalla pròpia (triar plat, presentació del cap, canvi d'acte...), ni el mateix
+        // fotograma que es tanca: l'Esc / Start que la tanca no ha d'obrir la pausa
+        if (GamepadInput.CustomScreens > 0 || Time.frameCount - lastCustomScreenFrame <= 1) return;
 
+        Disarm();
         IsOpen = true;
         Time.timeScale = 0f;
         RefreshVolume();
@@ -113,6 +138,7 @@ public class PauseMenu : MonoBehaviour
     public void Resume()
     {
         if (!IsOpen) return;
+        Disarm();
         IsOpen = false;
         root.SetActive(false);
         AudioManager.Play("ui_back");
@@ -123,6 +149,7 @@ public class PauseMenu : MonoBehaviour
 
     void Restart()
     {
+        if (!Confirm(restartButton, "Tornar a començar")) return;
         IsOpen = false;
         Time.timeScale = 1f;
         RunStats.Reset();
@@ -132,9 +159,40 @@ public class PauseMenu : MonoBehaviour
 
     void GoToMenu()
     {
+        if (!Confirm(menuButton, "Menú principal")) return;
         IsOpen = false;
         Time.timeScale = 1f;
         Iris.LoadScene(SceneNames.MainMenu);
+    }
+
+    // true si és la segona pulsació (dins del temps); si no, canvia el text i espera
+    bool Confirm(Button b, string label)
+    {
+        if (b == null) return true;
+        if (armedButton == b && Time.unscaledTime < armedUntil) { Disarm(); return true; }
+        Disarm();
+        armedButton = b;
+        armedLabel = label;
+        armedUntil = Time.unscaledTime + ConfirmTime;
+        SetLabel(b, ConfirmLabel);
+        return false;
+    }
+
+    // torna el text original al botó que esperava la confirmació
+    void Disarm()
+    {
+        if (armedButton != null) SetLabel(armedButton, armedLabel);
+        armedButton = null;
+    }
+
+    static void SetLabel(Button b, string text)
+    {
+        TextMeshProUGUI t = b.GetComponentInChildren<TextMeshProUGUI>();
+        if (t == null) return;
+        t.enableAutoSizing = true; // el text de confirmació és més llarg
+        t.fontSizeMin = 18f;
+        t.fontSizeMax = 30f;
+        t.text = text;
     }
 
     void EnableTutorial()
@@ -218,6 +276,7 @@ public class PauseMenu : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         // fons fosc que tapa el joc (i els clics)
         root = new GameObject("Pausa", typeof(RectTransform), typeof(Image));
@@ -236,9 +295,9 @@ public class PauseMenu : MonoBehaviour
         Vector2 size = new Vector2(420f, 80f);
         continueButton = EndScreenUI.CreateButton(p, "Continuar", new Vector2(0.5f, 0.69f), size,
             new Color(0.20f, 0.45f, 0.25f), Resume);
-        EndScreenUI.CreateButton(p, "Tornar a començar", new Vector2(0.5f, 0.605f), size,
+        restartButton = EndScreenUI.CreateButton(p, "Tornar a començar", new Vector2(0.5f, 0.605f), size,
             new Color(0.55f, 0.33f, 0.12f), Restart);
-        EndScreenUI.CreateButton(p, "Menú principal", new Vector2(0.5f, 0.52f), size,
+        menuButton = EndScreenUI.CreateButton(p, "Menú principal", new Vector2(0.5f, 0.52f), size,
             new Color(0.30f, 0.30f, 0.35f), GoToMenu);
 
         // tornar a veure el tutorial a la propera partida

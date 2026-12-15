@@ -21,6 +21,7 @@ public class OrbitingOlives : MonoBehaviour
     private readonly List<Transform> olives = new List<Transform>();
     private readonly Dictionary<Enemy, float> nextHit = new Dictionary<Enemy, float>();
     private static readonly List<Enemy> buffer = new List<Enemy>();
+    private static readonly List<Enemy> stale = new List<Enemy>(); // per netejar 'nextHit' sense crear llistes
     private float angle;
 
     public void AddOlives(int n)
@@ -46,6 +47,11 @@ public class OrbitingOlives : MonoBehaviour
         if (evo) dmg *= 3;
         float r = (radius + (evo ? 0.6f : 0f)) * DishArea.Mul;
 
+        // cada client pot rebre una olivada cada 0,5 s
+        // (sobre una còpia, feta un cop per fotograma: un client que mor pot fer-ne sortir d'altres, com el Golafre)
+        buffer.Clear();
+        buffer.AddRange(Enemy.All);
+
         for (int i = 0; i < olives.Count; i++)
         {
             float a = (angle + i * 360f / olives.Count) * Mathf.Deg2Rad;
@@ -53,10 +59,6 @@ public class OrbitingOlives : MonoBehaviour
             olives[i].position = world;
             olives[i].rotation = Quaternion.identity;
 
-            // cada client pot rebre una olivada cada 0,5 s
-            // (sobre una còpia: un client que mor pot fer-ne sortir d'altres, com el Golafre)
-            buffer.Clear();
-            buffer.AddRange(Enemy.All);
             foreach (Enemy e in buffer)
             {
                 if (e == null || e.IsDead) continue;
@@ -67,8 +69,16 @@ public class OrbitingOlives : MonoBehaviour
             }
         }
 
-        // que la llista no creixi amb clients que ja no hi són
-        if (nextHit.Count > 64) nextHit.Clear();
+        // que la llista no creixi amb clients que ja no hi són: es treuen els morts i els que ja poden tornar a rebre
+        // (abans es buidava sencera, i els clients de prop rebien una olivada de més)
+        if (nextHit.Count > 64)
+        {
+            stale.Clear();
+            foreach (KeyValuePair<Enemy, float> kv in nextHit)
+                if (kv.Key == null || kv.Key.IsDead || Time.time >= kv.Value) stale.Add(kv.Key);
+            for (int k = 0; k < stale.Count; k++) nextHit.Remove(stale[k]);
+            stale.Clear();
+        }
     }
 }
 
@@ -116,13 +126,18 @@ public class RomescoWave : MonoBehaviour
         Vector2 pos = transform.position;
         Fx.Shockwave(pos, r * 0.5f, new Color(0.95f, 0.45f, 0.2f));
         AudioManager.Play("explosion", 0.6f);
-        foreach (Collider2D c in Physics2D.OverlapCircleAll(pos, r))
+        List<Collider2D> hits = Phys.Circle(pos, r); // sense crear llistes noves
+        try
         {
-            Enemy e = c.GetComponentInParent<Enemy>();
-            if (e == null || e.IsDead) continue;
-            e.TakeDamage(damage);
-            e.Knockback((Vector2)e.transform.position - pos, 10f, 0.2f);
+            for (int i = 0; i < hits.Count; i++)
+            {
+                Enemy e = hits[i] != null ? hits[i].GetComponentInParent<Enemy>() : null;
+                if (e == null || e.IsDead) continue;
+                e.TakeDamage(damage);
+                e.Knockback((Vector2)e.transform.position - pos, 10f, 0.2f);
+            }
         }
+        finally { Phys.Release(hits); }
     }
 }
 
@@ -182,6 +197,10 @@ public class KillBurst : MonoBehaviour
     private PlayerShooting shooting;
     private static int depth; // perquè una cadena d'esclats no sigui infinita
 
+    // amb el "domain reload" desactivat, el comptador no es reinicia sol entre partides
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { depth = 0; }
+
     void Awake() { shooting = GetComponent<PlayerShooting>(); }
     void OnEnable() { Enemy.OnKilled += Killed; }
     void OnDisable() { Enemy.OnKilled -= Killed; }
@@ -200,12 +219,20 @@ public class KillBurst : MonoBehaviour
         AudioManager.Play("explosion", 0.35f);
 
         depth++;
-        foreach (Collider2D c in Physics2D.OverlapCircleAll(pos, radius))
+        List<Collider2D> hits = Phys.Circle(pos, radius); // sense crear llistes noves
+        try
         {
-            Enemy e = c.GetComponentInParent<Enemy>();
-            if (e == null || e == dead || e.IsDead) continue;
-            DamageKind.Hit(e, dmg, DmgKind.Explosion);
+            for (int i = 0; i < hits.Count; i++)
+            {
+                Enemy e = hits[i] != null ? hits[i].GetComponentInParent<Enemy>() : null;
+                if (e == null || e == dead || e.IsDead) continue;
+                DamageKind.Hit(e, dmg, DmgKind.Explosion);
+            }
         }
-        depth--;
+        finally
+        {
+            Phys.Release(hits);
+            depth--; // encara que un cop peti, el comptador no es queda enganxat
+        }
     }
 }

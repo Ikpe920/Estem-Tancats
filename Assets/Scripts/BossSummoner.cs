@@ -72,7 +72,7 @@ public class BossSummoner : MonoBehaviour
             float a = (baseAngle + offset) * Mathf.Deg2Rad;
             Vector2 d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
 
-            GameObject s = Instantiate(projectilePrefab, origin + d * 1.2f, Quaternion.identity);
+            GameObject s = EnemyProjectile.Spawn(projectilePrefab, origin + d * 1.2f, Quaternion.identity); // de la reserva de trets
             s.GetComponent<Rigidbody2D>().linearVelocity = d * shotSpeed;
         }
     }

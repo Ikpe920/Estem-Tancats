@@ -105,6 +105,8 @@ public class WaveSpawner : MonoBehaviour
     private bool debugAbort;    // s'ha demanat acabar l'onada ara
     private int debugTarget;    // l'onada on s'ha demanat anar
 
+    public bool InWave => inWave; // el rellotge dels caps seguits només corre durant les onades
+
     void Awake()
     {
         Instance = this;
@@ -235,6 +237,10 @@ public class WaveSpawner : MonoBehaviour
             }
 
             yield return StartCoroutine(WaitForWaveCleared());
+            // última onada (també la dels caps seguits i la del repte del dia): uns segons invulnerable
+            // perquè cap perill de la sala converteixi la victòria en derrota
+            if (finalWave > 0 && currentWave >= finalWave && !endless && !debugAbort && PlayerRef.Health != null)
+                PlayerRef.Health.GrantInvulnerability(5f);
             BossBrain.ClearBattlefield(); // cap tret ni toll de l'onada passa a la següent
 
             inWave = false;
@@ -299,6 +305,7 @@ public class WaveSpawner : MonoBehaviour
             {
                 ghostDone = true;
                 yield return StartCoroutine(GhostFight());
+                yield return WaitForDishes(); // el cofre i les monedes del Fantasma poden fer pujar de nivell
             }
             if (finalWave > 0 && currentWave >= finalWave && !endless)
             {
@@ -317,6 +324,7 @@ public class WaveSpawner : MonoBehaviour
 
                 endless = true;
                 RunStats.endless = true;
+                if (PlayerRef.Health != null) PlayerRef.Health.ClearInvulnerability(); // tornen els clients
                 if (actManager != null) actManager.StartOvertime(currentWave + 1); // comencen les hores extres
             }
 
@@ -381,8 +389,9 @@ public class WaveSpawner : MonoBehaviour
         Vector2 half = HazardManager.ArenaSize * 0.5f + Vector2.one * 0.5f;
         Vector2 c = HazardManager.ArenaCenter;
 
-        foreach (Enemy e in FindObjectsByType<Enemy>())
+        foreach (Enemy e in EnemiesCopy())
         {
+            if (e == null) continue;
             Vector2 p = e.transform.position;
             if (Mathf.Abs(p.x - c.x) <= half.x && Mathf.Abs(p.y - c.y) <= half.y) continue;
 
@@ -396,11 +405,20 @@ public class WaveSpawner : MonoBehaviour
     // treu els clients que queden sense donar punts (el cap de l'onada no es toca mai)
     void RemoveStragglers()
     {
-        foreach (Enemy e in FindObjectsByType<Enemy>())
+        foreach (Enemy e in EnemiesCopy())
         {
-            if (e == currentBoss || e.isBoss) continue;
+            if (e == null || e == currentBoss || e.isBoss) continue;
             Destroy(e.gameObject);
         }
+    }
+
+    // còpia d'Enemy.All: es pot destruir mentre es recorre (i sense buscar per tota l'escena)
+    readonly List<Enemy> enemiesCopy = new List<Enemy>();
+    List<Enemy> EnemiesCopy()
+    {
+        enemiesCopy.Clear();
+        enemiesCopy.AddRange(Enemy.All);
+        return enemiesCopy;
     }
 
     GameObject PickEnemy()
@@ -537,7 +555,7 @@ public class WaveSpawner : MonoBehaviour
         int level = Mathf.Max(0, DifficultyWave - 1);
         // fins a l'onada 20 creixen com sempre; a partir d'aquí, cada cop menys (si no, es tornen immortals)
         float healthMul = 1f + healthPerWave * Soft(level, 19f);
-        float speedBonus = speedPerWave * level;
+        float speedBonus = speedPerWave * Mathf.Min(level, 39); // a partir de l'onada 40 ja no corren més
 
         if (actManager != null)
         {
@@ -601,6 +619,10 @@ public class WaveSpawner : MonoBehaviour
 
         // ara els caps van sols (sense clients): són més durs
         if (e != null) e.OverrideStats(Mathf.RoundToInt(e.maxHealth * 1.4f), e.speed);
+
+        // caps seguits, menú del xef: tal com diu la descripció, els caps són més durs
+        if (e != null && BossRush.Active && BossRush.Furious)
+            e.OverrideStats(Mathf.RoundToInt(e.maxHealth * 1.3f), e.speed * 1.1f);
 
         // cada cap té el seu comportament
         ConfigureBoss(b, e, info);
@@ -745,6 +767,7 @@ public class WaveSpawner : MonoBehaviour
         yield return WaitForDishes();
         yield return StartCoroutine(BossIntroScreen.Play(ghost, ghost.sprite, actNumber, currentWave, "— CAP SECRET · LES RECEPTES L'HAN DESPERTAT —"));
         SpawnBoss(ghost);
+        if (PlayerRef.Health != null) PlayerRef.Health.ClearInvulnerability(); // ara sí que lluites
         yield return StartCoroutine(WaitForWaveCleared());
         inWave = false;
         AudioManager.SetBossMusic(false);
@@ -783,7 +806,7 @@ public class WaveSpawner : MonoBehaviour
             GameObject prefab = PickEnemy();
             if (prefab == null) return;
 
-            Vector2 pos = around + Random.insideUnitCircle.normalized * 2.5f;
+            Vector2 pos = BossBrain.ClampArena(around + Random.insideUnitCircle.normalized * 2.5f, 1.5f); // mai fora de l'arena
             SpawnWithWarning(prefab, pos);
         }
     }

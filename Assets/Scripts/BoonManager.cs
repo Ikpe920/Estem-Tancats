@@ -184,6 +184,7 @@ public class BoonManager : MonoBehaviour
         if (Instance == this) Instance = null;
         Enemy.OnKilled -= HandleKill;
         ScoreManager.OnWaveEnded -= HandleWaveEnded;
+        GamepadInput.OnModeChanged -= RefreshPadTexts; // per si es destrueix amb la pantalla oberta
     }
 
     // Crema catalana: onada acabada sense rebre cap cop → cures un cor
@@ -194,7 +195,7 @@ public class BoonManager : MonoBehaviour
         if (health.CurrentLives >= health.maxLives) return;
 
         health.Heal(flawlessHeal);
-        HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 2f, "CREMA CATALANA! +1 cor", new Color(0.98f, 0.85f, 0.45f));
+        HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 2f, "CREMA CATALANA! +" + flawlessHeal + (flawlessHeal > 1 ? " cors" : " cor"), new Color(0.98f, 0.85f, 0.45f));
     }
 
     void HandleKill(Enemy e)
@@ -283,7 +284,7 @@ public class BoonManager : MonoBehaviour
             MakeBoon("Allioli", "Els teus projectils són un 20% més grans", BoonType.ProjectileSize, 0.2f, new Color(0.98f, 0.95f, 0.8f), 7, 3),
             MakeBoon("Tomàquet de penjar", "Els teus trets empenyen els clients", BoonType.Knockback, 2.5f, new Color(0.9f, 0.3f, 0.25f), 7, 3),
             MakeBoon("Cireres", "+1 canvi de cartes a cada oferta", BoonType.Rerolls, 1f, new Color(0.8f, 0.1f, 0.2f), 5, 2),
-            MakeBoon("Coca de llardons", "Recolleixes les monedes d'experiència des d'un 40% més lluny", BoonType.Magnet, 0.4f, new Color(0.9f, 0.7f, 0.4f), 8, 3),
+            MakeBoon("Coca de llardons", "Reculls les monedes d'experiència des d'un 40% més lluny", BoonType.Magnet, 0.4f, new Color(0.9f, 0.7f, 0.4f), 8, 3),
 
             // ---- especialitats noves ----
             MakeBoon("Pernil tallat a ganivet", "A cada tret, un ganivet surt cap enrere (i 1 més a cada nivell)", BoonType.BackKnives, 1f, new Color(0.8f, 0.35f, 0.35f), 6, 4),
@@ -355,6 +356,9 @@ public class BoonManager : MonoBehaviour
             }
         }
         RollShiny(picked);
+
+        // si el menú de pausa és obert, la pantalla de plats s'espera (no s'obre per sota de la pausa)
+        while (PauseMenu.IsOpen) yield return null;
 
         currentOffer = picked;
         offerUnlockAt = Time.unscaledTime + 0.55f;
@@ -448,7 +452,7 @@ public class BoonManager : MonoBehaviour
     {
         if (subtitleText != null)
             subtitleText.text = GamepadInput.UsingGamepad
-                ? "Creu: triar · " + GamepadInput.South() + ": agafar · " + GamepadInput.West() + ": curar · " + GamepadInput.North() + ": canviar"
+                ? "Creueta: triar · " + GamepadInput.South() + ": agafar · " + GamepadInput.West() + ": curar · " + GamepadInput.North() + ": canviar"
                 : "Clica un plat o prem la seva tecla";
         if (subtitleText != null) subtitleText.text = TablesText() + "  ·  " + subtitleText.text;
         RefreshHealButton();
@@ -522,6 +526,15 @@ public class BoonManager : MonoBehaviour
     IEnumerator LevelUpRoutine()
     {
         offering = true;
+        // si no hi ha res a oferir (cap plat, cap plat estrella ni postres), sense càmera lenta ni pantalla:
+        // els nivells ja s'han comptat a ChefLevel, només es gasten els pendents
+        if (!HasAnyOffer())
+        {
+            pendingLevels = 0;
+            if (health != null) HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 1.6f, "TOT AL MÀXIM!", new Color(1f, 0.85f, 0.35f), 1.2f);
+            offering = false;
+            yield break;
+        }
         pendingLevels--;
         offerTitle = "NIVELL " + (ChefLevel + 1 - pendingLevels) + "!  Tria un plat";
         yield return LevelUpWarning(ChefLevel + 1 - pendingLevels);
@@ -553,7 +566,9 @@ public class BoonManager : MonoBehaviour
             new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(1600f, 220f), Gold, true);
         UIStyle.Outline(t, 0.25f);
         const float dur = 1.1f;
-        for (float k = 0f; k < dur; k += Time.unscaledDeltaTime)
+        // el temps de l'avís només corre sense la pausa (amb un 'for', el 'continue' també el feia córrer)
+        float k = 0f;
+        while (k < dur)
         {
             if (PlayerHealth.IsDying) { Destroy(go); yield break; } // la càmera lenta de la mort mana
             if (PauseMenu.IsOpen) { yield return null; continue; }
@@ -564,9 +579,24 @@ public class BoonManager : MonoBehaviour
             t.transform.localScale = Vector3.one * pop;
             t.alpha = p < 0.8f ? 1f : 1f - (p - 0.8f) / 0.2f;
             yield return null;
+            if (!PauseMenu.IsOpen) k += Time.unscaledDeltaTime;
         }
         Destroy(go);
         if (!PauseMenu.IsOpen) Time.timeScale = 1f;
+    }
+
+    // hi ha alguna carta per oferir? (el mateix que miren PickBoons i RestCards a OfferBoons)
+    bool HasAnyOffer()
+    {
+        if (boons != null)
+            foreach (Boon b in boons)
+            {
+                if (b == null || !CanPick(b)) continue;
+                if (DailyChallenge.Is(DailyChallenge.Rule.NomesRars) && RarityOf(b) < Rarity.Rar) continue;
+                return true;
+            }
+        if (AvailableEvolution() != null) return true;
+        return RestCards() != null;
     }
 
     // el cofre dels caps: dos plats de regal
@@ -683,8 +713,16 @@ public class BoonManager : MonoBehaviour
 
         if (b.type == BoonType.Heal && health != null && health.CurrentLives >= health.maxLives) return false; // vida plena: carta morta
         if (!taken.ContainsKey(b) && ConflictsWithTaken(b)) return false; // plats contraris: no es poden tenir alhora
-        if (b.type == BoonType.MaxLives && health != null && health.maxLives >= PlayerHealth.MaxLivesCap) return false;
+        // amb els cors al màxim, l'Escudella no surt... tret que sigui la parella que falta per al Fuet de Vic
+        if (b.type == BoonType.MaxLives && health != null && health.maxLives >= PlayerHealth.MaxLivesCap && !FuetVicNeedsEscudella()) return false;
+        // Menú de degustació: el nivell 2 no serveix de res si ja hi ha 5 cartes (el nivell 1 sí, per la Truita de la iaia)
+        if (b.type == BoonType.MoreChoices && stacks > 0 && optionsPerOffer >= 5) return false;
         return true;
+    }
+
+    bool FuetVicNeedsEscudella()
+    {
+        return TypeStacks(BoonType.MaxLives) == 0 && TypeStacks(BoonType.Whip) > 0 && !Evo.Has(EvoId.FuetVic);
     }
 
     // ---------- PLATS CONTRARIS ----------
@@ -737,6 +775,7 @@ public class BoonManager : MonoBehaviour
     void TryReroll()
     {
         if (picking || rerollsLeft <= 0) return;
+        if (Time.unscaledTime < offerUnlockAt) return; // les cartes acaben de sortir
         if (!CanReroll()) return;
         AudioManager.Play("ui_click");
         if (RerollCards()) rerollsLeft--;
@@ -779,7 +818,14 @@ public class BoonManager : MonoBehaviour
             if (exclou != null && exclou.Contains(b)) continue; // no repetim la mateixa carta
             pool.Add(b);
         }
-        if (pool.Count == 0) return null;
+        if (pool.Count == 0)
+        {
+            // encara que no quedi cap plat, el plat estrella s'ha d'oferir
+            // (amb 'exclou' és un canvi de cartes: RerollCards ja torna a provar sense excloure)
+            if (exclou != null) return null;
+            Boon s = AvailableEvolution();
+            return s != null ? new[] { s } : null;
+        }
 
         List<Boon> result = new List<Boon>();
         while (result.Count < howMany && pool.Count > 0)
@@ -1137,6 +1183,20 @@ public class BoonManager : MonoBehaviour
         return amount * Mathf.Pow(0.8f, n);
     }
 
+    // el mateix que Diminish però sense comptar-ho (per a la previsualització de la carta)
+    float PeekDiminish(BoonType type, float amount)
+    {
+        switch (type)
+        {
+            case BoonType.FireRate: case BoonType.Crit: case BoonType.Explosive: case BoonType.ProjectileSpeed:
+            case BoonType.CritDamage: case BoonType.Area: case BoonType.ProjectileSize: case BoonType.Knockback:
+                int n;
+                timesApplied.TryGetValue(type, out n);
+                return amount * Mathf.Pow(0.8f, n);
+        }
+        return amount;
+    }
+
     void ApplyEffect(BoonType type, float amount, int level = 1)
     {
         switch (type)
@@ -1170,6 +1230,7 @@ public class BoonManager : MonoBehaviour
                         health.maxLives += add;
                         health.Heal(add);
                     }
+                    else health.Heal(1); // ja al topall: almenys el deixa ple, com diu la carta
                 }
                 break;
 
@@ -1503,10 +1564,10 @@ public class BoonManager : MonoBehaviour
         if (b.type == BoonType.Evolution)
             return b.description + "\n<color=#A8650A>Transforma: " + (b.evolvesFrom != null ? b.evolvesFrom.name : "") + "</color>";
         int next = LevelOf(b) + 1;
-        string a = DescribeEffect(b.type, AmountFor(b, next), next);
+        string a = DescribeEffect(b.type, PeekDiminish(b.type, AmountFor(b, next)), next);
         if (b.type2 == BoonType.None) return a ?? b.description;
 
-        string c = DescribeEffect(b.type2, b.amount2);
+        string c = DescribeEffect(b.type2, PeekDiminish(b.type2, b.amount2));
         if (a == null || c == null) return b.description;
         return a + "\n" + c;
     }
@@ -1559,7 +1620,7 @@ public class BoonManager : MonoBehaviour
 
             case BoonType.MultiShot:
                 if (shooting == null) return null;
-                return "Projectils per tret " + (1 + shooting.extraShots) + " → " + (1 + shooting.extraShots + r);
+                return "Projectils per tret " + (1 + shooting.extraShots) + " → " + (1 + Mathf.Min(6, shooting.extraShots + r)); // el ventall té un màxim
 
             case BoonType.Pierce:
                 if (shooting == null) return null;
@@ -1601,7 +1662,11 @@ public class BoonManager : MonoBehaviour
                 return "Crítics " + Mathf.RoundToInt(shooting.critChance * 100f) + "% → " + Mathf.RoundToInt(Mathf.Min(0.75f, shooting.critChance + amount) * 100f) + "% (×2 de dany)";
 
             case BoonType.FlawlessHeal:
-                return "Cures " + Mathf.Max(1, r) + " cor en acabar una onada sense cops";
+            {
+                // el que curarà de debò: el que ja cura més aquest nivell (1 cor, 2 al nivell 2)
+                int cures = flawlessHeal + Mathf.Max(1, r);
+                return "Cures " + cures + (cures > 1 ? " cors" : " cor") + " en acabar una onada sense cops";
+            }
 
             case BoonType.MoreChoices:
                 return "Cartes per oferta " + optionsPerOffer + " → " + Mathf.Min(5, optionsPerOffer + r);
@@ -1936,7 +2001,7 @@ public class BoonManager : MonoBehaviour
         DishCardFx fx = card.GetComponent<DishCardFx>();
         fx.border = frame;
         fx.icon = iconRt;
-        fx.borderNormal = Frame;
+        fx.borderNormal = frameCol; // el color de la raresa (o de la carta brillant), no el marc de sempre
         fx.borderHover = Gold;
         fx.basePos = pos;
         fx.delay = index * 0.07f;
@@ -2173,6 +2238,7 @@ public class BoonManager : MonoBehaviour
     void ChooseHeal()
     {
         if (picking) return;
+        if (Time.unscaledTime < offerUnlockAt) return; // acaben de sortir: encara no es pot triar
         if (health == null || health.CurrentLives >= health.maxLives) return;
 
         picking = true; // això tanca la pantalla, i no s'agafa cap plat
@@ -2289,6 +2355,7 @@ public class BoonManager : MonoBehaviour
     void OnDisable()
     {
         if (collectionRoot != null) collectionRoot.SetActive(false);
+        GamepadInput.OnModeChanged -= RefreshPadTexts; // treure'l dues vegades no fa res
     }
 
     // una icona petita per cada plat que has agafat, amb el número si en tens més d'un

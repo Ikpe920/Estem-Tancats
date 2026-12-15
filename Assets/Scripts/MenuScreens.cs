@@ -37,7 +37,7 @@ public static class MenuScreens
         foreach (GameObject root in scene.GetRootGameObjects())
         {
             Canvas c = root.GetComponentInChildren<Canvas>(true);
-            if (c != null) { c.gameObject.AddComponent<T>(); return; }
+            if (c != null) { EndScreenUI.ExpandScaler(c); c.gameObject.AddComponent<T>(); return; }
         }
     }
 

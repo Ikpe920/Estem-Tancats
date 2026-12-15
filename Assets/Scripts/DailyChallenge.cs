@@ -15,8 +15,11 @@ public static class DailyChallenge
     public static bool Active;
 
     public static int DateKey { get { DateTime d = DateTime.Now; return d.Year * 10000 + d.Month * 100 + d.Day; } }
-    public static Rule Today { get { return (Rule)(Mathf.Abs(DateKey * 7919) % Enum.GetValues(typeof(Rule)).Length); } }
-    public static int Seed => DateKey;
+    // la data de la partida: si passes de mitjanit jugant, el repte continua sent el del dia que l'has començat
+    static int runDateKey;
+    static int Key => Active && runDateKey != 0 ? runDateKey : DateKey;
+    public static Rule Today { get { return (Rule)(Mathf.Abs(Key * 7919) % Enum.GetValues(typeof(Rule)).Length); } }
+    public static int Seed => Key;
 
     public static string Name(Rule r)
     {
@@ -50,11 +53,11 @@ public static class DailyChallenge
 
     public static bool Is(Rule r) { return Active && Today == r; }
 
-    static string BestKey => "daily_best_" + DateKey;
+    static string BestKey => "daily_best_" + Key;
     public static int BestToday => PlayerPrefs.GetInt(BestKey, 0);
-    public static bool DoneToday => PlayerPrefs.GetInt("daily_done_" + DateKey, 0) == 1;
+    public static bool DoneToday => PlayerPrefs.GetInt("daily_done_" + Key, 0) == 1;
 
-    public static void Begin() { Active = true; }
+    public static void Begin() { Active = true; runDateKey = DateKey; }
 
     // en començar la partida (des del WaveSpawner): la llavor del dia i la regla
     public static void Apply(WaveSpawner spawner)
@@ -79,7 +82,7 @@ public static class DailyChallenge
         if (points > BestToday) PlayerPrefs.SetInt(BestKey, points);
         if (won && !DoneToday)
         {
-            PlayerPrefs.SetInt("daily_done_" + DateKey, 1);
+            PlayerPrefs.SetInt("daily_done_" + Key, 1);
             Progression.AddTips(Today == Rule.UnSolCor ? 120 : 60);
             Achievements.Unlock("daily1");
             Achievements.Add("daily", 1, 5, "daily5");

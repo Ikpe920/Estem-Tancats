@@ -151,6 +151,7 @@ public static class BossRush
 public class BossRushHud : MonoBehaviour
 {
     private TextMeshProUGUI clock, count;
+    private int shownSecond = -1, shownBeaten = -1; // només es reescriu el text quan canvia
 
     public static void Create()
     {
@@ -190,8 +191,19 @@ public class BossRushHud : MonoBehaviour
     void Update()
     {
         if (!BossRush.Active) { Destroy(gameObject); return; }
-        if (!PlayerHealth.IsDying) BossRush.Elapsed += Time.deltaTime; // amb el joc pausat no avança
-        clock.text = BossRush.Clock(BossRush.Elapsed);
-        count.text = "PLAT " + Mathf.Min(BossRush.Beaten + 1, BossRush.Bosses) + " DE " + BossRush.Bosses;
+        // amb el joc pausat no avança, ni entre plats (triant plats, presentacions...)
+        WaveSpawner ws = WaveSpawner.Instance;
+        if (!PlayerHealth.IsDying && ws != null && ws.InWave) BossRush.Elapsed += Time.deltaTime;
+        int sec = Mathf.FloorToInt(BossRush.Elapsed);
+        if (sec != shownSecond)
+        {
+            shownSecond = sec;
+            clock.text = BossRush.Clock(BossRush.Elapsed);
+        }
+        if (BossRush.Beaten != shownBeaten)
+        {
+            shownBeaten = BossRush.Beaten;
+            count.text = "PLAT " + Mathf.Min(BossRush.Beaten + 1, BossRush.Bosses) + " DE " + BossRush.Bosses;
+        }
     }
 }

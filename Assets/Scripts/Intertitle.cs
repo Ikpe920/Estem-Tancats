@@ -159,6 +159,7 @@ public class Intertitle : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         it.group = go.GetComponent<CanvasGroup>();
         it.group.alpha = 0f;
         it.group.blocksRaycasts = true; // mentre hi és, no es pot clicar el que hi ha a sota

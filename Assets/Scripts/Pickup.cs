@@ -133,6 +133,12 @@ public class Pickup : MonoBehaviour
     {
         if (collected) return;
         if (other.GetComponent<PlayerMovement>() == null) return;
+        if (type == PickupType.Heart)
+        {
+            // amb tots els cors plens, el cor es queda a terra per a més tard
+            PlayerHealth full = other.GetComponent<PlayerHealth>();
+            if (full != null && full.CurrentLives >= full.maxLives) return;
+        }
 
         collected = true;
         Vector2 at = transform.position;

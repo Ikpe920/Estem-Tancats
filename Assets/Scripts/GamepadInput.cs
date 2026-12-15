@@ -145,6 +145,18 @@ public class GamepadInput : MonoBehaviour
     static Gamepad activePad;
     static float activePadLastInput;
 
+    // si cada comandament és de PlayStation (es mira per nom; així no es munta el text a cada fotograma)
+    static readonly System.Collections.Generic.Dictionary<int, bool> playStationCache = new System.Collections.Generic.Dictionary<int, bool>();
+
+    // a l'editor sense recàrrega de domini, els estàtics es queden de l'última partida
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        activePad = null;
+        activePadLastInput = 0f;
+        playStationCache.Clear();
+    }
+
     public static Gamepad ActivePad
     {
         get
@@ -167,8 +179,12 @@ public class GamepadInput : MonoBehaviour
     static bool IsPlayStation(Gamepad g)
     {
         if (g == null) return false;
+        bool ps;
+        if (playStationCache.TryGetValue(g.deviceId, out ps)) return ps;
         string l = (g.layout ?? "") + " " + (g.name ?? "") + " " + (g.displayName ?? "");
-        return l.Contains("DualShock") || l.Contains("DualSense") || l.Contains("PlayStation") || l.Contains("PS4") || l.Contains("PS5");
+        ps = l.Contains("DualShock") || l.Contains("DualSense") || l.Contains("PlayStation") || l.Contains("PS4") || l.Contains("PS5");
+        playStationCache[g.deviceId] = ps;
+        return ps;
     }
 
     // torna true si algun comandament ha fet alguna cosa aquest fotograma
@@ -224,7 +240,9 @@ public class GamepadInput : MonoBehaviour
 
     void AutoSelectInMenus()
     {
-        if (!UsingGamepad || CustomScreens > 0) return;
+        if (CustomScreens > 0) return;
+        // amb teclat només quan es prem una fletxa (per poder navegar els menús sense ratolí)
+        if (!UsingGamepad && !ArrowPressed()) return;
         EventSystem es = EventSystem.current;
         if (es == null) return;
 
@@ -242,13 +260,22 @@ public class GamepadInput : MonoBehaviour
             if (s == null || !s.IsInteractable() || !s.gameObject.activeInHierarchy) continue;
             if (s.navigation.mode == Navigation.Mode.None) continue;
             Canvas c = s.GetComponentInParent<Canvas>();
-            int order = c != null ? c.rootCanvas.sortingOrder : 0;
+            if (c == null) continue; // fora d'un canvas no es veu: no s'hi pot anar
+            int order = c.rootCanvas.sortingOrder;
             // el canvas de més amunt, i dins seu el botó de més amunt i a l'esquerra
             Vector3 p = s.transform.position;
             float score = order * 100000f + p.y * 10f - p.x * 0.01f;
             if (score > bestScore) { bestScore = score; best = s; }
         }
         if (best != null) es.SetSelectedGameObject(best.gameObject);
+    }
+
+    static bool ArrowPressed()
+    {
+        Keyboard k = Keyboard.current;
+        if (k == null) return false;
+        return k.upArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame
+            || k.leftArrowKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame;
     }
 
     // ---------- NOMS DELS BOTONS ----------

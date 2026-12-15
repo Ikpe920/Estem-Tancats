@@ -10,6 +10,7 @@ public class CameraFollow : MonoBehaviour
 
     private Vector3 shakeOffset = Vector3.zero;
     private Coroutine shakeRoutine;
+    private float shakeMag, shakeStart, shakeDur; // la sacsejada en curs (per no tallar-la amb una de més fluixa)
     private float baseZ;
     private Camera cam;
 
@@ -33,7 +34,16 @@ public class CameraFollow : MonoBehaviour
     public void Shake(float duration, float magnitude)
     {
         if (duration <= 0f || magnitude <= 0f) return;
-        if (shakeRoutine != null) StopCoroutine(shakeRoutine);
+        if (shakeRoutine != null)
+        {
+            // una sacsejada fluixa (un cop normal) no talla una de forta que encara dura (matar un cap)
+            float remaining = shakeMag * (1f - Mathf.Clamp01((Time.unscaledTime - shakeStart) / shakeDur));
+            if (magnitude < remaining) return;
+            StopCoroutine(shakeRoutine);
+        }
+        shakeMag = magnitude;
+        shakeStart = Time.unscaledTime;
+        shakeDur = duration;
         shakeRoutine = StartCoroutine(DoShake(duration, magnitude));
     }
 
@@ -61,7 +71,7 @@ public class CameraFollow : MonoBehaviour
 
         Vector3 desired = ClampToArena(new Vector3(target.position.x, target.position.y, baseZ));
         Vector3 currentNoShake = transform.position - shakeOffset;
-        Vector3 basePos = Vector3.Lerp(currentNoShake, desired, smooth * Time.deltaTime);
+        Vector3 basePos = Vector3.Lerp(currentNoShake, desired, 1f - Mathf.Exp(-smooth * Time.deltaTime)); // igual a qualsevol fps
         transform.position = new Vector3(basePos.x + shakeOffset.x, basePos.y + shakeOffset.y, baseZ);
     }
 

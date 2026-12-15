@@ -63,10 +63,24 @@ public static class Stats
 public class StatsClock : MonoBehaviour
 {
     float pending;
+    bool inGame; // l'escena oberta és la de la partida (es mira en carregar-la, no a cada fotograma)
+
+    void OnEnable()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        inGame = SceneManager.GetActiveScene().name == SceneNames.Game;
+    }
+
+    void OnDisable() { SceneManager.sceneLoaded -= OnSceneLoaded; }
+
+    void OnSceneLoaded(Scene s, LoadSceneMode m)
+    {
+        inGame = SceneManager.GetActiveScene().name == SceneNames.Game;
+    }
 
     void Update()
     {
-        if (Time.timeScale <= 0f || SceneManager.GetActiveScene().name != SceneNames.Game) return;
+        if (Time.timeScale <= 0f || !inGame) return;
         pending += Time.unscaledDeltaTime;
         if (pending < 5f) return;
         PlayerPrefs.SetFloat("stat_seconds", Stats.Seconds + pending);

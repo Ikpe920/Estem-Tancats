@@ -173,11 +173,18 @@ public class FrostZone : MonoBehaviour
         nextTick = Time.time + 0.15f;
         if (Random.value < 0.6f) Fx.Sparkle((Vector2)transform.position + Random.insideUnitCircle * radius * 0.9f, new Color(0.8f, 0.95f, 1f)); // lluentons de gel
 
-        foreach (Collider2D h in Physics2D.OverlapCircleAll(transform.position, radius))
+        List<Collider2D> hits = Phys.Circle(transform.position, radius); // sense crear llistes noves
+        try
         {
-            Enemy e = h.GetComponent<Enemy>();
-            if (e == null) e = h.GetComponentInParent<Enemy>();
-            if (e != null) e.Slow(slowFactor, 0.4f);
+            for (int i = 0; i < hits.Count; i++)
+            {
+                Collider2D h = hits[i];
+                if (h == null) continue;
+                Enemy e = h.GetComponent<Enemy>();
+                if (e == null) e = h.GetComponentInParent<Enemy>();
+                if (e != null) e.Slow(slowFactor, 0.4f);
+            }
         }
+        finally { Phys.Release(hits); }
     }
 }

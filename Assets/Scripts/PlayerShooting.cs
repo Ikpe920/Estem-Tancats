@@ -82,8 +82,11 @@ public class PlayerShooting : MonoBehaviour
 
         if (TryGetAim(out Vector2 dir))
         {
-            nextFireTime = Time.time + CurrentFireRate;
-            Shoot(dir);
+            // cadència independent dels fotogrames: si anem just, el tret següent compta des de l'anterior
+            // (si no, a 60 fps i amb trets ràpids es perdia una part del ritme); si feia estona, des d'ara
+            float r = CurrentFireRate;
+            nextFireTime = (Time.time - nextFireTime < r) ? nextFireTime + r : Time.time + r;
+            Shoot(dir); // el Carajillo pot escurçar nextFireTime aquí dins
             lastShotTime = Time.time;
             Heat += heatPerSecond * (Progression.Difficulty == Difficulty.Facil ? 0.8f : 1f) * CurrentFireRate;
             if (Heat >= 1f) Overheat();
@@ -141,7 +144,7 @@ public class PlayerShooting : MonoBehaviour
     {
         dir = Vector2.zero;
 
-        Gamepad pad = Gamepad.current;
+        Gamepad pad = GamepadInput.ActivePad; // el mateix comandament que la resta del joc
         if (pad != null)
         {
             Vector2 stick = pad.rightStick.ReadValue();

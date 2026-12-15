@@ -91,12 +91,43 @@ public static class EndScreenUI
         {
             Canvas c = root.GetComponentInChildren<Canvas>(true);
             if (c == null) continue;
-            if (c.GetComponent<GraphicRaycaster>() != null) return c;
+            if (c.GetComponent<GraphicRaycaster>() != null) { ExpandScaler(c); return c; }
             if (found == null) found = c;
         }
         // perquè els botons funcionin, el canvas ha de poder rebre clics
         if (found != null && found.GetComponent<GraphicRaycaster>() == null) found.gameObject.AddComponent<GraphicRaycaster>();
+        ExpandScaler(found);
         return found;
+    }
+
+    // els canvas de les escenes ajusten només per l'amplada: en pantalles més estretes que 16:9 la
+    // interfície es tallaria per dalt i per baix. "Expand" fa que sempre hi càpiga sencera.
+    public static void ExpandScaler(Canvas c)
+    {
+        if (c == null) return;
+        CanvasScaler cs = c.GetComponent<CanvasScaler>();
+        if (cs != null && cs.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
+            cs.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+    }
+
+    // les pantalles que s'obren a sobre del menú (Opcions, Rebost, Receptari) desactiven el canvas de
+    // l'escena: si no, la navegació automàtica (fletxes / comandament) s'escapa cap als botons de sota.
+    // Cal cridar-ho ABANS de crear el canvas propi (que penja d'un objecte arrel, no del de l'escena).
+    public static CanvasGroup LockSceneCanvas(out bool wasInteractable)
+    {
+        wasInteractable = true;
+        Canvas sc = SceneCanvas();
+        if (sc == null) return null;
+        CanvasGroup g = sc.GetComponent<CanvasGroup>();
+        if (g == null) g = sc.gameObject.AddComponent<CanvasGroup>();
+        wasInteractable = g.interactable;
+        g.interactable = false;
+        return g;
+    }
+
+    public static void UnlockSceneCanvas(CanvasGroup g, bool wasInteractable)
+    {
+        if (g != null) g.interactable = wasInteractable;
     }
 
     public static TextMeshProUGUI FindText(string name)

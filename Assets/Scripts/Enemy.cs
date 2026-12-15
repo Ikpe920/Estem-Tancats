@@ -189,6 +189,7 @@ public class Enemy : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (dead) return; // ja surt volant (CartoonDeath): no cal moure'l més
         if (Time.time < knockbackUntil)
         {
             rb.linearVelocity = knockbackVelocity;
@@ -361,10 +362,10 @@ public class Enemy : MonoBehaviour
     void AttackTell()
     {
         if (isBoss || isShooter || dead || player == null) return;
-        if (tellIcon != null)
+        if (tellIcon != null && tellIcon.enabled)
         {
             float left = tellUntil - Time.time;
-            if (left <= 0f) { Destroy(tellIcon.gameObject); tellIcon = null; }
+            if (left <= 0f) tellIcon.enabled = false; // s'amaga i es torna a fer servir (no es crea i destrueix cada cop)
             else tellIcon.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 40f) * 12f);
         }
         if (Time.time < nextTell) return;
@@ -372,15 +373,19 @@ public class Enemy : MonoBehaviour
         nextTell = Time.time + Random.Range(1.2f, 1.8f);
         Squash.Kick(gameObject, -0.2f, 0.25f); // s'arronsa i s'estira, com qui agafa embranzida
         if (attackIcon == null) attackIcon = Resources.Load<Sprite>("Decor/Atac");
-        if (attackIcon == null || tellIcon != null) return;
-        GameObject go = new GameObject("AvisAtac");
-        go.transform.SetParent(transform, false);
-        go.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+        if (attackIcon == null || (tellIcon != null && tellIcon.enabled)) return;
+        if (tellIcon == null)
+        {
+            GameObject go = new GameObject("AvisAtac");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            tellIcon = go.AddComponent<SpriteRenderer>();
+            tellIcon.sprite = attackIcon;
+            tellIcon.sortingOrder = 30;
+        }
         float inv = transform.localScale.x != 0f ? 1f / Mathf.Abs(transform.localScale.x) : 1f;
-        go.transform.localScale = Vector3.one * 0.55f * inv;
-        tellIcon = go.AddComponent<SpriteRenderer>();
-        tellIcon.sprite = attackIcon;
-        tellIcon.sortingOrder = 30;
+        tellIcon.transform.localScale = Vector3.one * 0.55f * inv;
+        tellIcon.enabled = true;
         tellUntil = Time.time + 0.45f;
     }
 
@@ -413,6 +418,7 @@ public class Enemy : MonoBehaviour
     void UpdateShooting()
     {
         if (!isShooter || player == null || shotPrefab == null) return;
+        if (dead || Time.time < frozenUntil || PlayerHealth.IsDying) return; // glaçat no dispara, ni quan el xef ja cau
         float d = Vector2.Distance(transform.position, player.position);
         if (d <= stopDistance + 1f && Time.time >= nextShotTime)
         {
@@ -424,7 +430,8 @@ public class Enemy : MonoBehaviour
     void Shoot()
     {
         Vector2 dir = ((Vector2)player.position - (Vector2)transform.position).normalized;
-        GameObject s = Instantiate(shotPrefab, (Vector2)transform.position + dir * 0.6f, Quaternion.identity);
+        GameObject s = EnemyProjectile.Spawn(shotPrefab, (Vector2)transform.position + dir * 0.6f, Quaternion.identity); // de la reserva de trets
+        if (s == null) return;
         Rigidbody2D srb = s.GetComponent<Rigidbody2D>();
         if (srb != null) srb.linearVelocity = dir * shotSpeed;
     }
@@ -445,7 +452,7 @@ public class Enemy : MonoBehaviour
 
         // "suc" de l'impacte: número de dany (groc als crítics) i una mica de pausa als crítics
         DamageNumber.Spawn((Vector2)transform.position + Vector2.up * 0.7f, dealt, crit);
-        if (crit) HitStop.Do(0.045f);
+        if (crit) HitStop.Do(0.045f, false, 0.5f); // amb molts crítics seguits, no s'encalla el joc a pausetes
 
         // els caps trontollen una mica a cada cop
         if (isBoss && health > 0) CameraFX.Shake(0.07f, crit ? 0.1f : 0.05f);
@@ -471,8 +478,9 @@ public class Enemy : MonoBehaviour
                 HitStop.Do(0.2f, true);
                 CameraFX.Shake(0.6f, 0.35f);
             }
-            OnKilled?.Invoke(this);
-            Destroy(gameObject);
+            // si algun subscriptor peta, el client mort s'ha d'esborrar igualment
+            try { OnKilled?.Invoke(this); }
+            finally { Destroy(gameObject); }
         }
     }
 
@@ -549,7 +557,8 @@ public class Enemy : MonoBehaviour
 
     void OnCollisionStay2D(Collision2D collision)
     {
-        if (Time.time < nextDamageTime) return;
+        // primer les comprovacions barates: aquest mètode es crida a cada pas de física per cada contacte
+        if (dead || Time.time < nextDamageTime || !collision.gameObject.CompareTag("Player")) return;
         PlayerHealth ph = collision.gameObject.GetComponent<PlayerHealth>();
         if (ph != null)
         {

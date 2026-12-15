@@ -40,7 +40,7 @@ public class WindHazard : MonoBehaviour
                 t += Time.deltaTime;
                 float ramp = Mathf.Clamp01(t / 0.5f) * Mathf.Clamp01((gustTime - t) / 0.5f);
                 if (movement != null) movement.externalPush = dir * force * ramp;
-                Streaks(dir, 0.04f);
+                Streaks(dir, 0.08f); // prou ratlles sense omplir l'escena d'objectes
                 yield return null;
             }
 

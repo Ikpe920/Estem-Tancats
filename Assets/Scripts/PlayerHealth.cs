@@ -15,6 +15,10 @@ public class PlayerHealth : MonoBehaviour
     public static bool GodMode;              // només el posa el mode de prova (DebugMode)
     public static bool IsDying { get; private set; } // la seqüència de mort està en marxa
 
+    // sense recàrrega de domini, el mode de prova no ha de sobreviure a sortir del Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { GodMode = false; }
+
     [Header("Mort")]
     public float deathSlowMotion = 0.25f;    // el temps del joc va a aquesta velocitat mentre caus
     public float deathHoldTime = 1.0f;       // segons (reals) de càmera lenta abans del fos
@@ -22,6 +26,7 @@ public class PlayerHealth : MonoBehaviour
 
     private int lives;
     private float nextDamageTime;
+    private float safeUntil; // invulnerable sense parpelleig (després de guanyar l'última onada)
     private SpriteRenderer spriteRenderer;
     private PlayerMovement movement;
     private Color baseColor = Color.white;
@@ -43,7 +48,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (lives <= 0) return;
         if (GodMode) return;
-        if (Time.time < nextDamageTime) return; // encara és invulnerable
+        if (Time.time < nextDamageTime || Time.time < safeUntil) return; // encara és invulnerable
         if (invulnerableWhileDashing && movement != null && movement.DashInvulnerable) return;
         if (dodgeChance > 0f && UnityEngine.Random.value < dodgeChance) // Carquinyolis: esquiva el cop
         {
@@ -63,7 +68,7 @@ public class PlayerHealth : MonoBehaviour
         nextDamageTime = Time.time + invulnerabilityTime;
         OnLivesChanged?.Invoke(lives);
         CameraFX.Shake(0.18f, 0.16f);
-        if (lives > 0) HitStop.Do(0.07f); // una mica de pausa quan et toquen
+        if (lives > 0) HitStop.Do(0.07f, true); // una mica de pausa quan et toquen (encara que just hi hagi hagut un crític)
         if (lives > 0) Squash.Hit(gameObject, 0.32f); // dibuix animat: el xef s'aixafa i rebota
 
         if (lives <= 0)
@@ -138,6 +143,15 @@ public class PlayerHealth : MonoBehaviour
         lives = maxLives;
         OnLivesChanged?.Invoke(lives);
     }
+
+    // uns segons sense poder rebre mal (p. ex. en guanyar l'última onada)
+    public void GrantInvulnerability(float s)
+    {
+        safeUntil = Mathf.Max(safeUntil, Time.time + s); // no parpelleja: no t'han tocat
+    }
+
+    // quan torna a començar la lluita (el cap secret, les hores extres), s'acaba la protecció
+    public void ClearInvulnerability() { safeUntil = 0f; }
 
     // cura un cor (la botiga en dona un per cop)
     public void Heal(int amount)

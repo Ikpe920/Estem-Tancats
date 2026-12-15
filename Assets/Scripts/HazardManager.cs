@@ -12,11 +12,16 @@ public class HazardManager : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
     {
-        SceneManager.sceneLoaded += (scene, mode) =>
-        {
-            if (scene.name != SceneNames.Game) return;
-            EnsureExists();
-        };
+        // amb un mètode amb nom (i no una lambda) es pot treure abans de tornar-lo a posar:
+        // sense recàrrega del domini a l'editor, si no, s'acumularia a cada Play
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != SceneNames.Game) return;
+        EnsureExists();
     }
 
     // crea els perills (taules, caixes...) i les portes si encara no hi són. El WaveSpawner també ho

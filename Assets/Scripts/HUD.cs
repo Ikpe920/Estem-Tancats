@@ -165,6 +165,8 @@ public class HUD : MonoBehaviour
     private int shownLives = -1, shownMaxLives = -1, shownScore = -1, shownCombo = -1, shownWave = -1;
     private float shownMultiplier = -1f;
     private string shownAct;
+    private int clockHour = int.MinValue; // el rellotge de les hores extres, refet només quan canvia
+    private string clockAct, clockText;
 
     void Update()
     {
@@ -204,10 +206,17 @@ public class HUD : MonoBehaviour
             if (spawner.endless)
             {
                 // hores extres: el rellotge al costat de la sala
-                string clock = spawner.actManager != null
-                    ? ActManager.Clock(spawner.actManager.Hour) + " " + ActManager.PartOfDay(spawner.actManager.Hour)
-                    : "HORES EXTRES";
-                act = act.Length > 0 ? act + "  ·  " + clock : clock;
+                int hour = spawner.actManager != null ? spawner.actManager.Hour : -1;
+                if (hour != clockHour || act != clockAct || clockText == null)
+                {
+                    string clock = spawner.actManager != null
+                        ? ActManager.Clock(hour) + " " + ActManager.PartOfDay(hour)
+                        : "HORES EXTRES";
+                    clockHour = hour;
+                    clockAct = act;
+                    clockText = act.Length > 0 ? act + "  ·  " + clock : clock;
+                }
+                act = clockText;
             }
             if (spawner.currentWave != shownWave || act != shownAct)
             {

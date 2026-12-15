@@ -13,7 +13,7 @@ using UnityEngine;
 //   Fx.Poof(pos)                   fum i engrunes quan un client mor
 //   Fx.Shockwave(pos, radi, color) anell que s'expandeix, amb espurnes (romesco, cures...)
 //   Fx.Flames(pos, radi)           flames de dibuix animat (6 fotogrames), estrelletes, fum i cremat a terra
-//   Fx.FlameJet(pos, dir, abast, angle)  el raig del lanxa-flames
+//   Fx.FlameJet(pos, dir, abast, angle)  el raig del llançaflames
 //   Fx.Sparkle(pos, color)         un lluentó (gel, monedes...)
 //   Fx.Snowflake(pos)              un floc de neu que cau (clients frenats)
 public class Fx : MonoBehaviour
@@ -98,6 +98,15 @@ public class Fx : MonoBehaviour
     }
 
     static float nextBum;
+
+    // sense recàrrega del domini a l'editor, els temps d'una partida anterior no s'han de quedar
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        nextBum = 0f;
+        nextScorch = 0f;
+        lastScorch = new Vector2(9999f, 9999f);
+    }
 
     static void EmitFlame(Vector2 pos, Vector2 vel, float life, float size0, float size1, int order = 4, float drag = 0f, float rise = 0.6f)
     {
@@ -354,7 +363,7 @@ public class Fx : MonoBehaviour
         Emit(ScorchSprite(), pos, Vector2.zero, Random.Range(5f, 7f), sz, sz * 1.05f, new Color(1f, 1f, 1f, 0.85f), new Color(1f, 1f, 1f, 0f), -3, 0f, 0f, false, 0f);
     }
 
-    // el raig del lanxa-flames: flames que surten disparades en un con i es fan grans
+    // el raig del llançaflames: flames que surten disparades en un con i es fan grans
     public static void FlameJet(Vector2 from, Vector2 dir, float range, float halfAngle, float amount = 1f)
     {
         if (dir.sqrMagnitude < 0.01f) return;

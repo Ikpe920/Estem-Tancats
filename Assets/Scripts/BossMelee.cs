@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections;
 using UnityEngine;
 
@@ -95,10 +96,11 @@ public class BossMelee : MonoBehaviour
 
     void DoHit(Vector2 origin, Vector2 dir)
     {
-        Collider2D[] hits = Physics2D.OverlapCircleAll(origin, range);
-        foreach (Collider2D h in hits)
+        List<Collider2D> hits = Phys.Circle(origin, range); // sense crear llistes noves
+        for (int i = 0; i < hits.Count; i++)
         {
-            if (!h.CompareTag("Player")) continue;
+            Collider2D h = hits[i];
+            if (h == null || !h.CompareTag("Player")) continue;
 
             Vector2 closest = h.ClosestPoint(origin);
             if (Vector2.Angle(dir, closest - origin) > arcAngle / 2f) continue;
@@ -111,6 +113,7 @@ public class BossMelee : MonoBehaviour
             PlayerMovement pm = h.GetComponent<PlayerMovement>();
             if (pm != null) pm.Knockback((Vector2)h.transform.position - origin, knockbackForce, knockbackTime);
         }
+        Phys.Release(hits);
     }
 
     // genera el sprite del con vermell sense necessitar cap imatge
