@@ -3,27 +3,29 @@
 Joc d'acció 2D (*roguelite* d'onades) fet amb Unity. Ets el xef d'un restaurant que ja ha tancat, però els clients no marxen. Te'ls has de treure de sobre a cops de menjar, sala per sala, fins a la teulada.
 
 - **40 onades** repartides en **8 sales**: la Sala, la Barra, la Cuina, la Terrassa, la Teulada, el Celler, la Cambra frigorífica i el Plató.
-- **Un cap cada 5 onades**: el Crític (5), el Borratxo (10), el Xef renegat (15), el Client VIP (20), la Inspectora (25), el Sommelier (30), el Gelater boig (35) i, al final, la Crítica de la tele (40).
-- **Un cap secret**: si en una partida trobes almenys 6 de les 8 **receptes perdudes** (una per sala, un pergamí que apareix uns segons en alguna onada), després de l'onada 40 surt el **Fantasma del Restaurant**.
-- Entre onades tries un **plat** (millora). Si en combines alguns, completes **conjunts** amb efectes especials.
-- Les **ratxes** (encadenar clients sense que et toquin) multipliquen els punts. El rècord es guarda.
-- Cada xef té una **habilitat** pròpia amb recàrrega (tecla Q).
+- **8 caps, un cada 5 onades** (un al final de cada sala): el Crític gastronòmic (5), el Borratxo de la barra (10), el Xef renegat (15), el Client VIP (20), la Inspectora (25), el Sommelier (30), el Gelater boig (35) i, al final, la Crítica de la tele (40). A les onades de cap només hi ha el cap. Cada cap té atacs propis, una **2a fase** a mitja vida i un **punt feble** (un tipus de mal que li fa el doble, que surt al cartell de presentació).
+- **Un cap secret**: si en una partida trobes almenys 6 de les 8 **receptes perdudes** (una per sala: un pergamí que apareix 22 segons en alguna onada de la sala, com a molt tard a la 4a), després de l'onada 40 surt el **Fantasma del Restaurant**. Vèncer-lo desbloqueja el menú Fantasma del Menú degustació.
+- Cada cop que puges de nivell tries un **plat** (millora). Si en combines alguns, completes **conjunts** amb efectes especials.
+- Les **ratxes** (despatxar clients seguits, amb menys de 4 s entre l'un i l'altre i sense que et toquin) multipliquen els punts: +0,25 cada 5 clients, fins a ×3. El rècord es guarda.
+- La **paella s'escalfa**: si dispares sense parar uns 4,5 s, s'encalla 1,5 s i no pots disparar. Deixa de disparar una estona i es refreda.
+- Cada xef té una **habilitat** pròpia amb recàrrega (Q o clic dret) i dos **vestits** per comprar.
 
 ### Modes de joc
 
 En prémer **Jugar** al menú principal tries el mode i després el xef:
 - **El Servei**: la partida de sempre (la història, 40 onades, 8 sales i 8 caps; i, si aguantes, hores extres).
-- **Menú degustació** (*Boss Rush*): només caps, l'un darrere l'altre i contra rellotge. Comences amb 4 plats (dos cofres) i cada cap deixa un cofre i un cor. Hi ha 5 menús, cadascun amb el seu rècord: Clàssic (els 8 caps en ordre), Del xef (tots enfurismats), Sorpresa (ordre a l'atzar), Infernal (4 plats de dos caps alhora) i Fantasma (els 8 caps i el Fantasma de postres; cal haver-lo vençut a El Servei).
+- **Menú degustació** (*Boss Rush*): només caps, l'un darrere l'altre i contra rellotge. No hi ha clients normals. Comences amb 4 plats (dos cofres) i cada cap deixa un cofre i un cor. El rellotge només corre mentre lluites. Hi ha 5 menús, cadascun amb el seu rècord: Clàssic (els 8 caps en ordre), Del xef (tots enfurismats), Sorpresa (ordre a l'atzar), Infernal (4 plats de dos caps alhora) i Fantasma (els 8 caps i el Fantasma de postres; cal haver-lo vençut a El Servei).
 - **Repte del dia**: una partida curta de 15 onades (3 sales i 3 caps) amb una regla que canvia cada dia i és la mateixa per a tothom (només plats rars, un sol cor, clients amb pressa, tot és especial, sense dash, paella calenta o festa d'elit). Té el seu rècord del dia i, el primer cop que el superes cada dia, dona 60 propines (120 amb un sol cor).
 
 ### Propines, dificultat i reptes
 
 - En acabar cada partida guanyes **propines**: punts / 25 + onada × 4, multiplicat segons la dificultat (i +10% per cada nivell del *Pot de propines* del Rebost).
-- Amb les propines **desbloqueges xefs**. El Xef està obert des del principi; la resta costen: Carnisser 200, Pastisser 350, Sushiman 550 i Pizzer 800. Cada xef també té dos **vestits** per comprar: De gala (150) i Festa major (300).
-- La **dificultat** es tria a la pantalla de triar xef:
+- Amb les propines **desbloqueges xefs**. El Xef està obert des del principi; la resta costen: Carnisser 200, Pastisser 350, Sushiman 550 i Pizzer 800. Cada xef també té dos **vestits** per comprar (a més del Clàssic): De gala (150) i Festa major (300). Es canvien a la pantalla de triar xef.
+- La **dificultat** es tria a la pantalla de triar xef (Tab o LB/RB):
   - Fàcil: +1 cor i clients més fluixos (×0,75 propines).
   - Normal: com sempre.
   - Difícil: més clients, més forts i més ràpids (×1,5 propines).
+- La dificultat també es pot canviar a Opcions.
 - Hi ha **10 reptes** que donen propines la primera vegada que els completes (botó *Reptes* o tecla R a la pantalla de triar xef).
 - A més, hi ha **38 medalles** (assoliments) que també donen propines; es veuen al Receptari.
 
@@ -39,7 +41,7 @@ Després de triar el mode tries el xef. El joc recorda el que vas triar per a la
 | El Sushiman | 3 trets en ventall des del principi | dispara més a poc a poc, i els trets dels costats fan menys mal | Tall de katana: travessa la sala d'una estrebada (8 s) |
 | El Pizzer | pizzes que travessen els clients i tornen a la mà | llança molt més a poc a poc | Forn de llenya: un anell de foc et segueix i acaba en fogonada (14 s) |
 
-L'habilitat fa més mal com més nivell tens.
+L'habilitat fa més mal com més nivell tens, i als nivells 5, 10 i 15 millora (II, III i IV): per exemple, l'Ona de calor II en fa dues, i la Katana III fa tres talls en estrella.
 
 ### Experiència
 
@@ -51,16 +53,23 @@ Com a Vampire Survivors o Brotato, no pots tenir-ho tot:
 - **Especialitats** (com les armes): plats que canvien com es juga (ventall, explosions, olives, sopa, fuet, truites...). En caben **6**.
 - **Complements** (com els objectes passius): millores simples (mal, velocitat, crítics, àrea...). En caben **6**.
 - Tornar a triar un plat el **puja de nivell**. Amb una taula plena només surten millores dels que tens. Els de curar i de punts no ocupen espai.
-- **Plats estrella**: una especialitat al nivell màxim + el seu complement fan sortir una carta daurada que la transforma (per exemple, Paella mixta + Cafè sol → Paella gegant). N'hi ha 19 (cada especialitat en té un, i cada complement en fa evolucionar algun); al Receptari es veu la recepta de cada un.
+- Cada plat té una **raresa** (comú, poc comú, rar o llegendari), i de tant en tant surt una **carta brillant**, que dona un nivell de regal.
+- **Plats estrella**: una especialitat al nivell màxim + el seu complement (a qualsevol nivell) fan sortir una carta daurada que la transforma (per exemple, Paella mixta + Cafè sol → Paella gegant). N'hi ha 19 (cada una de les 19 especialitats en té un, i gairebé tots els complements en fan evolucionar alguna); al Receptari es veu la recepta de cada un.
 - Dos plats de tipus que combinen completen un **conjunt**. N'hi ha 19.
 
 ### El Rebost
 
-Al menú principal, el **Rebost** ven 14 millores permanents amb propines: fins a +2 cors, més crítics, llançar i caminar més ràpid, dash que es recarrega abans, més invulnerabilitat, més propines, més experiència, imant més gran, més canvis de cartes, una carta més, començar amb un complement, i +1 espai a cada taula.
+Al menú principal, el **Rebost** ven 14 millores permanents amb propines: fins a +2 cors, més crítics, llançar i caminar més ràpid, dash que es recarrega abans, més invulnerabilitat, més propines, més experiència, imant més gran, més canvis de cartes, una carta més, començar amb un complement, i +1 espai a la taula de complements i +1 a la d'especialitats.
 
 ### El Receptari
 
-També al menú principal, el **Receptari** guarda tot el que has descobert entre partides, en 6 pestanyes: plats (i plats estrella), conjunts, clients i caps despatxats, receptes perdudes, medalles i xifres.
+També al menú principal, el **Receptari i Bestiari** guarda tot el que has descobert entre partides, en 6 pestanyes (es canvia amb Q/E o LB/RB):
+- **Plats**: els que has triat (els altres surten com a silueta amb "???") i els plats estrella amb la seva recepta.
+- **Conjunts**: els que has completat, i dels altres, quins dos tipus de plat cal combinar.
+- **Clients** (el **Bestiari**): tots els clients, els especials i els caps, amb quants n'has despatxat i des de quina onada surten; dels caps, també el punt feble i el millor temps.
+- **Receptes**: les receptes perdudes que has trobat.
+- **Medalles**: les que tens i les que falten.
+- **Xifres**: estadístiques de totes les partides i el millor temps contra cada cap.
 
 ### Mode infinit: hores extres
 
@@ -95,20 +104,20 @@ A partir de certes onades, alguns clients surten amb un comportament propi:
 
 | Client | Des de | Què fa |
 |---|---|---|
-| El Golafre | onada 4 | Gros i resistent. En morir es divideix en dos de petits i ràpids |
-| L'Olla a pressió | onada 6 | Ràpid. A prop teu s'atura, xiula i explota. Si el mates abans, explota igual, però només fa mal als clients |
-| El de la Safata | onada 8 | La safata para els trets pel davant i gira a poc a poc. Ataca'l de costat o per darrere, o trenca-la (6 cops) |
-| El Cambrer | onada 11 | Es queda lluny i cada 3 s cura els clients del voltant. Com a molt n'hi ha 2 alhora |
 | El Nen | onada 3 | Petit i molt ràpid, fa ziga-zagues |
+| El Golafre | onada 4 | Gros i resistent. En morir es divideix en dos de petits i ràpids |
 | La Iaia | onada 5 | Lenta però amb molta vida; et llança el bolso, que et frena 2 s |
+| L'Olla a pressió | onada 6 | Ràpid. A prop teu s'atura, xiula i explota. Si el mates abans, explota igual, però només fa mal als clients |
 | El Turista | onada 7 | S'atura i fa una foto: el flaix t'enlluerna si és a prop (el dash ho esquiva) |
+| El de la Safata | onada 8 | La safata para els trets pel davant i gira a poc a poc. Ataca'l de costat o per darrere, o trenca-la (6 cops) |
 | El Repartidor | onada 9 | Apunta i surt disparat en línia recta |
+| El Cambrer | onada 11 | Es queda lluny i cada 3 s cura els clients del voltant. Com a molt n'hi ha 2 alhora |
 | L'Influencer | onada 12 | Es queda lluny i crida seguidors (fins a 6). Com a molt n'hi ha 2 alhora |
 | El Mim | onada 14 | De tant en tant es fa gairebé invisible |
 
 A partir de l'onada 6, de tant en tant surt un **client d'elit**: més gran, amb corona, el triple de vida i el quàdruple de punts, i amb un atac copiat d'un cap (envestida, ventall de taps, terra glaçat o esclat en morir).
 
-Les tres últimes sales tenen perills propis: bótes que rodolen i vi que frena al Celler; estalactites i fred que et glaça si et quedes quiet a la Cambra; i el focus en directe, tomàquets i focus que cauen al Plató.
+Cada sala té els seus perills: taules a la Sala (es poden bolcar amb E i paren els trets); bassals d'oli que rellisquen i ampolles que esclaten a la Barra; focs a terra a la Cuina; ràfegues de vent a la Terrassa; llamps i foscor a la Teulada; bótes que rodolen i vi que frena al Celler; estalactites i fred que et glaça si et quedes quiet a la Cambra frigorífica; i al Plató, el focus en directe (els clients que hi són reben més mal), el públic que llença tomàquets i focus que cauen del sostre.
 
 ## Controls
 
@@ -121,16 +130,28 @@ Les tres últimes sales tenen perills propis: bótes que rodolen i vi que frena 
 | Bolcar una taula | E | X · Quadrat |
 | Veure els plats que tens | Mantenir Tab | Mantenir View · Share |
 | Triar plat | Clic o 1–5 · H cura · R canvia les opcions | Creu o joystick per triar · A · Creu per agafar · X · Quadrat cura · Y · Triangle canvia |
-| Triar xef | Fletxes (o A/D) o 1–4 · Fletxa amunt o V vestit · Tab dificultat · R reptes · Enter o Espai per jugar · Esc enrere | Creu (amunt/avall vestit) · LB/RB dificultat · Y reptes · A o Start per jugar · B enrere |
+| Triar xef | Fletxes esquerra/dreta (o A/D) o 1–5 · Fletxes amunt/avall o V vestit · Tab dificultat · R reptes · Enter o Espai per jugar · Esc enrere | Creu (amunt/avall vestit) · LB/RB dificultat · Y reptes · A o Start per jugar · B enrere |
 | Hores extres, després de l'onada 40 | Enter continuar · Esc acabar | A o Start continuar · B acabar |
 | Pausa | Esc | Start · Options (B · Cercle per tornar) |
-| Menús | Ratolí · Esc per tornar | Creu o joystick i A · Creu · B · Cercle per tornar |
+| Menús | Ratolí · Esc per tornar (al Receptari, Q/E canvia de pestanya) | Creu o joystick i A · Creu · B · Cercle per tornar (al Receptari, LB/RB canvia de pestanya) |
 
 Amb comandament:
 - els textos d'ajuda diuen els botons del comandament que tens connectat (Xbox, PlayStation o Switch);
 - el cursor del ratolí s'amaga;
 - davant del xef hi ha una mira que indica cap on apuntes;
-- el comandament vibra (es pot treure al menú de pausa).
+- el comandament vibra (es pot treure al menú de pausa o a Opcions).
+
+### Opcions i accessibilitat
+
+A **Opcions** (menú principal) hi ha: volum general, música i efectes de so per separat, filtre de pel·lícula antiga, vibració del comandament, pantalla completa, dificultat i tutorial, i les pàgines de Controls, Accessibilitat i Crèdits.
+
+A la pàgina d'**Accessibilitat**:
+- **Sacseig de pantalla**: normal, la meitat o cap.
+- **Flaixos de pantalla**: si es treuen, els flaixos (el del Turista, els de les presentacions dels caps...) són molt més suaus.
+- **Textos flotants grans**: avisos, frases dels caps i números de mal més grans.
+- **Avisos dels atacs més marcats**: els cercles d'avís dels atacs es veuen més.
+
+El menú de pausa també permet canviar el filtre i la vibració i tornar a veure el tutorial.
 
 ### Mode de prova (només a l'Editor i a les *Development Build*)
 
@@ -147,6 +168,7 @@ Amb comandament:
 | F9 | La propera onada tindrà un esdeveniment (cada cop que el prems, en tria un altre) |
 | F10 | +500 propines |
 | F11 | Puja un nivell (amb Shift, cinc) |
+| F12 | Diagnòstic del comandament (botons i joysticks que detecta) |
 
 ## Obrir el projecte
 
@@ -161,31 +183,34 @@ Per fer el build: *File → Build Profiles*. Les escenes ja estan a la llista en
 ```
 Assets/
   Scenes/      MainMenu → Story → Game → GameOver / Win
-  Scripts/     tot el codi del joc (una classe per fitxer)
+  Scripts/     tot el codi del joc (en general, un sistema per fitxer)
   Prefabs/     clients, caps i projectils
-  Resources/   fons dels actes (Actes/), plats (Dishes/), xefs (Chefs/), clients especials (Enemies/)
-               fotogrames de caminar (Walk/) i so i música (Audio/)
+  Resources/   fons dels actes (Actes/), plats (Dishes/), xefs (Chefs/), retrats (Portraits/), clients especials (Enemies/),
+               caps afegits per codi (Bosses/), fotogrames de caminar (Walk/), so i música (Audio/)
+               i efectes, perills i decorat (Fx/, DishFx/, Hazards/, Decor/...)
   Sprites/     la resta de gràfics
 ```
 
 Scripts principals:
 
-- `WaveSpawner`: les onades, els caps (els 5 primers són a l'escena; el Sommelier, el Gelater, la Crítica de la tele i el Fantasma s'afegeixen per codi) i el final de la partida.
+- `WaveSpawner`: les onades, els caps (els de les onades 5 a 25 són a l'escena; el Sommelier, el Gelater, la Crítica de la tele i el Fantasma s'afegeixen per codi) i el final de la partida.
 - `ActManager`: el canvi d'acte (fons, dificultat i clients de cada sala).
-- `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats), la botiga i la seva interfície. `XpCoin`: les monedes d'experiència que deixen els clients.
+- `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats) i la pantalla de triar-los. `NewDishes`: les especialitats noves i els plats estrella (`Evo`). `XpCoin`: les monedes d'experiència que deixen els clients.
 - `SetBonuses`: els conjunts de plats.
 - `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef. `PlayerRef` dona accés ràpid al jugador des de qualsevol script.
-- `Enemy`: els clients. `EnemyVariants` en fa els clients especials. Els caps hi afegeixen `BossMelee`, `BossCharger`, `BossSummoner`, `BossTeleporter` o `BossPhases`.
+- `Enemy`: els clients. `EnemyVariants` en fa els clients especials.
+- `BossBrain`: el comportament de cada cap (atacs, 2a fase i punt feble), una classe per cap (`BossCriticBrain`, `BossDrunkBrain`...). `BossIntroScreen` és el cartell de presentació i `BossManager`, la barra de vida. Els scripts antics `BossMelee`, `BossCharger`, `BossSummoner`, `BossTeleporter` i `BossPhases` ja no es fan servir.
+- `HazardManager` i `NewRoomHazards`: els perills de cada sala.
 - `ScoreManager` i `RunStats`: els punts, les ratxes i el rècord.
-- `AudioManager`: els efectes de so (`AudioManager.Play("nom")`) i la música de cada escena i cada acte. Els sons es generen amb `Tools/AudioGen`.
-- Personatges: tots els xefs, clients i caps es dibuixen amb `Tools/SpriteGen/characters.py` (i els projectils i els cors amb `items.py`) (estil dibuixos animats dels anys 30, 64x64). Per canviar-ne un, toca el seu diccionari a `CHARACTERS` i torna a executar l'script (necessita Pillow).
+- `AudioManager`: els efectes de so (`AudioManager.Play("nom")`) i la música de cada escena i cada acte. Els sons i la música es generen amb `Tools/AudioGen` (necessita `numpy`, i `ffmpeg` per a la música): `python3 cartoon_sfx.py ../../Assets/Resources/Audio/Sfx` i `python3 swing.py ../../Assets/Resources/Audio/Music` des d'aquella carpeta (més detalls al seu `README.md`).
+- Personatges: tots els xefs, clients i caps es dibuixen amb `Tools/SpriteGen/characters.py` (i els projectils i els cors amb `items.py`) (estil dibuixos animats dels anys 30, 64x64). Per canviar-ne un, toca el seu diccionari a `CHARACTERS` i torna a executar l'script: `python3 Tools/SpriteGen/characters.py` (necessita Pillow). A la mateixa carpeta hi ha els generadors dels plats (`dishes.py`), els retrats (`portraits.py`), els fons (`backgrounds.py`) i la resta de gràfics; la majoria accepten un nom de fitxer `.png` com a argument per fer, a més, una làmina per veure'ls.
 - `Iris`: la transició del cercle negre entre escenes (i al voltant del xef quan mor). Per canviar d'escena, fes servir `Iris.LoadScene(...)` en lloc de `SceneManager.LoadScene`.
 - `CartoonAnim` (`Squash` i `CartoonDeath`): les animacions de dibuix animat. `Squash.Kick(objecte, x, y)` aixafa i estira amb una molla (només visualment, no toca la física); els clients surten volant girant en morir.
 - `Intertitle`: els cartells de pel·lícula muda (en començar, en canviar de sala, al torn de nit, en morir i en guanyar). Els textos són a `Intertitle.ActIntro`, `Opening`, `GameOverText` i `WinText`.
-- `OptionsScreen` i `GameSettings`: la pantalla d'Opcions del menú principal (volum general, música i efectes per separat, filtre, vibració, pantalla completa, dificultat i tutorial) i les pàgines de Controls i Crèdits.
-- `FilmFilter`: el filtre de pel·lícula antiga (sepia a la càmera; gra, ratlles, pols i parpelleig per sobre de tot). S'encén i s'apaga al menú de pausa.
+- `OptionsScreen` i `GameSettings`: la pantalla d'Opcions del menú principal (volum general, música i efectes per separat, filtre, vibració, pantalla completa, dificultat i tutorial) i les pàgines de Controls, Accessibilitat (`Accessibility`) i Crèdits.
+- `FilmFilter`: el filtre de pel·lícula antiga (sèpia a la càmera; gra, ratlles, pols i parpelleig per sobre de tot). S'encén i s'apaga al menú de pausa o a Opcions.
 - `StoryBackdrop`: el fons animat de la pantalla de la història (el restaurant de nit, el cartell "TANCAT", els llums i els clients que envolten el xef).
-- `WalkAnimator`: l'animació de caminar (alterna el sprite amb els fotogrames de `Resources/Walk/<sprite>_1` i `_2`).
+- `WalkAnimator`: l'animació de caminar (alterna l'sprite amb els fotogrames de `Resources/Walk/<sprite>_1` i `_2`).
 - `GamepadInput`: detecta si es juga amb comandament, els noms dels botons, la vibració i la selecció de botons als menús.
 - `ChefRoster` i `ChefSelectScreen`: els xefs que es poden triar (i els vestits) i la pantalla per triar-los. `ChefAbility`: l'habilitat de cada xef.
 - `ModeSelectScreen`, `BossRush` i `DailyChallenge`: la tria de mode, el Menú degustació i el Repte del dia.
