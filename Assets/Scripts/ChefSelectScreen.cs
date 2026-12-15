@@ -7,7 +7,7 @@ using UnityEngine.UI;
 using TMPro;
 
 // Pantalla per triar el xef (surt en prémer Jugar al menú principal).
-//  - Clica una carta (o fletxes / 1-4 / comandament) i prem Començar (o Enter).
+//  - Clica una carta (o fletxes / 1-5 / comandament) i prem Començar (o Enter).
 //  - Els xefs bloquejats es compren amb propines: tria'l i prem Començar per comprar-lo.
 //  - A sota es tria la dificultat (Tab o LB/RB), i el botó Reptes mostra la llista de reptes.
 public class ChefSelectScreen : MonoBehaviour
@@ -112,10 +112,12 @@ public class ChefSelectScreen : MonoBehaviour
         {
             if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) Select(selected - 1);
             if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) Select(selected + 1);
+            // tecles 1-5: una per xef (només si aquell xef existeix)
             if (kb.digit1Key.wasPressedThisFrame) Select(0);
-            if (kb.digit2Key.wasPressedThisFrame) Select(1);
-            if (kb.digit3Key.wasPressedThisFrame) Select(2);
-            if (kb.digit4Key.wasPressedThisFrame) Select(3);
+            if (kb.digit2Key.wasPressedThisFrame && ChefRoster.All.Length > 1) Select(1);
+            if (kb.digit3Key.wasPressedThisFrame && ChefRoster.All.Length > 2) Select(2);
+            if (kb.digit4Key.wasPressedThisFrame && ChefRoster.All.Length > 3) Select(3);
+            if (kb.digit5Key.wasPressedThisFrame && ChefRoster.All.Length > 4) Select(4);
             if (kb.tabKey.wasPressedThisFrame) SetDifficulty(((int)Progression.Difficulty + 1) % 3);
             if (kb.rKey.wasPressedThisFrame) ShowChallenges(true);
             if (kb.vKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) CycleOutfit(1);

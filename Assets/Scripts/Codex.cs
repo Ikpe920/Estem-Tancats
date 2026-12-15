@@ -91,12 +91,13 @@ public static class Codex
 
     public static List<ClientInfo> Clients()
     {
+        // les onades són les de l'escena (WaveSpawner.enemyTypes: Normal 1, Ràpid 2, Tirador 3, Tanc 4)
         var list = new List<ClientInfo>
         {
             new ClientInfo { key = "Enemy", name = "EL CLIENT", desc = "Camina cap a tu. Vol el compte... o el xef.", sprite = "Walk/Enemy_Front_1", firstWave = 1 },
-            new ClientInfo { key = "EnemyFast", name = "EL CLIENT AFAMAT", desc = "Més ràpid i més fluix.", sprite = "Walk/EnemyFast_Front_1", firstWave = 1 },
-            new ClientInfo { key = "EnemyShooter", name = "EL QUE LLANÇA PLATS", desc = "Es queda lluny i et llança plats.", sprite = "Walk/EnemyShooter_Front_1", firstWave = 1 },
-            new ClientInfo { key = "EnemyTank", name = "EL CLIENT GROS", desc = "Lent, però n'aguanta molts.", sprite = "Walk/EnemyTank_Front_1", firstWave = 1 },
+            new ClientInfo { key = "EnemyFast", name = "EL CLIENT AFAMAT", desc = "Més ràpid i més fluix.", sprite = "Walk/EnemyFast_Front_1", firstWave = 2 },
+            new ClientInfo { key = "EnemyShooter", name = "EL QUE LLANÇA PLATS", desc = "Es queda lluny i et llança plats.", sprite = "Walk/EnemyShooter_Front_1", firstWave = 3 },
+            new ClientInfo { key = "EnemyTank", name = "EL CLIENT GROS", desc = "Lent, però n'aguanta molts.", sprite = "Walk/EnemyTank_Front_1", firstWave = 4 },
         };
         EnemyVariants.ForEachInfo((kind, name, hint, wave) =>
             list.Add(new ClientInfo { key = kind.ToString(), name = name, desc = hint + ".", sprite = "Walk/" + kind + "_Front_1", firstWave = wave }));
