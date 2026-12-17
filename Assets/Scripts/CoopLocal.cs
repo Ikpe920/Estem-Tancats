@@ -50,15 +50,43 @@ public class CoopLocal : MonoBehaviour
 
     // ---------- UNIR-SE ----------
 
+    // l'última vegada que el J1 ha jugat amb teclat/ratolí i amb el seu comandament (durant aquesta partida)
+    float lastKbm = -1f, lastPad = -1f;
+
+    void TrackP1Input()
+    {
+        Keyboard kb = Keyboard.current;
+        Mouse m = Mouse.current;
+        if ((kb != null && kb.anyKey.wasPressedThisFrame)
+            || (m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame || m.delta.ReadValue().sqrMagnitude > 4f)))
+            lastKbm = Time.unscaledTime;
+
+        Gamepad g = GamepadInput.ActivePad;
+        if (g == null || GamepadInput.IsClaimed(g)) return;
+        // el Select no compta: és justament el botó per unir-se
+        if (g.leftStick.ReadValue().sqrMagnitude > 0.16f || g.rightStick.ReadValue().sqrMagnitude > 0.16f
+            || g.buttonSouth.wasPressedThisFrame || g.buttonEast.wasPressedThisFrame || g.buttonWest.wasPressedThisFrame
+            || g.buttonNorth.wasPressedThisFrame || g.leftShoulder.wasPressedThisFrame || g.rightShoulder.wasPressedThisFrame
+            || g.leftTrigger.wasPressedThisFrame || g.rightTrigger.wasPressedThisFrame || g.startButton.wasPressedThisFrame
+            || g.dpad.ReadValue().sqrMagnitude > 0.25f)
+            lastPad = Time.unscaledTime;
+    }
+
+    // el J1 juga amb el comandament si l'ha fet servir a la partida més tard que el teclat o el ratolí
+    bool P1UsesPad() { return lastPad >= 0f && lastPad > lastKbm; }
+
     void Update()
     {
+        TrackP1Input();
         if (NetGame.Active) return; // en línia, un jugador per ordinador
         if (PlayerRef.Count >= PlayerRef.MaxPlayers) return;
         // ni en pausa, ni a les pantalles pròpies (triar plat, presentació del cap...), ni mentre es perd
         if (Time.timeScale == 0f || PlayerHealth.IsDying || GamepadInput.CustomScreens > 0 || PauseMenu.IsOpen) return;
 
         // el comandament que fa servir ara el jugador 1 (si juga amb teclat, cap: el que tingui a la mà pot unir-se)
-        Gamepad p1 = GamepadInput.UsingGamepad ? GamepadInput.ActivePad : null;
+        // no n'hi ha prou amb GamepadInput.UsingGamepad: si s'ha tocat el comandament als menús es queda marcat,
+        // encara que a la partida el J1 jugui amb teclat; per això es mira què ha fet servir el J1 durant la partida
+        Gamepad p1 = P1UsesPad() ? GamepadInput.ActivePad : null;
         if (p1 != null && p1.selectButton.wasPressedThisFrame) return; // el Select del jugador 1 (o de la seva còpia virtual)
 
         pressed.Clear();
@@ -242,7 +270,9 @@ public class CoopLocal : MonoBehaviour
             bool busy = Time.timeScale == 0f || GamepadInput.CustomScreens > 0 || PauseMenu.IsOpen || PlayerHealth.IsDying;
             if (!busy) played += Time.unscaledDeltaTime;
         }
-        if (NetGame.Active || Gamepad.all.Count < 2 || PlayerRef.IsCoop) yield break; // en línia no es pot unir ningú aquí
+        // amb un sol comandament també, si el J1 juga amb teclat (en línia no es pot unir ningú aquí)
+        int pads = Gamepad.all.Count;
+        if (NetGame.Active || PlayerRef.IsCoop || pads == 0 || (pads < 2 && P1UsesPad())) yield break;
 
         GameObject canvasGo = new GameObject("AvisCooperatiu", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
         canvasGo.transform.SetParent(transform, false);
@@ -270,7 +300,7 @@ public class CoopLocal : MonoBehaviour
         bg.raycastTarget = false;
 
         TextMeshProUGUI label = EndScreenUI.CreateText(box.transform, "Text",
-            "Prem Select en un altre comandament per jugar en cooperatiu", 32f, new Vector2(0.5f, 0.5f),
+            "Prem Select en un comandament lliure per jugar en cooperatiu", 32f, new Vector2(0.5f, 0.5f),
             new Vector2(1060f, 66f), new Color(1f, 0.95f, 0.85f));
         label.raycastTarget = false;
         label.enableAutoSizing = true;
