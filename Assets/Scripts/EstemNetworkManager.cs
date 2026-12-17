@@ -17,8 +17,8 @@ public struct LobbyInfoMessage : NetworkMessage
 //  EL GESTOR DE XARXA DEL JOC (Mirror + KCP, port 7777)
 // =====================================================================
 // Es crea en temps d'execució (no és a cap escena) i sobreviu als canvis d'escena.
-// No hi ha cap prefab de jugador: el jugador de l'escena de cada ordinador es converteix en objecte de xarxa
-// i els xefs dels altres ordinadors es veuen com a "fantasmes" (NetPlayer.CreateGhost).
+// No hi ha cap prefab de jugador: el jugador de l'escena de cada ordinador es converteix en objecte de xarxa;
+// a l'amfitrió, els jugadors remots són "intermediaris" (NetPlayer.CreateProxy) i als clients, "fantasmes".
 // Fase 2: només la sala i veure's moure. Les onades i els enemics només corren a l'amfitrió.
 public class EstemNetworkManager : NetworkManager
 {
@@ -323,8 +323,9 @@ public class EstemNetworkManager : NetworkManager
         }
         else
         {
-            Vector2 pos = CoopLocal.FreeSpot(main.transform.position); // el fantasma apareix al costat de l'amfitrió
-            go = NetPlayer.CreateGhost(main.gameObject, pos, slot);
+            // l'intermediari (el jugador remot de veritat a l'amfitrió) apareix al costat de l'amfitrió
+            Vector2 pos = CoopLocal.FreeSpot(main.transform.position);
+            go = NetPlayer.CreateProxy(main.gameObject, pos, slot);
         }
         if (go == null) return;
 

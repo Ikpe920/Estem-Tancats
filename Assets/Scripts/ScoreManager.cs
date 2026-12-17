@@ -30,6 +30,21 @@ public class ScoreManager : MonoBehaviour
     }
 
     private bool hitThisWave;
+    // l'última onada acabada ha estat perfecta (en línia s'envia als clients)
+    public bool LastWaveFlawless { get; private set; }
+
+    // en línia, als clients: els punts són els de l'amfitrió (NetGameState)
+    public void ApplyNet(int score, int combo, int maxCombo, float comboLeft, float mul)
+    {
+        totalScore = score;
+        Combo = combo;
+        MaxCombo = Mathf.Max(MaxCombo, maxCombo);
+        ComboTimeLeft = comboLeft;
+        scoreMultiplier = mul;
+    }
+
+    // en línia, als clients: l'amfitrió ha acabat l'onada (les monedes, el rètol... ho escolten)
+    public static void RaiseWaveEnded(bool flawless) { OnWaveEnded?.Invoke(flawless); }
 
     void Awake()
     {
@@ -39,6 +54,7 @@ public class ScoreManager : MonoBehaviour
     void Update()
     {
         if (Combo <= 0) return;
+        if (NetGame.IsClientOnly) return; // la ratxa la porta l'amfitrió
 
         ComboTimeLeft -= Time.deltaTime; // amb el joc pausat (triar plat) la ratxa no corre
         if (ComboTimeLeft <= 0f) EndCombo();
@@ -88,6 +104,7 @@ public class ScoreManager : MonoBehaviour
     {
         int bonus = waveBonusPerWave * Mathf.Max(1, wave);
         bool flawless = !hitThisWave;
+        LastWaveFlawless = flawless;
         if (flawless) bonus *= Mathf.Max(1, flawlessFactor);
         hitThisWave = false;
         OnWaveEnded?.Invoke(flawless);

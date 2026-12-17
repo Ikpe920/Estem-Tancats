@@ -374,7 +374,10 @@ public class BoonManager : MonoBehaviour
 
         panel.SetActive(true);
         bool wasPaused = Time.timeScale == 0f;
-        Time.timeScale = 0f; // el joc s'atura per triar
+        // en línia el joc no s'atura (els altres segueixen jugant): mentre tries, no et poden fer mal
+        bool online = NetGame.Active;
+        float nextShield = 0f;
+        if (!online) Time.timeScale = 0f; // el joc s'atura per triar
 
         // amb comandament, la primera carta ja surt marcada; i la pantalla es controla sola (no amb l'EventSystem)
         GamepadInput.CustomScreens++;
@@ -385,6 +388,11 @@ public class BoonManager : MonoBehaviour
 
         while (!picking) // espera que el jugador trii un boó
         {
+            if (online && health != null && Time.unscaledTime >= nextShield)
+            {
+                nextShield = Time.unscaledTime + 0.5f;
+                health.GrantInvulnerability(1f);
+            }
             // es pot triar amb el ratolí o amb les tecles 1-5 (també el teclat numèric); H per curar-se
             Keyboard kb = Keyboard.current;
             if (kb != null && !picking)
@@ -437,7 +445,7 @@ public class BoonManager : MonoBehaviour
         SetPadFocus(-1);
         previousOffer = currentOffer;
         panel.SetActive(false);
-        if (!wasPaused) Time.timeScale = 1f;
+        if (!wasPaused && !online) Time.timeScale = 1f;
     }
 
     void SetPadFocus(int i)
@@ -573,8 +581,8 @@ public class BoonManager : MonoBehaviour
             if (PlayerHealth.IsDying) { Destroy(go); yield break; } // la càmera lenta de la mort mana
             if (PauseMenu.IsOpen) { yield return null; continue; }
             float p = k / dur;
-            // el joc es va alentint fins gairebé aturar-se
-            Time.timeScale = Mathf.Lerp(1f, 0.15f, Mathf.Clamp01(p * 2f));
+            // el joc es va alentint fins gairebé aturar-se (en línia no: el temps és de tothom)
+            if (!NetGame.Active) Time.timeScale = Mathf.Lerp(1f, 0.15f, Mathf.Clamp01(p * 2f));
             float pop = p < 0.15f ? Mathf.Lerp(1.8f, 1f, p / 0.15f) : 1f;
             t.transform.localScale = Vector3.one * pop;
             t.alpha = p < 0.8f ? 1f : 1f - (p - 0.8f) / 0.2f;
@@ -582,7 +590,7 @@ public class BoonManager : MonoBehaviour
             if (!PauseMenu.IsOpen) k += Time.unscaledDeltaTime;
         }
         Destroy(go);
-        if (!PauseMenu.IsOpen) Time.timeScale = 1f;
+        if (!PauseMenu.IsOpen && !NetGame.Active) Time.timeScale = 1f;
     }
 
     // hi ha alguna carta per oferir? (el mateix que miren PickBoons i RestCards a OfferBoons)
@@ -597,6 +605,12 @@ public class BoonManager : MonoBehaviour
             }
         if (AvailableEvolution() != null) return true;
         return RestCards() != null;
+    }
+
+    // en línia, als clients: l'amfitrió obre el cofre del cap; aquí cadascú tria els seus plats
+    public void OpenChestOnline(string title)
+    {
+        if (xpMode) StartCoroutine(OpenChest(title));
     }
 
     // el cofre dels caps: dos plats de regal

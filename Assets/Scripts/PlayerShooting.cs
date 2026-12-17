@@ -83,6 +83,8 @@ public class PlayerShooting : MonoBehaviour
     void Update()
     {
         if (Time.timeScale == 0) return; // no disparar mentre la botiga està oberta
+        // en línia el joc no s'atura: amb la pausa o una pantalla pròpia oberta no es dispara
+        if (NetGame.Active && (PauseMenu.IsOpen || GamepadInput.CustomScreens > 0)) return;
         UpdateHeat();
         // els esdeveniments de l'onada només els avança el jugador 1 (si no, en cooperatiu anirien més de pressa);
         // l'Hora boja també accelera els companys
@@ -110,8 +112,11 @@ public class PlayerShooting : MonoBehaviour
         Heat = 1f;
         overheatedUntil = Time.time + overheatTime;
         Achievements.Unlock("overheat");
-        HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.5f, "MASSA CALENT!", new Color(1f, 0.45f, 0.3f), 1f);
-        AudioManager.Play("fuse", 1f, 1.4f);
+        using (NetFx.LocalOnly()) // és d'aquest jugador
+        {
+            HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.5f, "MASSA CALENT!", new Color(1f, 0.45f, 0.3f), 1f);
+            AudioManager.Play("fuse", 1f, 1.4f);
+        }
         for (int i = 0; i < 4; i++) Fx.Steam((Vector2)transform.position + Random.insideUnitCircle * 0.4f + Vector2.up * 0.3f);
         Squash.Kick(gameObject, 0.2f, -0.2f);
     }
@@ -272,7 +277,7 @@ public class PlayerShooting : MonoBehaviour
         ShotsFired++;
         shotCount++;
         LastAim = baseDir;
-        AudioManager.Play("shoot");
+        using (NetFx.LocalOnly()) AudioManager.Play("shoot"); // cada ordinador sent els trets del seu xef
         Squash.Kick(gameObject, -0.04f, 0.06f); // dibuix animat: una petita sacsejada en llançar
 
         float baseAngle = Mathf.Atan2(baseDir.y, baseDir.x) * Mathf.Rad2Deg;
