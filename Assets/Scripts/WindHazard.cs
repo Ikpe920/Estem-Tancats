@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class WindHazard : MonoBehaviour
@@ -7,7 +8,6 @@ public class WindHazard : MonoBehaviour
     public float warningTime = 1.5f; // només es veuen les línies de vent
     public float gustTime = 3.5f;    // la ràfega empeny de debò
 
-    private PlayerMovement movement;
     private Camera cam;
     private float nextStreak;
 
@@ -15,7 +15,6 @@ public class WindHazard : MonoBehaviour
 
     IEnumerator Start()
     {
-        movement = PlayerRef.Movement;
         cam = Camera.main;
 
         yield return new WaitForSeconds(4f);
@@ -39,12 +38,12 @@ public class WindHazard : MonoBehaviour
             {
                 t += Time.deltaTime;
                 float ramp = Mathf.Clamp01(t / 0.5f) * Mathf.Clamp01((gustTime - t) / 0.5f);
-                if (movement != null) movement.externalPush = dir * force * ramp;
+                Push(dir * force * ramp);
                 Streaks(dir, 0.08f); // prou ratlles sense omplir l'escena d'objectes
                 yield return null;
             }
 
-            if (movement != null) movement.externalPush = Vector2.zero;
+            Push(Vector2.zero);
 
             yield return new WaitForSeconds(Random.Range(5f, 9f));
         }
@@ -79,8 +78,21 @@ public class WindHazard : MonoBehaviour
         s.life = (reach * 2f + 3f) / 22f;
     }
 
+    // cooperatiu: el vent empeny tots els jugadors drets (un de caigut no es mou: s'ha de poder reviure)
+    static void Push(Vector2 push)
+    {
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            PlayerHealth ph = all[i];
+            if (ph == null) continue;
+            PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+            if (pm != null) pm.externalPush = ph.IsDown ? Vector2.zero : push;
+        }
+    }
+
     void OnDestroy()
     {
-        if (movement != null) movement.externalPush = Vector2.zero;
+        Push(Vector2.zero);
     }
 }

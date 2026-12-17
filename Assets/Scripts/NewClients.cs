@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,7 +36,7 @@ public class ClientNen : MonoBehaviour
     void FixedUpdate()
     {
         if (enemy == null || rb == null || enemy.IsStunned || enemy.IsDead) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: el jugador dret més proper
         if (player == null) { rb.linearVelocity = Vector2.zero; return; }
         Vector2 to = ((Vector2)player.position - rb.position).normalized;
         Vector2 side = new Vector2(-to.y, to.x);
@@ -67,7 +68,7 @@ public class ClientIaia : MonoBehaviour
     void Update()
     {
         if (enemy == null || enemy.IsDead || enemy.IsStunned || Time.time < nextThrow) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: el jugador dret més proper
         if (player == null || PlayerHealth.IsDying) return;
         if (Vector2.Distance(player.position, transform.position) > ThrowRange) return;
         nextThrow = Time.time + ThrowEvery;
@@ -87,11 +88,7 @@ public class ClientIaia : MonoBehaviour
 // el bolso que llança la iaia: si et toca, et frena 2 segons (no treu vida)
 public class HandbagShot : MonoBehaviour
 {
-    static float slowedUntil;
     private Vector2 velocity;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetSlow() { slowedUntil = 0f; } // sense recàrrega del domini, no s'ha d'arrossegar
     private float dieAt;
 
     public void Launch(Vector2 v) { velocity = v; dieAt = Time.time + 2.2f; }
@@ -102,14 +99,24 @@ public class HandbagShot : MonoBehaviour
         transform.Rotate(0f, 0f, 400f * Time.deltaTime);
         if (Time.time > dieAt) { Destroy(gameObject); return; }
 
-        Transform player = PlayerRef.Transform;
-        if (player == null) return;
-        if (Vector2.Distance(player.position, transform.position) > 0.55f) return;
-
-        PlayerMovement pm = PlayerRef.Movement;
-        if (pm != null && !pm.DashInvulnerable && Time.time > slowedUntil)
+        // cooperatiu: el bolso topa amb el primer jugador dret que toca
+        PlayerHealth hit = null;
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
         {
-            slowedUntil = Time.time + 2f;
+            PlayerHealth ph = all[i];
+            if (ph == null || ph.IsDown) continue;
+            if (Vector2.Distance(ph.transform.position, transform.position) <= 0.55f) { hit = ph; break; }
+        }
+        if (hit == null) return;
+        Transform player = hit.transform;
+
+        // el temps d'espera del frenat va a sobre de cada jugador (abans era un estàtic per a tothom)
+        PlayerMovement pm = hit.GetComponent<PlayerMovement>();
+        EnemyEffectTimers timers = pm != null ? EnemyEffectTimers.Of(pm.gameObject) : null;
+        if (pm != null && !pm.DashInvulnerable && Time.time > timers.bagUntil)
+        {
+            timers.bagUntil = Time.time + 2f;
             PlayerBuffs buffs = pm.GetComponent<PlayerBuffs>();
             if (buffs == null) buffs = pm.gameObject.AddComponent<PlayerBuffs>();
             buffs.SpeedBoost(-pm.speed * 0.45f, 2f);
@@ -148,7 +155,7 @@ public class ClientTurista : MonoBehaviour
     void Update()
     {
         if (enemy == null || enemy.IsDead) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: el jugador dret més proper
         if (player == null || PlayerHealth.IsDying) return;
 
         if (!aiming)
@@ -173,10 +180,18 @@ public class ClientTurista : MonoBehaviour
         nextPhoto = Time.time + PhotoEvery;
         AudioManager.Play("pickup", 0.8f, 1.6f);
         Fx.Shockwave(transform.position, 1.2f, Color.white);
-        PlayerMovement pm = PlayerRef.Movement;
-        bool dodged = pm != null && pm.DashInvulnerable;
-        if (!dodged && Vector2.Distance(player.position, transform.position) <= PhotoRange)
-            ScreenFlash.Blind(1.3f);
+        // la pantalla és una per a tots: s'enlluerna si algun jugador dret és a l'abast i no l'ha esquivat amb el dash
+        bool blinded = false;
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count && !blinded; i++)
+        {
+            PlayerHealth ph = all[i];
+            if (ph == null || ph.IsDown) continue;
+            PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+            bool dodged = pm != null && pm.DashInvulnerable;
+            if (!dodged && Vector2.Distance(ph.transform.position, transform.position) <= PhotoRange) blinded = true;
+        }
+        if (blinded) ScreenFlash.Blind(1.3f);
     }
 
     void FixedUpdate()
@@ -250,7 +265,7 @@ public class ClientRepartidor : MonoBehaviour
     void Update()
     {
         if (enemy == null || enemy.IsDead) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: el jugador dret més proper (la direcció es fixa en apuntar)
         if (player == null) return;
 
         if (state == 0 && Time.time >= nextCharge && !enemy.IsStunned
@@ -323,7 +338,7 @@ public class ClientInfluencer : MonoBehaviour
     void FixedUpdate()
     {
         if (enemy == null || rb == null || enemy.IsStunned) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: es manté lluny del jugador més proper
         if (player == null) { rb.linearVelocity = Vector2.zero; return; }
         Vector2 to = (Vector2)player.position - rb.position;
         float dist = to.magnitude;

@@ -24,7 +24,8 @@ public class BossMelee : MonoBehaviour
     public float swingDesignRange = 2.2f;
 
     private Enemy enemy;
-    private Transform player;
+    // cooperatiu: el jugador dret més proper (l'Enemy el revisa cada mig segon)
+    private Transform player { get { return enemy != null ? enemy.Target : PlayerRef.Transform; } }
     private Sprite coneSprite;
     private GameObject telegraph;
     private float nextAttackTime;
@@ -38,8 +39,6 @@ public class BossMelee : MonoBehaviour
 
     void Start()
     {
-        GameObject p = PlayerRef.Root;
-        if (p != null) player = p.transform;
         nextAttackTime = Time.time + 2f;
     }
 
@@ -56,7 +55,9 @@ public class BossMelee : MonoBehaviour
         attacking = true;
 
         Vector2 origin = transform.position;
-        Vector2 dir = ((Vector2)player.position - origin).normalized;
+        Transform victim = player; // la víctima es tria a l'inici i el con ja no es mou
+        if (victim == null) { attacking = false; yield break; }
+        Vector2 dir = ((Vector2)victim.position - origin).normalized;
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
 
         enemy.Freeze(windupTime + recoverTime);
@@ -100,18 +101,19 @@ public class BossMelee : MonoBehaviour
         for (int i = 0; i < hits.Count; i++)
         {
             Collider2D h = hits[i];
-            if (h == null || !h.CompareTag("Player")) continue;
+            if (h == null) continue;
+            PlayerHealth ph = PlayerRef.Of(h.gameObject); // qualsevol jugador dins del con (cooperatiu)
+            if (ph == null || ph.IsDown) continue;
 
             Vector2 closest = h.ClosestPoint(origin);
             if (Vector2.Angle(dir, closest - origin) > arcAngle / 2f) continue;
 
             CameraFX.Shake(0.18f, 0.16f);
 
-            PlayerHealth ph = h.GetComponent<PlayerHealth>();
-            if (ph != null) ph.TakeDamage(); // cada cop que toca el jugador, perdi un cor
+            ph.TakeDamage(); // cada cop que toca el jugador, perdi un cor
 
-            PlayerMovement pm = h.GetComponent<PlayerMovement>();
-            if (pm != null) pm.Knockback((Vector2)h.transform.position - origin, knockbackForce, knockbackTime);
+            PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+            if (pm != null) pm.Knockback((Vector2)ph.transform.position - origin, knockbackForce, knockbackTime);
         }
         Phys.Release(hits);
     }

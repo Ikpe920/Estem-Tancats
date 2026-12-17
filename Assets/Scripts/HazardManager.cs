@@ -99,9 +99,12 @@ public class HazardManager : MonoBehaviour
         for (int i = transform.childCount - 1; i >= 0; i--)
             Destroy(transform.GetChild(i).gameObject);
 
-        PlayerMovement pm = PlayerRef.Movement;
-        if (pm != null)
+        // cooperatiu: el vent i el terra relliscós es netegen a tots els jugadors
+        foreach (PlayerHealth ph in PlayerRef.All)
         {
+            if (ph == null) continue;
+            PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+            if (pm == null) continue;
             pm.externalPush = Vector2.zero;
             pm.slipUntil = 0f;
         }

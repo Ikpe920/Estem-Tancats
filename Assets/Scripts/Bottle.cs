@@ -59,7 +59,7 @@ public class Bottle : MonoBehaviour
             PlayerHealth ph = h.GetComponent<PlayerHealth>();
             if (ph != null)
             {
-                ph.TakeDamage();
+                if (!ph.IsDown) ph.TakeDamage(); // tots els jugadors de dins (un de caigut no rep)
                 continue;
             }
 

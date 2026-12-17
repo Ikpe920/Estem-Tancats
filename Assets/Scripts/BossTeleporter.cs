@@ -12,7 +12,8 @@ public class BossTeleporter : MonoBehaviour
     public float fleeDistance = 3.5f;     // si el jugador se li acosta, s'escapa
 
     private Rigidbody2D rb;
-    private Transform player;
+    // cooperatiu: el jugador més proper (fuig de qui se li acosta i les bombes cauen als peus d'aquest)
+    private Transform player { get { return PlayerRef.Nearest(transform.position); } }
     private float nextBomb;
     private float nextTeleport;
 
@@ -23,9 +24,6 @@ public class BossTeleporter : MonoBehaviour
 
     void Start()
     {
-        GameObject p = PlayerRef.Root;
-        if (p != null) player = p.transform;
-
         nextBomb = Time.time + 1.5f;
         nextTeleport = Time.time + 3f;
     }
@@ -57,9 +55,19 @@ public class BossTeleporter : MonoBehaviour
         Vector2 dir = Random.insideUnitCircle.normalized;
         if (dir == Vector2.zero) dir = Vector2.right;
 
-        Vector2 target = (Vector2)player.position + dir * keepDistance;
+        Transform victim = player;
+        Vector2 target = (Vector2)victim.position + dir * keepDistance;
         target.x = Mathf.Clamp(target.x, -11f, 11f);
         target.y = Mathf.Clamp(target.y, -7f, 7f);
+        // cooperatiu: que no reaparegui a sobre d'un altre jugador (en solitari no es torna a tirar: res canvia)
+        for (int i = 0; i < 6 && PlayerRef.IsCoop && BossBrain.NearestPlayerDistance(target) < fleeDistance; i++)
+        {
+            dir = Random.insideUnitCircle.normalized;
+            if (dir == Vector2.zero) dir = Vector2.right;
+            target = (Vector2)victim.position + dir * keepDistance;
+            target.x = Mathf.Clamp(target.x, -11f, 11f);
+            target.y = Mathf.Clamp(target.y, -7f, 7f);
+        }
 
         rb.position = target;
         rb.linearVelocity = Vector2.zero;

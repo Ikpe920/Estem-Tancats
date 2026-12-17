@@ -15,7 +15,8 @@ public class BossCharger : MonoBehaviour
 
     private Enemy enemy;
     private Rigidbody2D rb;
-    private Transform player;
+    // cooperatiu: el jugador dret més proper (l'Enemy el revisa cada mig segon)
+    private Transform player { get { return enemy != null ? enemy.Target : PlayerRef.Transform; } }
     private Vector2 chargeDir = Vector2.right;
     private GameObject stunFx;
     private bool charging;
@@ -31,9 +32,6 @@ public class BossCharger : MonoBehaviour
 
     void Start()
     {
-        GameObject p = PlayerRef.Root;
-        if (p != null) player = p.transform;
-
         enemy.externalMovement = true; // aquest cap es mou sol
         nextCharge = Time.time + 1.5f;
     }
@@ -73,7 +71,9 @@ public class BossCharger : MonoBehaviour
     {
         busy = true;
 
-        Vector2 dir = ((Vector2)player.position - (Vector2)transform.position).normalized;
+        Transform victim = player; // la línia d'avís segueix sempre el mateix jugador fins que embesteix
+        if (victim == null) { busy = false; yield break; }
+        Vector2 dir = ((Vector2)victim.position - (Vector2)transform.position).normalized;
         if (dir == Vector2.zero) dir = Vector2.right;
 
         // 1. avís: una línia vermella marca la trajectòria de la càrrega
@@ -87,9 +87,9 @@ public class BossCharger : MonoBehaviour
         {
             t += Time.deltaTime;
 
-            if (player != null)
+            if (victim != null)
             {
-                follow = ((Vector2)player.position - (Vector2)transform.position).normalized;
+                follow = ((Vector2)victim.position - (Vector2)transform.position).normalized;
                 if (follow == Vector2.zero) follow = dir;
             }
 

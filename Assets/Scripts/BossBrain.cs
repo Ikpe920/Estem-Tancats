@@ -225,8 +225,9 @@ public class BossShotFx : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (slowOnHit > 0f && other.GetComponent<PlayerHealth>() != null)
-            PlayerSlow.Apply(slowOnHit, 1.4f, "GLAÇAT!");
+        if (slowOnHit <= 0f) return;
+        PlayerHealth ph = PlayerRef.Of(other.gameObject); // frena el jugador que ha tocat (cooperatiu)
+        if (ph != null && !ph.IsDown) PlayerSlow.Apply(ph.GetComponent<PlayerMovement>(), slowOnHit, 1.4f, "GLAÇAT!");
     }
 }
 
@@ -294,10 +295,15 @@ public class BossPuddle : MonoBehaviour
         else if (fx == "neu" && Random.value < 0.3f)
             Fx.Snowflake((Vector2)transform.position + Random.insideUnitCircle * radius);
 
-        Transform player = PlayerRef.Transform;
-        if (player == null || !Inside(player.position)) return;
-        if (slow > 0f) PlayerSlow.Apply(slow, 0.8f, text);
-        if (hurts && PlayerRef.Health != null) PlayerRef.Health.TakeDamage();
+        // cooperatiu: cada jugador dret que trepitja el toll (frenat i mal, cadascú el seu)
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            PlayerHealth ph = all[i];
+            if (ph == null || ph.IsDown || !Inside(ph.transform.position)) continue;
+            if (slow > 0f) PlayerSlow.Apply(ph.GetComponent<PlayerMovement>(), slow, 0.8f, text);
+            if (hurts) ph.TakeDamage();
+        }
     }
 }
 
@@ -398,7 +404,30 @@ public abstract class BossBrain : MonoBehaviour
 
     protected bool Alive => enemy != null && !enemy.IsDead && !PlayerHealth.IsDying && PlayerRef.Transform != null;
     protected Vector2 Pos => transform.position;
-    protected Vector2 PlayerPos { get { Transform p = PlayerRef.Transform; return p != null ? (Vector2)p.position : Pos; } }
+
+    // cooperatiu: el jugador a qui va l'atac (el dret més proper). Es revisa cada mig segon, però no mentre
+    // apunta, salta o carrega (hold, forcedVelocity, lockTarget): l'avís ha de coincidir amb el cop.
+    // Si la víctima cau, en tria una altra de seguida. En solitari sempre és el jugador 1.
+    PlayerHealth target;
+    float retargetAt;
+    protected bool lockTarget;
+
+    protected Transform Target
+    {
+        get
+        {
+            bool lost = target == null || (target.IsDown && PlayerRef.StandingCount > 0);
+            bool locked = hold || forcedVelocity.HasValue || lockTarget;
+            if (lost || (!locked && Time.time >= retargetAt))
+            {
+                target = PlayerRef.NearestHealth(Pos);
+                retargetAt = Time.time + 0.5f;
+            }
+            return target != null ? target.transform : PlayerRef.Transform;
+        }
+    }
+
+    protected Vector2 PlayerPos { get { Transform p = Target; return p != null ? (Vector2)p.position : Pos; } }
     protected Vector2 ToPlayer { get { Vector2 d = PlayerPos - Pos; return d.sqrMagnitude > 0.0001f ? d.normalized : Vector2.right; } }
 
     void Update()
@@ -443,7 +472,7 @@ public abstract class BossBrain : MonoBehaviour
         if (enemy == null || rb == null || enemy.IsDead) return;
         if (forcedVelocity.HasValue) { rb.linearVelocity = forcedVelocity.Value; return; }
         if (enemy.IsStunned) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = Target;
         if (player == null || hold || PlayerHealth.IsDying) { rb.linearVelocity = Vector2.zero; return; }
 
         Vector2 to = (Vector2)player.position - rb.position;
@@ -521,23 +550,84 @@ public abstract class BossBrain : MonoBehaviour
         yield return Wait(1f);
     }
 
-    // fa mal al jugador si és dins del cercle (el dash ho esquiva); torna si l'ha tocat
-    public static bool HurtPlayerIn(Vector2 p, float radius)
+    // fa mal a un jugador (el dash ho esquiva; un jugador caigut no rep); torna si l'ha tocat
+    public static bool HurtPlayer(PlayerHealth ph)
     {
-        Transform player = PlayerRef.Transform;
-        if (player == null || Vector2.Distance(player.position, p) > radius) return false;
-        PlayerMovement pm = PlayerRef.Movement;
+        if (ph == null || ph.IsDown) return false;
+        PlayerMovement pm = ph.GetComponent<PlayerMovement>();
         if (pm != null && pm.DashInvulnerable) return false;
-        if (PlayerRef.Health != null) PlayerRef.Health.TakeDamage();
+        ph.TakeDamage();
         return true;
     }
 
+    // fa mal a tots els jugadors drets que són dins del cercle (el dash ho esquiva); torna si n'ha tocat algun
+    public static bool HurtPlayerIn(Vector2 p, float radius)
+    {
+        return HurtPlayersIn(p, radius, null);
+    }
+
+    // el mateix, i 'onHit' per a cada jugador tocat (per frenar-lo, empènyer-lo...)
+    public static bool HurtPlayersIn(Vector2 p, float radius, System.Action<PlayerHealth> onHit)
+    {
+        bool any = false;
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            PlayerHealth ph = all[i];
+            if (ph == null || ph.IsDown) continue;
+            if (Vector2.Distance(ph.transform.position, p) > radius) continue;
+            if (!HurtPlayer(ph)) continue;
+            any = true;
+            if (onHit != null) onHit(ph);
+        }
+        return any;
+    }
+
+    // hi ha algun jugador dret dins del con?
     public static bool PlayerInCone(Vector2 from, Vector2 dir, float range, float halfAngle)
     {
-        Transform player = PlayerRef.Transform;
-        if (player == null) return false;
-        Vector2 to = (Vector2)player.position - from;
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i] != null && !all[i].IsDown && InCone(all[i].transform.position, from, dir, range, halfAngle)) return true;
+        return false;
+    }
+
+    static bool InCone(Vector2 q, Vector2 from, Vector2 dir, float range, float halfAngle)
+    {
+        Vector2 to = q - from;
         return to.magnitude <= range && Vector2.Angle(dir, to) <= halfAngle;
+    }
+
+    // cada jugador dret dins del con i que no esquiva amb el dash rep 'act' (el mal el posa qui crida)
+    public static bool HitPlayersInCone(Vector2 from, Vector2 dir, float range, float halfAngle, System.Action<PlayerHealth, PlayerMovement> act)
+    {
+        bool any = false;
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            PlayerHealth ph = all[i];
+            if (ph == null || ph.IsDown || !InCone(ph.transform.position, from, dir, range, halfAngle)) continue;
+            PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+            if (pm != null && pm.DashInvulnerable) continue;
+            any = true;
+            act(ph, pm);
+        }
+        return any;
+    }
+
+    // la distància al jugador més proper, dret o caigut (per no fer aparèixer res a sobre de ningú)
+    public static float NearestPlayerDistance(Vector2 p)
+    {
+        float best = float.MaxValue;
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i] != null) best = Mathf.Min(best, Vector2.Distance(all[i].transform.position, p));
+        if (all.Count == 0)
+        {
+            Transform t = PlayerRef.Transform; // cap jugador registrat: el de sempre
+            if (t != null) best = Vector2.Distance(t.position, p);
+        }
+        return best;
     }
 
     public static Vector2 ClampArena(Vector2 p, float margin)
@@ -707,15 +797,19 @@ public abstract class BossBrain : MonoBehaviour
     // una càrrega en línia recta (et fa mal si t'atropella)
     protected IEnumerator Charge(Vector2 dir, float speed, float time, System.Action<Vector2> every = null)
     {
-        bool hit = false;
+        var hitPlayers = new List<PlayerHealth>(PlayerRef.MaxPlayers); // cada jugador, com a molt un cop per càrrega
         float nextEvery = 0f;
         for (float t = 0f; t < time; t += Time.deltaTime)
         {
             forcedVelocity = dir * speed;
-            if (!hit && HurtPlayerIn(Pos, 1.4f))
+            IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+            for (int i = 0; i < all.Count; i++)
             {
-                hit = true;
-                PlayerMovement pm = PlayerRef.Movement;
+                PlayerHealth ph = all[i];
+                if (ph == null || ph.IsDown || hitPlayers.Contains(ph)) continue;
+                if (Vector2.Distance(ph.transform.position, Pos) > 1.4f || !HurtPlayer(ph)) continue;
+                hitPlayers.Add(ph);
+                PlayerMovement pm = ph.GetComponent<PlayerMovement>();
                 if (pm != null) pm.Knockback(dir, 14f, 0.2f);
             }
             if (every != null && t >= nextEvery) { nextEvery = t + 0.12f; every(Pos); }
@@ -896,12 +990,11 @@ public class BossDrunkBrain : BossBrain
                 Fx.Ripple(p, 1.2f, new Color(0.6f, 0.9f, 0.4f));
                 Fx.Dust(p);
             }
-            if (PlayerInCone(Pos, aim, 6f, 35f))
+            HitPlayersInCone(Pos, aim, 6f, 35f, (ph, pm) =>
             {
-                PlayerMovement pm = PlayerRef.Movement;
-                if (pm != null && !pm.DashInvulnerable) pm.Knockback(aim, 18f, 0.35f);
-                if (PlayerRef.Health != null && (pm == null || !pm.DashInvulnerable)) PlayerRef.Health.TakeDamage();
-            }
+                if (pm != null) pm.Knockback(aim, 18f, 0.35f);
+                ph.TakeDamage();
+            });
             AudioManager.Play("bounce", 0.9f, 0.4f);
             hold = false;
             yield return Wait(1f);
@@ -942,11 +1035,7 @@ public class BossChefBrain : BossBrain
         {
             aim = Vector3.RotateTowards(aim, ToPlayer, (phase2 ? 1.3f : 0.8f) * Time.deltaTime, 0f);
             Fx.FlameJet(Pos, aim, range, halfA, 1f); // el mateix raig que el llançaflames del jugador
-            if (PlayerInCone(Pos, aim, range, halfA))
-            {
-                PlayerMovement pm = PlayerRef.Movement;
-                if (PlayerRef.Health != null && (pm == null || !pm.DashInvulnerable)) PlayerRef.Health.TakeDamage();
-            }
+            HitPlayersInCone(Pos, aim, range, halfA, (ph, pm) => ph.TakeDamage());
             yield return null;
         }
         hold = false;
@@ -1030,7 +1119,7 @@ public class BossVipBrain : BossBrain
         hold = true;
         yield return Wait(0.4f);
         Vector2 to = HazardFx.RandomPoint(3f);
-        for (int i = 0; i < 6 && Vector2.Distance(to, PlayerPos) < 4.5f; i++) to = HazardFx.RandomPoint(3f);
+        for (int i = 0; i < 6 && NearestPlayerDistance(to) < 4.5f; i++) to = HazardFx.RandomPoint(3f); // lluny de tots els jugadors
         if (rb != null) rb.position = to; else transform.position = to;
         Fx.Poof(to);
         if (body != null) body.enabled = true;
@@ -1137,8 +1226,12 @@ public class BossInspectorBrain : BossBrain
             CameraFX.Shake(0.15f, 0.18f);
             AudioManager.Play("box_break", 0.6f, 0.7f);
             HazardFx.Popup(p, "DENEGAT", Ink, 0.8f);
-            Transform pl = PlayerRef.Transform;
-            if (pl != null && Mathf.Abs(pl.position.x - p.x) <= 1.6f && Mathf.Abs(pl.position.y - p.y) <= 1.6f) HurtPlayerIn(pl.position, 0.1f);
+            IReadOnlyList<PlayerHealth> all = PlayerRef.All; // cada jugador que sigui dins del quadre
+            for (int i = 0; i < all.Count; i++)
+            {
+                PlayerHealth pl = all[i];
+                if (pl != null && Mathf.Abs(pl.transform.position.x - p.x) <= 1.6f && Mathf.Abs(pl.transform.position.y - p.y) <= 1.6f) HurtPlayer(pl);
+            }
             yield return Wait(0.35f);
         }
         yield return Wait(1f);
@@ -1265,7 +1358,7 @@ public class BossGelaterBrain : BossBrain
         yield return StartCoroutine(Telegraph(SpotsAroundPlayer(phase2 ? 6 : 4, 4f), 1.4f, Ice, 1.1f, p =>
         {
             Fx.FrostBurst(p, 1.4f);
-            if (HurtPlayerIn(p, 1.4f)) PlayerSlow.Apply(0.55f, 2f, "GLAÇAT!");
+            HurtPlayersIn(p, 1.4f, ph => PlayerSlow.Apply(ph.GetComponent<PlayerMovement>(), 0.55f, 2f, "GLAÇAT!"));
             BossPuddle.Spawn(p, 1.4f, 4f, Fx.FrostGround(), new Color(1f, 1f, 1f, 0.85f), 0.4f, "RELLISCA!", false, "neu");
         }));
         AudioManager.Play("crit", 0.6f, 1.4f);
@@ -1333,15 +1426,8 @@ public class BossTvBrain : BossBrain
         Fx.Shockwave(Pos + aim * 2f, 2.5f, Color.white);
         for (int k = 0; k < 8; k++) Fx.Sparkle(Pos + aim * Random.Range(1f, 7f) + Random.insideUnitCircle, Color.white);
         AudioManager.Play("crit", 0.9f, 1.6f);
-        if (PlayerInCone(Pos, aim, 7.5f, 20f))
-        {
-            PlayerMovement pm = PlayerRef.Movement;
-            if (pm == null || !pm.DashInvulnerable)
-            {
-                ScreenFlash.Blind(0.9f);
-                if (PlayerRef.Health != null) PlayerRef.Health.TakeDamage();
-            }
-        }
+        // la pantalla és una per a tots: s'enlluerna si el flaix enxampa algú
+        if (HitPlayersInCone(Pos, aim, 7.5f, 20f, (ph, pm) => ph.TakeDamage())) ScreenFlash.Blind(0.9f);
         yield return Wait(0.6f);
 
         // confeti de colors
@@ -1372,6 +1458,7 @@ public class BossTvBrain : BossBrain
             SpriteRenderer follow = HazardFx.MakeCircle(PlayerPos, 1.5f, new Color(Spot.r, Spot.g, Spot.b, 0.2f), -2);
             Destroy(follow.gameObject, 2.8f);
             Vector2 p = PlayerPos;
+            lockTarget = true; // el focus persegueix sempre el mateix jugador
             for (float t = 0f; t < 2.4f && Alive; t += Time.deltaTime)
             {
                 p = Vector2.MoveTowards(p, PlayerPos, 4.2f * Time.deltaTime);
@@ -1382,6 +1469,7 @@ public class BossTvBrain : BossBrain
                 }
                 yield return null;
             }
+            lockTarget = false;
             if (follow != null) Destroy(follow.gameObject);
             Fx.Shockwave(p, 1.5f, Spot);
             if (HurtPlayerIn(p, 1.5f)) ScreenFlash.Blind(0.6f);
@@ -1488,15 +1576,11 @@ public class BossGhostBrain : BossBrain
         Vector2 aim = ToPlayer;
         for (int k = 0; k < 4; k++) Fx.Ripple(Pos + aim * (1.2f + k * 1.1f), 1.2f + k * 0.5f, Ecto);
         AudioManager.Play("voice_2", 1f, 0.45f);
-        if (PlayerInCone(Pos, aim, 5.5f, 35f))
+        HitPlayersInCone(Pos, aim, 5.5f, 35f, (ph, pm) =>
         {
-            PlayerMovement pm = PlayerRef.Movement;
-            if (pm == null || !pm.DashInvulnerable)
-            {
-                PlayerSlow.Apply(0.55f, 1.8f, "ESPANTAT!");
-                if (PlayerRef.Health != null) PlayerRef.Health.TakeDamage();
-            }
-        }
+            PlayerSlow.Apply(pm, 0.55f, 1.8f, "ESPANTAT!");
+            ph.TakeDamage();
+        });
         hold = false;
         yield return Wait(1f);
         if (!Alive) yield break;

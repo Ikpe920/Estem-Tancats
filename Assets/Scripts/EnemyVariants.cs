@@ -257,7 +257,7 @@ public class OllaPressio : MonoBehaviour
     void Update()
     {
         if (exploded || enemy == null || enemy.IsDead) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: s'encén quan el jugador més proper s'hi acosta
         if (player == null || PlayerHealth.IsDying) return;
 
         if (!armed)
@@ -322,7 +322,7 @@ public class OllaPressio : MonoBehaviour
             }
             if (!hurtPlayer) continue;
             PlayerHealth ph = c.GetComponentInParent<PlayerHealth>();
-            if (ph != null) ph.TakeDamage(); // el dash ho esquiva, com qualsevol altre cop
+            if (ph != null && !ph.IsDown) ph.TakeDamage(); // tots els jugadors de dins; el dash ho esquiva, com qualsevol altre cop
         }
         Phys.Release(hits);
     }
@@ -350,7 +350,7 @@ public class SafataEscut : MonoBehaviour
         traySr = EnemyVariants.AddAccessory(transform, "Safata", PropArt.BigTray(), Vector2.zero, 2);
         tray = traySr.transform;
 
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // la safata, de cara al jugador més proper
         if (player != null) facing = ((Vector2)(player.position - transform.position)).normalized;
         PlaceTray();
     }
@@ -358,7 +358,7 @@ public class SafataEscut : MonoBehaviour
     void Update()
     {
         if (tray == null) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy != null ? enemy.Target : null;
         if (player != null)
         {
             Vector2 want = (Vector2)(player.position - transform.position);
@@ -441,7 +441,7 @@ public class Cambrer : MonoBehaviour
     void FixedUpdate()
     {
         if (enemy == null || rb == null || enemy.IsStunned) return; // si l'empenyen, mana l'Enemy
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: es manté lluny del jugador més proper
         if (player == null) { rb.linearVelocity = Vector2.zero; return; }
 
         Vector2 toPlayer = (Vector2)player.position - rb.position;
