@@ -237,7 +237,7 @@ public class WaveSpawner : MonoBehaviour
             }
 
             yield return StartCoroutine(WaitForWaveCleared());
-            // cooperatiu: aquí s'ha de cridar PlayerHealth.ReviveAllDown() (onada superada: els caiguts tornen amb 1 cor)
+            PlayerHealth.ReviveAllDown(); // cooperatiu: onada superada, els caiguts tornen amb 1 cor
             // última onada (també la dels caps seguits i la del repte del dia): uns segons invulnerable
             // perquè cap perill de la sala converteixi la victòria en derrota (tots els jugadors)
             if (finalWave > 0 && currentWave >= finalWave && !endless && !debugAbort)

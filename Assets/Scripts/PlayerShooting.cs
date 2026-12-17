@@ -86,8 +86,7 @@ public class PlayerShooting : MonoBehaviour
         UpdateHeat();
         // els esdeveniments de l'onada només els avança el jugador 1 (si no, en cooperatiu anirien més de pressa);
         // l'Hora boja també accelera els companys
-        if (IsMain) WaveEvents.Tick();
-        else if (WaveEvents.Current == WaveEventKind.HoraBoja) GrantHaste(0.2f);
+        WaveEvents.Tick(this); // l'Hora boja: tret ràpid per a cada jugador
         if (Down) return; // a terra no es dispara
         if (WaveEvents.NoShooting) return; // inspecció sanitària: ara no es pot llançar menjar
         if (Overheated) return;
