@@ -8,7 +8,9 @@ using Mirror;
 // És a tots els xefs de la partida en línia: al jugador de l'escena de cada ordinador (el que es mou amb el
 // teclat o el comandament) i als "fantasmes", les còpies que mostren els xefs dels altres ordinadors.
 // Els fantasmes només es veuen: no tenen vida, ni dispars, ni física (els enemics no en saben res).
-// Ordre dels components (ha de ser igual a tots els ordinadors): NetworkTransform, NetPlayer, NetworkIdentity.
+// Fase 3: a l'amfitrió, els jugadors remots són "intermediaris" (jugadors de veritat: els enemics els ataquen,
+// reben mal, cauen i els reviscolen) que mou la xarxa. Ordre dels components (igual a tots els ordinadors):
+// NetworkTransform, NetPlayer, NetPlayerSync, NetworkIdentity.
 public class NetPlayer : NetworkBehaviour
 {
     const float LabelHeight = 1.4f;
@@ -23,8 +25,16 @@ public class NetPlayer : NetworkBehaviour
     public int Slot => slot;
     // és la còpia d'un jugador d'un altre ordinador (no el jugador de l'escena)
     public bool IsGhost => isGhost;
+    // tots els xefs en línia d'aquest ordinador
+    public static readonly System.Collections.Generic.List<NetPlayer> All = new System.Collections.Generic.List<NetPlayer>();
 
     private bool isGhost;
+    private bool isProxy;           // amfitrió: el jugador remot de veritat (el mou la xarxa)
+    bool Puppet => isGhost || isProxy; // el mou la xarxa: el seu aspecte el porta aquest script
+    private NetPlayerSync sync;
+    private int lastLives = -1;
+    private float blinkUntil;
+    private SpriteRenderer ring, ringFill; // fantasma caigut: l'anell de reviure
     private bool keepPose;          // el jugador local: Mirror el col·loca on és el seu fantasma a l'amfitrió
     private Vector3 keepScale;      // ...però la mida és la seva
     private Sprite spriteUp, spriteDown, spriteLeft, spriteRight;
@@ -42,13 +52,18 @@ public class NetPlayer : NetworkBehaviour
         sr = GetComponent<SpriteRenderer>();
         rb = GetComponent<Rigidbody2D>();
         walk = GetComponent<WalkAnimator>();
+        sync = GetComponent<NetPlayerSync>();
         lastPos = transform.position;
+        All.Add(this);
     }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { All.Clear(); }
 
     // ---------- PREPARAR ELS OBJECTES ----------
 
     // els components de xarxa, sempre en el mateix ordre (l'últim, la NetworkIdentity: el seu Awake recull els altres)
-    static void AddNetComponents(GameObject go, bool ghost)
+    static void AddNetComponents(GameObject go, bool ghost, bool proxy = false)
     {
         NetworkTransformReliable nt = go.AddComponent<NetworkTransformReliable>();
         nt.syncDirection = SyncDirection.ClientToServer; // cada ordinador mou el seu xef
@@ -57,6 +72,8 @@ public class NetPlayer : NetworkBehaviour
         nt.syncScale = false;
         NetPlayer np = go.AddComponent<NetPlayer>();
         np.isGhost = ghost;
+        np.isProxy = proxy;
+        go.AddComponent<NetPlayerSync>();
         go.AddComponent<NetworkIdentity>();
     }
 
@@ -117,6 +134,25 @@ public class NetPlayer : NetworkBehaviour
         if (csr != null && np.spriteDown != null) csr.sprite = np.spriteDown;
 
         CoopLocal.FinishClone(clone); // ara es desperta
+        return clone;
+    }
+
+    // amfitrió: el jugador remot de veritat (vida, cops, caure i reviscolar), mogut per la xarxa
+    public static GameObject CreateProxy(GameObject source, Vector2 pos, int slot)
+    {
+        if (source == null) return null;
+        PlayerMovement srcMove = source.GetComponent<PlayerMovement>();
+        GameObject clone = CoopLocal.MakeProxy(source, pos, slot);
+        AddNetComponents(clone, false, true);
+        NetPlayer np = clone.GetComponent<NetPlayer>();
+        if (srcMove != null)
+        {
+            np.spriteUp = srcMove.spriteUp;
+            np.spriteDown = srcMove.spriteDown;
+            np.spriteLeft = srcMove.spriteLeft;
+            np.spriteRight = srcMove.spriteRight;
+        }
+        CoopLocal.FinishProxy(clone, slot);
         return clone;
     }
 
@@ -200,7 +236,7 @@ public class NetPlayer : NetworkBehaviour
     // els 4 sprites del xef que porta aquest jugador
     void ApplyChef()
     {
-        if (!isGhost || chef < 0 || chef >= ChefRoster.All.Length) return;
+        if (!Puppet || chef < 0 || chef >= ChefRoster.All.Length) return;
         ChefRoster.Chef c = ChefRoster.All[chef];
         int o = Mathf.Clamp(outfit, 0, ChefRoster.Outfits.Length - 1);
         Sprite down = ChefRoster.LoadSprite(c, "Down", o);
@@ -214,7 +250,7 @@ public class NetPlayer : NetworkBehaviour
 
     void LateUpdate()
     {
-        if (!isGhost) return;
+        if (!Puppet) return;
 
         // cap on mira: segons cap on s'ha mogut (com el PlayerMovement)
         Vector2 pos = transform.position;
@@ -242,6 +278,44 @@ public class NetPlayer : NetworkBehaviour
             label.transform.position = pos + Vector2.up * LabelHeight;
             label.enabled = !PlayerHealth.IsDying;
         }
+        if (isGhost) UpdateGhostHealth();
+    }
+
+    // fantasma: caigut (gris i l'anell de reviure) o tocat (parpelleja), segons l'amfitrió
+    void UpdateGhostHealth()
+    {
+        if (sync == null) sync = GetComponent<NetPlayerSync>();
+        if (sync == null || sr == null) return;
+        Color tint = PlayerControls.TintFor(slot);
+        if (lastLives >= 0 && sync.Lives < lastLives && !sync.IsDown) blinkUntil = Time.time + 1.2f;
+        lastLives = sync.Lives;
+        bool showRing = sync.IsDown && !PlayerHealth.IsDying;
+        if (sync.IsDown) sr.color = Color.Lerp(tint, new Color(0.5f, 0.5f, 0.55f, tint.a), 0.65f);
+        else if (Time.time < blinkUntil) sr.color = Color.Lerp(tint, new Color(1f, 0.45f, 0.45f, tint.a), Mathf.PingPong(Time.time * 8f, 1f));
+        else sr.color = tint;
+
+        if (!showRing)
+        {
+            if (ring != null) ring.enabled = ringFill.enabled = false;
+            return;
+        }
+        if (ring == null)
+        {
+            ring = new GameObject("AnellReviureXarxa").AddComponent<SpriteRenderer>();
+            ring.sprite = Fx.RingBand();
+            ring.sortingOrder = 32;
+            ringFill = new GameObject("AnellReviureXarxaPle").AddComponent<SpriteRenderer>();
+            ringFill.sprite = HazardFx.Circle();
+            ringFill.sortingOrder = 33;
+        }
+        ring.enabled = ringFill.enabled = true;
+        Vector2 at = (Vector2)transform.position + Vector2.up * 1.15f;
+        ring.transform.position = at;
+        ring.transform.localScale = Vector3.one * 0.85f;
+        ring.color = PlayerControls.LabelColorFor(slot);
+        ringFill.transform.position = at;
+        ringFill.transform.localScale = Vector3.one * 0.85f * 0.72f * sync.ReviveProgress;
+        ringFill.color = new Color(0.55f, 1f, 0.6f, 0.9f);
     }
 
     Sprite FacingSprite()
@@ -259,6 +333,9 @@ public class NetPlayer : NetworkBehaviour
 
     void OnDestroy()
     {
+        All.Remove(this);
         if (label != null) Destroy(label.gameObject);
+        if (ring != null) Destroy(ring.gameObject);
+        if (ringFill != null) Destroy(ringFill.gameObject);
     }
 }

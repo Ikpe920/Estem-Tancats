@@ -190,6 +190,7 @@ public class WaveSpawner : MonoBehaviour
 
             // potser és una onada especial (hora punta, tall de llum, client VIP...)
             WaveEvents.Begin(WaveEvents.Roll(currentWave, isBossWave, actManager != null ? actManager.currentAct : 0), this);
+            NetGameState.Flow(FlowKind.WaveStarted, currentWave, (int)WaveEvents.Current); // en línia: als clients
             count = WaveEvents.AdjustCount(count);
             count = Mathf.Max(1, Mathf.RoundToInt(count * Progression.EnemyCountMul)); // dificultat
 
@@ -199,7 +200,7 @@ public class WaveSpawner : MonoBehaviour
 
             if (isBossWave)
             {
-                AudioManager.SetBossMusic(true); // la música dels caps, fins que acabi l'onada
+                AudioManager.SetBossMusic(true); NetGameState.HostBossMusic = true; // la música dels caps, fins que acabi l'onada
                 // quins caps surten (al menú infernal, dos alhora)
                 List<BossInfo> infos = new List<BossInfo>();
                 if (BossRush.Active)
@@ -213,8 +214,11 @@ public class WaveSpawner : MonoBehaviour
                 yield return WaitForDishes(); // si s'està triant un plat, la presentació espera
                 for (int k = 0; k < infos.Count; k++)
                 {
+                    int bossIndex = System.Array.IndexOf(bosses, infos[k]);
                     // fent hores extres (o al menú del xef) tornen enfurismats
-                    if (endless || (BossRush.Active && BossRush.Furious)) infos[k] = infos[k].Furious();
+                    bool furious = endless || (BossRush.Active && BossRush.Furious);
+                    if (furious) infos[k] = infos[k].Furious();
+                    NetGameState.Flow(FlowKind.BossIntro, bossIndex, furious ? 1 : 0, bossTag); // els clients també la veuen
                     // la presentació del cap (estil "versus"): retrat, nom, frase i un consell
                     yield return StartCoroutine(BossIntroScreen.Play(infos[k], PortraitOf(infos[k]), actNumber, currentWave, bossTag));
                 }
@@ -249,7 +253,7 @@ public class WaveSpawner : MonoBehaviour
 
             inWave = false;
             WaveEvents.End();
-            AudioManager.SetBossMusic(false);
+            AudioManager.SetBossMusic(false); NetGameState.HostBossMusic = false;
 
             // mode de prova: s'ha demanat saltar a una altra onada (sense bonus ni plats entremig)
             if (debugAbort)
@@ -269,6 +273,7 @@ public class WaveSpawner : MonoBehaviour
                 Vector2 at = ph != null ? (Vector2)ph.transform.position + Vector2.up * 1.2f : Vector2.zero;
                 ScoreManager.Instance.EndWave(currentWave, at);
             }
+            NetGameState.Flow(FlowKind.WaveCleared, ScoreManager.Instance == null || ScoreManager.Instance.LastWaveFlawless ? 1 : 0);
             if (BossRush.Active)
             {
                 BossRush.Beaten++;
@@ -279,7 +284,10 @@ public class WaveSpawner : MonoBehaviour
 
             // petit descans perquè el jugador pugui respirar abans de triar un plat
             if (actManager != null)
+            {
+                NetGameState.Flow(FlowKind.RoundComplete, currentWave);
                 yield return StartCoroutine(actManager.ShowRoundComplete(currentWave));
+            }
             yield return new WaitForSeconds(0.4f);
             // a l'última onada, primer s'acaba de triar el plat pendent (no es barreja amb la pregunta final)
             if (finalWave > 0 && currentWave >= finalWave) yield return WaitForDishes();
@@ -323,6 +331,7 @@ public class WaveSpawner : MonoBehaviour
                     int points = ScoreManager.Instance != null ? ScoreManager.Instance.totalScore : 0;
                     int combo = ScoreManager.Instance != null ? ScoreManager.Instance.MaxCombo : 0;
                     RunStats.Save(currentWave, points, combo);
+                    NetCombat.SendRunEnd(true, 0, currentWave, points, combo); // en línia: tothom guanya
                     Iris.LoadScene(SceneNames.Win);
                     yield break; // la partida s'acaba: no hi ha més onades
                 }
@@ -331,11 +340,15 @@ public class WaveSpawner : MonoBehaviour
                 RunStats.endless = true;
                 foreach (PlayerHealth p in PlayerRef.All) if (p != null) p.ClearInvulnerability(); // tornen els clients
                 if (actManager != null) actManager.StartOvertime(currentWave + 1); // comencen les hores extres
+                NetGameState.Flow(FlowKind.Overtime, currentWave + 1);
             }
 
             // el cap deixa un cofre: dos plats de regal (abans de canviar de sala)
             if (isBossWave && boonManager != null && boonManager.xpMode)
+            {
+                NetGameState.Flow(FlowKind.Chest); // en línia, cada jugador obre el seu cofre
                 yield return StartCoroutine(boonManager.OpenChest());
+            }
 
             // canvi d'escenari: quan l'onada del cap acaba, passem a la sala següent
             if (isBossWave && actManager != null)
@@ -644,6 +657,7 @@ public class WaveSpawner : MonoBehaviour
 
         if (bossManager != null && e != null)
             bossManager.TrackBoss(e, info.name, BossIntroScreen.ColorFor(info.type));
+        if (NetGame.IsHost && e != null) StartCoroutine(AnnounceBoss(e, info.name, BossIntroScreen.ColorFor(info.type)));
     }
 
     // cada cap té el seu cervell (BossBrain.cs): atacs propis, 2a fase i punt feble
@@ -772,26 +786,52 @@ public class WaveSpawner : MonoBehaviour
     }
 
     // el combat secret, després de l'onada 40 (abans de triar si continues)
+    const string GhostTag = "— CAP SECRET · LES RECEPTES L'HAN DESPERTAT —";
+
+    // en línia, als clients: la mateixa presentació del cap que veu l'amfitrió (-1 = el Fantasma)
+    public IEnumerator PlayBossIntroNet(int index, bool furious, string tag)
+    {
+        BossInfo info = index < 0 ? GhostInfo() : bosses != null && index < bosses.Length ? bosses[index] : null;
+        if (info == null) yield break;
+        if (furious) info = info.Furious();
+        int actNumber = (actManager != null ? actManager.currentAct : 0) + 1;
+        yield return StartCoroutine(BossIntroScreen.Play(info, index < 0 ? info.sprite : PortraitOf(info), actNumber, currentWave, tag));
+    }
+
+    // en línia: la barra de vida del cap als clients, quan el cap ja té número de xarxa
+    IEnumerator AnnounceBoss(Enemy e, string bossName, Color color)
+    {
+        float until = Time.unscaledTime + 3f;
+        while (e != null && NetWorld.IdOf(e) == 0 && Time.unscaledTime < until) yield return null;
+        if (e != null && NetWorld.IdOf(e) != 0)
+            NetGameState.Flow(FlowKind.TrackBoss, NetGameState.PackColor(color), 0, bossName, NetWorld.IdOf(e));
+    }
+
     IEnumerator GhostFight()
     {
         yield return new WaitForSeconds(1f);
         inWave = true;
-        AudioManager.SetBossMusic(true);
+        AudioManager.SetBossMusic(true); NetGameState.HostBossMusic = true;
         BossInfo ghost = GhostInfo();
         int actNumber = (actManager != null ? actManager.currentAct : 0) + 1;
         yield return WaitForDishes();
-        yield return StartCoroutine(BossIntroScreen.Play(ghost, ghost.sprite, actNumber, currentWave, "— CAP SECRET · LES RECEPTES L'HAN DESPERTAT —"));
+        NetGameState.Flow(FlowKind.BossIntro, -1, 0, GhostTag);
+        yield return StartCoroutine(BossIntroScreen.Play(ghost, ghost.sprite, actNumber, currentWave, GhostTag));
         SpawnBoss(ghost);
         foreach (PlayerHealth p in PlayerRef.All) if (p != null) p.ClearInvulnerability(); // ara sí que lluites
         yield return StartCoroutine(WaitForWaveCleared());
         inWave = false;
-        AudioManager.SetBossMusic(false);
+        AudioManager.SetBossMusic(false); NetGameState.HostBossMusic = false;
         if (!PlayerHealth.IsDying)
         {
             PlayerPrefs.SetInt("ghost_beaten", 1);
             PlayerPrefs.Save();
             Stats.Add("ghosts");
-            if (boonManager != null && boonManager.xpMode) yield return StartCoroutine(boonManager.OpenChest());
+            if (boonManager != null && boonManager.xpMode)
+            {
+                NetGameState.Flow(FlowKind.Chest);
+                yield return StartCoroutine(boonManager.OpenChest());
+            }
         }
     }
 

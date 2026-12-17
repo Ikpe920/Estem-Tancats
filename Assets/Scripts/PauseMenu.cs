@@ -123,7 +123,7 @@ public class PauseMenu : MonoBehaviour
 
         Disarm();
         IsOpen = true;
-        Time.timeScale = 0f;
+        if (!NetGame.Active) Time.timeScale = 0f; // en línia és només un menú a sobre: la partida segueix
         RefreshVolume();
         RefreshTutorialButton();
         RefreshVibration();
@@ -145,7 +145,7 @@ public class PauseMenu : MonoBehaviour
         IsOpen = false;
         root.SetActive(false);
         AudioManager.Play("ui_back");
-        Time.timeScale = 1f;
+        if (!NetGame.Active) Time.timeScale = 1f;
         SuppressMouseFire = true;
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
     }
