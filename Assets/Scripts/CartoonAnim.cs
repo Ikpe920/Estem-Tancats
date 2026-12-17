@@ -33,6 +33,7 @@ public class Squash : MonoBehaviour
     public static void Kick(GameObject go, float x, float y)
     {
         if (go == null) return;
+        if (NetFx.Relaying) { uint id = NetFx.IdOf(go); if (id != 0) NetFx.Send(NetFxKind.Squash, Vector2.zero, new Vector2(x, y), netId: id); }
         Squash s = go.GetComponent<Squash>();
         if (s == null) s = go.AddComponent<Squash>();
         s.offset += new Vector2(x, y);

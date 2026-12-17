@@ -26,6 +26,7 @@ public class HitStop : MonoBehaviour
     public static void Do(float duration, bool force = false, float gap = 0.12f)
     {
         if (duration <= 0f) return;
+        if (NetGame.Active) return; // en línia el temps de l'amfitrió és el de tothom: sense pauses d'impacte
         if (Time.timeScale < 0.5f) return;                       // pausat (menú de plats...) o ja en pausa d'impacte
         if (!force && Time.unscaledTime < nextAllowed) return;   // evita que mil impactes seguits ho arrosseguin
 
