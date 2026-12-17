@@ -19,7 +19,7 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
 
 ### Cooperatiu
 
-**Al mateix ordinador (fins a 4 jugadors):** durant una partida, prem **Start** (Options) en un comandament lliure (també serveixen Select · Share · Create o el clic del panell tàctil) i s'hi afegeix un xef nou al costat del J1, amb el seu color i l'etiqueta J2, J3 o J4. El J1 juga amb teclat i ratolí o amb el seu comandament; els altres, cadascun amb el seu comandament.
+**Al mateix ordinador (fins a 4 jugadors):** durant una partida, prem **Share** (Create al PS5 · Select · View a l'Xbox) en un comandament lliure i s'hi afegeix un xef nou al costat del J1, amb el seu color i l'etiqueta J2, J3 o J4. El J1 juga amb teclat i ratolí o amb el seu comandament; els altres, cadascun amb el seu comandament.
 - Els clients i els caps van a pel xef que tenen més a prop, i els atacs d'àrea toquen tothom.
 - La càmera segueix el grup i s'allunya una mica perquè hi càpiguen tots.
 - Si un xef perd tots els cors, **cau a terra**. Un company el reviu quedant-s'hi a prop uns segons (s'omple un anell). En acabar l'onada, els caiguts tornen amb un cor. La partida s'acaba quan cauen tots.
@@ -147,7 +147,7 @@ Cada sala té els seus perills: taules a la Sala (es poden bolcar amb E i paren 
 | Triar plat | Clic o 1–5 · H cura · R canvia les opcions | Creu o joystick per triar · A · Creu per agafar · X · Quadrat cura · Y · Triangle canvia |
 | Triar xef | Fletxes esquerra/dreta (o A/D) o 1–5 · Fletxes amunt/avall o V vestit · Tab dificultat · R reptes · Enter o Espai per jugar · Esc enrere | Creu (amunt/avall vestit) · LB/RB dificultat · Y reptes · A o Start per jugar · B enrere |
 | Hores extres, després de l'onada 40 | Enter continuar · Esc acabar | A o Start continuar · B acabar |
-| Afegir un jugador (cooperatiu local) | — | Start · Options (o Select · Share) al comandament lliure |
+| Afegir un jugador (cooperatiu local) | — | Share · Select al comandament lliure |
 | Pausa | Esc | Start · Options (B · Cercle per tornar) |
 | Menús | Ratolí · Esc per tornar (al Receptari, Q/E canvia de pestanya) | Creu o joystick i A · Creu · B · Cercle per tornar (al Receptari, LB/RB canvia de pestanya) |
 
