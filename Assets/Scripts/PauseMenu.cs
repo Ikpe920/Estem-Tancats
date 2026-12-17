@@ -108,7 +108,7 @@ public class PauseMenu : MonoBehaviour
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) return true;
         Gamepad pad = Gamepad.current;
         if (pad == null) return false;
-        if (pad.startButton.wasPressedThisFrame) return true;
+        if (pad.startButton.wasPressedThisFrame && CoopLocal.JoinFrame != Time.frameCount) return true; // si no és un jugador que s'uneix
         return IsOpen && pad.buttonEast.wasPressedThisFrame; // B / cercle tanca el menú
     }
 

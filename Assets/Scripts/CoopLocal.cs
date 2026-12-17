@@ -24,7 +24,7 @@ public class CoopLocal : MonoBehaviour
     private readonly List<Gamepad> pressed = new List<Gamepad>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { Instance = null; }
+    static void ResetStatics() { Instance = null; JoinFrame = -1; }
 
     public static void Ensure()
     {
@@ -87,13 +87,13 @@ public class CoopLocal : MonoBehaviour
         // no n'hi ha prou amb GamepadInput.UsingGamepad: si s'ha tocat el comandament als menús es queda marcat,
         // encara que a la partida el J1 jugui amb teclat; per això es mira què ha fet servir el J1 durant la partida
         Gamepad p1 = P1UsesPad() ? GamepadInput.ActivePad : null;
-        if (p1 != null && p1.selectButton.wasPressedThisFrame) return; // el Select del jugador 1 (o de la seva còpia virtual)
+        if (p1 != null && JoinPressed(p1)) return; // el botó del jugador 1 (o de la seva còpia virtual)
 
         pressed.Clear();
         foreach (Gamepad g in Gamepad.all)
         {
             if (g == null || g == p1 || GamepadInput.IsClaimed(g)) continue;
-            if (g.selectButton != null && g.selectButton.wasPressedThisFrame) pressed.Add(g);
+            if (JoinPressed(g)) pressed.Add(g);
         }
         if (pressed.Count == 0) return;
 
@@ -102,6 +102,21 @@ public class CoopLocal : MonoBehaviour
         Gamepad chosen = pressed[0];
         foreach (Gamepad g in pressed) if (IsPlayStation(g) && !IsPlayStation(chosen)) chosen = g;
         Join(chosen, pressed);
+        JoinFrame = Time.frameCount; // aquest Start no ha d'obrir també la pausa
+    }
+
+    // el fotograma en què algú s'ha unit (el menú de pausa no s'obre amb aquella pulsació)
+    public static int JoinFrame = -1;
+
+    // per unir-se serveix qualsevol dels botons del mig: Start · Options, Select · Share · Create
+    // i, als de PlayStation, el clic del panell tàctil (molta gent el fa servir de "Select")
+    static bool JoinPressed(Gamepad g)
+    {
+        if (g == null) return false;
+        if (g.startButton != null && g.startButton.wasPressedThisFrame) return true;
+        if (g.selectButton != null && g.selectButton.wasPressedThisFrame) return true;
+        UnityEngine.InputSystem.DualShock.DualShockGamepad ds = g as UnityEngine.InputSystem.DualShock.DualShockGamepad;
+        return ds != null && ds.touchpadButton != null && ds.touchpadButton.wasPressedThisFrame;
     }
 
     static bool IsPlayStation(Gamepad g)
@@ -300,7 +315,7 @@ public class CoopLocal : MonoBehaviour
         bg.raycastTarget = false;
 
         TextMeshProUGUI label = EndScreenUI.CreateText(box.transform, "Text",
-            "Prem Select en un comandament lliure per jugar en cooperatiu", 32f, new Vector2(0.5f, 0.5f),
+            "Comandament lliure: prem Start · Options per jugar en cooperatiu", 32f, new Vector2(0.5f, 0.5f),
             new Vector2(1060f, 66f), new Color(1f, 0.95f, 0.85f));
         label.raycastTarget = false;
         label.enableAutoSizing = true;
