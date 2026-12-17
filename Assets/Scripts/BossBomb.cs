@@ -9,7 +9,6 @@ public class BossBomb : MonoBehaviour
     public float delay = 1.3f;
 
     private SpriteRenderer sr;
-    private Transform player;
 
     // crea una bomba en un punt del terra
     public static BossBomb Spawn(Vector2 pos, float radius, float delay)
@@ -23,9 +22,6 @@ public class BossBomb : MonoBehaviour
 
     void Start()
     {
-        GameObject p = PlayerRef.Root;
-        if (p != null) player = p.transform;
-
         sr = GetComponent<SpriteRenderer>();
         StartCoroutine(ExplodeRoutine());
     }
@@ -54,7 +50,7 @@ public class BossBomb : MonoBehaviour
             Collider2D h = hits[i];
             if (h == null) continue;
             PlayerHealth ph = h.GetComponent<PlayerHealth>();
-            if (ph != null) ph.TakeDamage(); // cada cop que toca el jugador, perdi un cor
+            if (ph != null && !ph.IsDown) ph.TakeDamage(); // cada jugador que toca perd un cor (en cooperatiu, tots els de dins)
         }
         Phys.Release(hits);
 

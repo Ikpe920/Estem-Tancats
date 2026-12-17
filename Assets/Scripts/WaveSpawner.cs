@@ -55,7 +55,7 @@ public class BossInfo
 public class WaveSpawner : MonoBehaviour
 {
     public EnemyType[] enemyTypes;
-    public Transform player;
+    public Transform player; // el jugador 1 (de l'escena); en cooperatiu, les posicions miren tots els jugadors
 
     [Header("Boss")]
     public BossInfo[] bosses;
@@ -237,10 +237,11 @@ public class WaveSpawner : MonoBehaviour
             }
 
             yield return StartCoroutine(WaitForWaveCleared());
+            PlayerHealth.ReviveAllDown(); // cooperatiu: onada superada, els caiguts tornen amb 1 cor
             // última onada (també la dels caps seguits i la del repte del dia): uns segons invulnerable
-            // perquè cap perill de la sala converteixi la victòria en derrota
-            if (finalWave > 0 && currentWave >= finalWave && !endless && !debugAbort && PlayerRef.Health != null)
-                PlayerRef.Health.GrantInvulnerability(5f);
+            // perquè cap perill de la sala converteixi la victòria en derrota (tots els jugadors)
+            if (finalWave > 0 && currentWave >= finalWave && !endless && !debugAbort)
+                foreach (PlayerHealth p in PlayerRef.All) if (p != null) p.GrantInvulnerability(5f);
             BossBrain.ClearBattlefield(); // cap tret ni toll de l'onada passa a la següent
 
             inWave = false;
@@ -268,7 +269,8 @@ public class WaveSpawner : MonoBehaviour
             if (BossRush.Active)
             {
                 BossRush.Beaten++;
-                if (PlayerRef.Health != null) PlayerRef.Health.Heal(1); // cada cap vençut, un cor
+                // cada cap vençut, un cor (a cada jugador dret; els caiguts ja tornen amb ReviveAllDown)
+                foreach (PlayerHealth p in PlayerRef.All) if (p != null && !p.IsDown) p.Heal(1);
             }
             else Progression.OnWaveCleared(currentWave, finalWave, endless);
 
@@ -324,7 +326,7 @@ public class WaveSpawner : MonoBehaviour
 
                 endless = true;
                 RunStats.endless = true;
-                if (PlayerRef.Health != null) PlayerRef.Health.ClearInvulnerability(); // tornen els clients
+                foreach (PlayerHealth p in PlayerRef.All) if (p != null) p.ClearInvulnerability(); // tornen els clients
                 if (actManager != null) actManager.StartOvertime(currentWave + 1); // comencen les hores extres
             }
 
@@ -451,12 +453,22 @@ public class WaveSpawner : MonoBehaviour
         return null;
     }
 
+    // cooperatiu: les portes i els punts d'aparició queden lluny de TOTS els jugadors
     Vector2 RandomSpawnPosition()
     {
         if (DoorManager.Instance != null)
-            return DoorManager.Instance.GetSpawnPoint(player.position);
+            return DoorManager.Instance.GetSpawnPointAwayFromPlayers(player.position);
+        Vector2 pos = SpawnAround(player.position);
+        // en cooperatiu, si ha quedat a prop d'un altre jugador, uns quants intents més (en solitari no es torna a tirar)
+        for (int i = 0; i < 6 && PlayerRef.IsCoop && BossBrain.NearestPlayerDistance(pos) < spawnRadius * 0.6f; i++)
+            pos = SpawnAround(PlayerRef.Center());
+        return pos;
+    }
+
+    Vector2 SpawnAround(Vector2 from)
+    {
         Vector2 offset = Random.insideUnitCircle.normalized * spawnRadius;
-        Vector2 pos = (Vector2)player.position + offset;
+        Vector2 pos = from + offset;
         // els límits surten de la mida real de l'arena (abans eren números fixos)
         Vector2 half = HazardManager.ArenaSize * 0.5f - Vector2.one * 2f;
         Vector2 c = HazardManager.ArenaCenter;
@@ -767,7 +779,7 @@ public class WaveSpawner : MonoBehaviour
         yield return WaitForDishes();
         yield return StartCoroutine(BossIntroScreen.Play(ghost, ghost.sprite, actNumber, currentWave, "— CAP SECRET · LES RECEPTES L'HAN DESPERTAT —"));
         SpawnBoss(ghost);
-        if (PlayerRef.Health != null) PlayerRef.Health.ClearInvulnerability(); // ara sí que lluites
+        foreach (PlayerHealth p in PlayerRef.All) if (p != null) p.ClearInvulnerability(); // ara sí que lluites
         yield return StartCoroutine(WaitForWaveCleared());
         inWave = false;
         AudioManager.SetBossMusic(false);

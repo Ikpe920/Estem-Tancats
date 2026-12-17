@@ -34,7 +34,16 @@ public class LightningHazard : MonoBehaviour
             if (pm != null) player = pm.transform;
         }
 
-        if (player != null && Random.value < 0.66f) return player.position;
+        if (player != null && Random.value < 0.66f)
+        {
+            // cooperatiu: un jugador dret a l'atzar (en solitari no es tira cap dau més: res canvia)
+            if (PlayerRef.IsCoop)
+            {
+                PlayerHealth victim = PlayerRef.RandomStanding();
+                if (victim != null) return victim.transform.position;
+            }
+            return player.position;
+        }
         return HazardFx.RandomPoint(1.5f);
     }
 
@@ -87,7 +96,7 @@ public class LightningHazard : MonoBehaviour
             PlayerHealth ph = h.GetComponent<PlayerHealth>();
             if (ph != null)
             {
-                ph.TakeDamage();
+                if (!ph.IsDown) ph.TakeDamage(); // tots els jugadors dins del cercle
                 continue;
             }
 

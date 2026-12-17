@@ -52,7 +52,6 @@ public static class WaveEvents
         NoShooting = false;
         hitThisWave = false;
         crazyActive = false;
-        crazySpeed = 0f;
         darkness = null; // s'ha destruït amb l'escena
     }
 
@@ -166,8 +165,17 @@ public static class WaveEvents
             case WaveEventKind.HoraBoja:
                 Enemy.speedMultiplier *= 1.35f;
                 crazyActive = true;
-                PlayerMovement pm = PlayerRef.Movement;
-                if (pm != null) { crazySpeed = pm.speed * 0.35f; pm.speed += crazySpeed; }
+                // cooperatiu: tots els jugadors corren més; el que se li suma es guarda a sobre de cadascú
+                foreach (PlayerHealth ph in PlayerRef.All)
+                {
+                    if (ph == null) continue;
+                    PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+                    if (pm == null) continue;
+                    EnemyEffectTimers tm = EnemyEffectTimers.Of(pm.gameObject);
+                    pm.speed -= tm.crazySpeed; // per si de cas ja en tenia (no s'acumula)
+                    tm.crazySpeed = pm.speed * 0.35f;
+                    pm.speed += tm.crazySpeed;
+                }
                 break;
             case WaveEventKind.Ressenya:
                 hitThisWave = false;
@@ -178,15 +186,26 @@ public static class WaveEvents
     // ---------- els esdeveniments nous ----------
     public static bool NoShooting;      // inspecció: ara no es pot llançar menjar
     static bool hitThisWave, crazyActive;
-    static float crazySpeed;
 
     // el PlayerHealth ho crida quan et toquen
     public static void OnPlayerHit() { hitThisWave = true; }
 
-    // l'Hora boja: també llances més de pressa (cada frame, mentre dura)
+    // l'Hora boja: també llances més de pressa (cada frame, mentre dura). Sense paràmetre: tots els jugadors
     public static void Tick()
     {
-        if (Current == WaveEventKind.HoraBoja && PlayerRef.Shooting != null) PlayerRef.Shooting.GrantHaste(0.2f);
+        if (Current != WaveEventKind.HoraBoja) return;
+        foreach (PlayerHealth ph in PlayerRef.All)
+        {
+            if (ph == null) continue;
+            PlayerShooting s = ph.GetComponent<PlayerShooting>();
+            if (s != null) s.GrantHaste(0.2f);
+        }
+    }
+
+    // el mateix, només per a un jugador (el PlayerShooting de cadascú el pot cridar amb 'this')
+    public static void Tick(PlayerShooting s)
+    {
+        if (Current == WaveEventKind.HoraBoja && s != null) s.GrantHaste(0.2f);
     }
 
     static System.Collections.IEnumerator Inspections()
@@ -222,8 +241,15 @@ public static class WaveEvents
         {
             crazyActive = false;
             Enemy.speedMultiplier /= 1.35f;
-            PlayerMovement pm = PlayerRef.Movement;
-            if (pm != null) pm.speed -= crazySpeed;
+            foreach (PlayerHealth ph in PlayerRef.All)
+            {
+                if (ph == null) continue;
+                EnemyEffectTimers tm = ph.GetComponent<EnemyEffectTimers>();
+                PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+                if (tm == null || pm == null) continue;
+                pm.speed -= tm.crazySpeed;
+                tm.crazySpeed = 0f;
+            }
         }
         if (Current == WaveEventKind.Ressenya && !hitThisWave && !PlayerHealth.IsDying)
         {
@@ -361,7 +387,7 @@ public class VipClient : MonoBehaviour
     void FixedUpdate()
     {
         if (gone || enemy == null || rb == null || enemy.IsStunned) return;
-        Transform player = PlayerRef.Transform;
+        Transform player = enemy.Target; // cooperatiu: fuig del jugador dret més proper
         if (player == null) { rb.linearVelocity = Vector2.zero; return; }
 
         Vector2 away = rb.position - (Vector2)player.position;

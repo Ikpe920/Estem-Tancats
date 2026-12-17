@@ -21,7 +21,21 @@ static class RoomHazardUtil
         return Mathf.Lerp(slow, fast, inRoom / 4f);
     }
 
-    public static Vector2 PlayerPos { get { Transform p = PlayerRef.Transform; return p != null ? (Vector2)p.position : HazardManager.ArenaCenter; } }
+    // el jugador a qui va el perill: en solitari el de sempre; en cooperatiu, un de dret a l'atzar
+    // (el dau només es tira en cooperatiu: en solitari la seqüència de l'atzar no canvia)
+    public static Transform PickPlayer()
+    {
+        if (PlayerRef.IsCoop)
+        {
+            PlayerHealth h = PlayerRef.RandomStanding();
+            if (h != null) return h.transform;
+        }
+        return PlayerRef.Transform;
+    }
+
+    public static Vector2 PosOf(Transform p) { return p != null ? (Vector2)p.position : HazardManager.ArenaCenter; }
+
+    public static Vector2 PlayerPos { get { return PosOf(PickPlayer()); } }
 
     public static void HurtEnemiesIn(Vector2 pos, float r, int dmg, DmgKind kind, float push = 0f)
     {
@@ -87,7 +101,7 @@ public class BarrelRollHazard : MonoBehaviour
         sr.sprite = barrel != null ? barrel : HazardFx.Circle();
         sr.sortingOrder = 8;
         AudioManager.Play("table", 0.6f, 0.6f);
-        bool hitPlayer = false;
+        HashSet<PlayerHealth> hitPlayers = new HashSet<PlayerHealth>(); // cada jugador, com a molt un cop per bóta
         HashSet<Enemy> hit = new HashSet<Enemy>();
         float speed = 11f;
         for (float d = 0f; d < length; d += speed * Time.deltaTime)
@@ -97,10 +111,14 @@ public class BarrelRollHazard : MonoBehaviour
             go.transform.position = pos;
             go.transform.Rotate(0f, 0f, -side * 600f * Time.deltaTime * (horizontal ? 1f : -1f));
             if (Random.value < 0.3f) Fx.Dust(pos);
-            if (!hitPlayer && BossBrain.HurtPlayerIn(pos, 0.9f))
+            IReadOnlyList<PlayerHealth> players = PlayerRef.All;
+            for (int i = 0; i < players.Count; i++)
             {
-                hitPlayer = true;
-                PlayerMovement pm = PlayerRef.Movement;
+                PlayerHealth ph = players[i];
+                if (ph == null || ph.IsDown || hitPlayers.Contains(ph)) continue;
+                if (Vector2.Distance(ph.transform.position, pos) > 0.9f || !BossBrain.HurtPlayer(ph)) continue;
+                hitPlayers.Add(ph);
+                PlayerMovement pm = ph.GetComponent<PlayerMovement>();
                 if (pm != null) pm.Knockback(dir, 12f, 0.2f);
             }
             System.Collections.Generic.List<Collider2D> hits = Phys.Circle(pos, 0.9f); // sense crear una llista nova cada frame
@@ -185,7 +203,7 @@ public class IcicleHazard : MonoBehaviour
         Fx.FrostBurst(pos, r);
         Fx.IceShatter(pos, 8);
         AudioManager.Play("box_break", 0.6f, 1.5f);
-        if (BossBrain.HurtPlayerIn(pos, r)) PlayerSlow.Apply(0.5f, 1.5f, "GLAÇAT!");
+        BossBrain.HurtPlayersIn(pos, r, ph => PlayerSlow.Apply(ph.GetComponent<PlayerMovement>(), 0.5f, 1.5f, "GLAÇAT!"));
         RoomHazardUtil.HurtEnemiesIn(pos, r, 6, DmgKind.Ice);
         BossPuddle.Spawn(pos, r, 5f, Fx.FrostGround(), new Color(1f, 1f, 1f, 0.85f), 0.35f, "RELLISCA!", false, "neu");
     }
@@ -194,9 +212,19 @@ public class IcicleHazard : MonoBehaviour
 // ---------- LA CAMBRA: el fred (si et quedes quiet, et glaces) ----------
 public class ColdAirHazard : MonoBehaviour
 {
-    float still;
-    Vector2 last;
     float nextFlake;
+
+    void Start()
+    {
+        // el comptador de "quiet" va a sobre de cada jugador: es comença de zero a cada sala freda
+        foreach (PlayerHealth ph in PlayerRef.All)
+        {
+            if (ph == null) continue;
+            EnemyEffectTimers tm = EnemyEffectTimers.Of(ph.gameObject);
+            tm.coldStill = 0f;
+            tm.coldLast = Vector2.zero;
+        }
+    }
 
     void Update()
     {
@@ -209,15 +237,24 @@ public class ColdAirHazard : MonoBehaviour
             Vector2 cam = Camera.main != null ? (Vector2)Camera.main.transform.position : (Vector2)p.position;
             Fx.Snowflake(cam + new Vector2(Random.Range(-11f, 11f), Random.Range(-6f, 7f)));
         }
-        float moved = Vector2.Distance(p.position, last);
-        last = p.position;
-        still = moved < 0.01f ? still + Time.deltaTime : Mathf.Max(0f, still - Time.deltaTime * 3f);
-        if (still > 1.2f && Random.value < Time.deltaTime * 3f) Fx.Snowflake((Vector2)p.position + Random.insideUnitCircle * 0.6f + Vector2.up * 0.6f);
-        if (still > 2.2f)
+        // cooperatiu: cada jugador dret es glaça pel seu compte si es queda quiet
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
         {
-            still = 0f;
-            PlayerSlow.Apply(0.55f, 1.6f, "BRRR! MOU-TE!");
-            Fx.FrostBurst(p.position, 0.8f);
+            PlayerHealth ph = all[i];
+            if (ph == null || ph.IsDown) continue;
+            Transform pt = ph.transform;
+            EnemyEffectTimers tm = EnemyEffectTimers.Of(ph.gameObject);
+            float moved = Vector2.Distance(pt.position, tm.coldLast);
+            tm.coldLast = pt.position;
+            tm.coldStill = moved < 0.01f ? tm.coldStill + Time.deltaTime : Mathf.Max(0f, tm.coldStill - Time.deltaTime * 3f);
+            if (tm.coldStill > 1.2f && Random.value < Time.deltaTime * 3f) Fx.Snowflake((Vector2)pt.position + Random.insideUnitCircle * 0.6f + Vector2.up * 0.6f);
+            if (tm.coldStill > 2.2f)
+            {
+                tm.coldStill = 0f;
+                PlayerSlow.Apply(ph.GetComponent<PlayerMovement>(), 0.55f, 1.6f, "BRRR! MOU-TE!");
+                Fx.FrostBurst(pt.position, 0.8f);
+            }
         }
     }
 }
@@ -283,12 +320,13 @@ public class TomatoHazard : MonoBehaviour
         yield return new WaitForSeconds(5f);
         while (true)
         {
-            HazardFx.Popup(RoomHazardUtil.PlayerPos + Vector2.up * 2f, "BUUUU!", new Color(1f, 0.5f, 0.4f), 0.9f);
+            Transform victim = RoomHazardUtil.PickPlayer(); // tota la tanda va cap al mateix jugador
+            HazardFx.Popup(RoomHazardUtil.PosOf(victim) + Vector2.up * 2f, "BUUUU!", new Color(1f, 0.5f, 0.4f), 0.9f);
             AudioManager.Play("voice_1", 0.8f, 0.6f);
             int n = Random.Range(3, 6);
             for (int i = 0; i < n; i++)
             {
-                Vector2 to = RoomHazardUtil.PlayerPos + Random.insideUnitCircle * (i == 0 ? 0.3f : 3f);
+                Vector2 to = RoomHazardUtil.PosOf(victim) + Random.insideUnitCircle * (i == 0 ? 0.3f : 3f);
                 StartCoroutine(Throw(to));
                 yield return new WaitForSeconds(0.15f);
             }

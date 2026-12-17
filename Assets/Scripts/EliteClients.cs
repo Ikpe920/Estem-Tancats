@@ -72,7 +72,7 @@ public class EliteClient : MonoBehaviour
 
     IEnumerator Charge()
     {
-        Transform p = PlayerRef.Transform;
+        Transform p = enemy.Target; // cooperatiu: el jugador dret més proper
         if (p == null) yield break;
         Vector2 dir = ((Vector2)p.position - (Vector2)transform.position).normalized;
         SpriteRenderer line = BossFx.Line(transform.position, dir, 6f, 0.9f, new Color(1f, 0.6f, 0.2f, 0.3f), "AvisElit");
@@ -99,7 +99,7 @@ public class EliteClient : MonoBehaviour
     void Corks()
     {
         GameObject prefab = WaveSpawner.Instance != null ? WaveSpawner.Instance.ShotPrefab() : null;
-        Transform p = PlayerRef.Transform;
+        Transform p = enemy.Target; // cooperatiu: el jugador dret més proper
         if (prefab == null || p == null) return;
         if (cork == null) cork = Resources.Load<Sprite>("BossShots/Cork");
         Vector2 to = ((Vector2)p.position - (Vector2)transform.position).normalized;

@@ -14,10 +14,18 @@ public class PlayerHealth : MonoBehaviour
 
     public static bool GodMode;              // només el posa el mode de prova (DebugMode)
     public static bool IsDying { get; private set; } // la seqüència de mort està en marxa
+    // el jugador que ha caigut l'últim (el de la seqüència de mort: la càmera i el cercle negre van cap a ell)
+    public static PlayerHealth DyingPlayer { get; private set; }
 
     // sense recàrrega de domini, el mode de prova no ha de sobreviure a sortir del Play
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { GodMode = false; }
+    static void ResetStatics() { GodMode = false; DyingPlayer = null; }
+
+    [Header("Cooperatiu: caure i reviscolar")]
+    public float reviveRadius = 1.6f;      // un company dret a aquesta distància et reviscola
+    public float reviveTime = 2.5f;        // segons que ha d'estar al teu costat
+    public float reviveDecay = 0.25f;      // el progrés que es perd per segon si el company s'allunya
+    public float reviveInvulnerability = 2f; // segons sense rebre mal en tornar a estar dret
 
     [Header("Mort")]
     public float deathSlowMotion = 0.25f;    // el temps del joc va a aquesta velocitat mentre caus
@@ -29,26 +37,72 @@ public class PlayerHealth : MonoBehaviour
     private float safeUntil; // invulnerable sense parpelleig (després de guanyar l'última onada)
     private SpriteRenderer spriteRenderer;
     private PlayerMovement movement;
+    private PlayerControls controls;
+    private Rigidbody2D body;
     private Color baseColor = Color.white;
+    private float reviveProgress;   // 0..1 mentre està caigut
+    private float revivedUntil;     // invulnerable (i parpellejant) després de reviscolar
+    private SpriteRenderer reviveRing, reviveFill; // l'anell de sobre el cap mentre està caigut
 
     public int CurrentLives => lives;
+    // cooperatiu: el xef ha caigut i espera que un company el reviscoli (ho gestiona PlayerHealth)
+    public bool IsDown { get; private set; }
+    // 0 = jugador 1 (el principal), 1..3 = els altres en cooperatiu
+    public int PlayerIndex { get; set; }
     public event Action<int> OnLivesChanged; // s'avisa cada cop que els cors canvien
 
     void Awake()
     {
         lives = maxLives;
         IsDying = false;
+        PlayerRef.Register(this);
         spriteRenderer = GetComponent<SpriteRenderer>();
         movement = GetComponent<PlayerMovement>();
+        body = GetComponent<Rigidbody2D>();
         if (spriteRenderer != null) baseColor = spriteRenderer.color;
+    }
+
+    void Start()
+    {
+        // el jugador principal posa en marxa el cooperatiu local (unir-se prement Select)
+        if (PlayerIndex == 0) CoopLocal.Ensure();
+    }
+
+    PlayerControls Controls
+    {
+        get { if (controls == null) controls = GetComponent<PlayerControls>(); return controls; }
+    }
+
+    // vibració al comandament d'aquest jugador (el jugador 1, com sempre)
+    void Rumble(float low, float high, float seconds)
+    {
+        PlayerControls c = Controls;
+        if (c != null) c.Rumble(low, high, seconds);
+        else GamepadInput.Rumble(low, high, seconds);
+    }
+
+    // el color "normal" del xef (en cooperatiu, cada company té un tint)
+    public void SetBaseColor(Color c)
+    {
+        baseColor = c;
+        if (spriteRenderer != null && !IsDown && !IsDying) spriteRenderer.color = c;
+    }
+
+    // queda algun altre jugador dret? (si no, caure és perdre la partida)
+    bool AnyOtherStanding()
+    {
+        foreach (PlayerHealth p in PlayerRef.All)
+            if (p != null && p != this && !p.IsDown && p.CurrentLives > 0) return true;
+        return false;
     }
 
     // cada cop que rep mal, perdi un cor (la quantitat de dany ja no compta)
     public void TakeDamage()
     {
-        if (lives <= 0) return;
+        if (lives <= 0 || IsDown) return; // a terra ja no el toquen
         if (GodMode) return;
         if (Time.time < nextDamageTime || Time.time < safeUntil) return; // encara és invulnerable
+        if (Time.time < revivedUntil) return; // acaba de reviscolar
         if (invulnerableWhileDashing && movement != null && movement.DashInvulnerable) return;
         if (dodgeChance > 0f && UnityEngine.Random.value < dodgeChance) // Carquinyolis: esquiva el cop
         {
@@ -63,13 +117,21 @@ public class PlayerHealth : MonoBehaviour
         Progression.OnPlayerHit(); // per als reptes "sense cops"
         WaveEvents.OnPlayerHit();  // la Ressenya en directe
         Achievements.LastPlayerHit = Time.time;
-        if (lives > 0) AudioManager.Play("hurt"); // si és l'últim cor, ja sona la mort
-        GamepadInput.Rumble(0.6f, 0.5f, 0.22f);
+        // cooperatiu: si queda algun company dret, no es perd: cau a terra i l'han de reviscolar
+        bool goDown = lives <= 0 && AnyOtherStanding();
+        if (lives > 0 || goDown) AudioManager.Play("hurt"); // si és l'últim cor, ja sona la mort
+        Rumble(0.6f, 0.5f, 0.22f);
         nextDamageTime = Time.time + invulnerabilityTime;
         OnLivesChanged?.Invoke(lives);
         CameraFX.Shake(0.18f, 0.16f);
         if (lives > 0) HitStop.Do(0.07f, true); // una mica de pausa quan et toquen (encara que just hi hagi hagut un crític)
         if (lives > 0) Squash.Hit(gameObject, 0.32f); // dibuix animat: el xef s'aixafa i rebota
+
+        if (goDown)
+        {
+            GoDown();
+            return;
+        }
 
         if (lives <= 0)
         {
@@ -89,8 +151,10 @@ public class PlayerHealth : MonoBehaviour
     IEnumerator DeathSequence(WaveSpawner spawner)
     {
         IsDying = true;
+        DyingPlayer = this;
+        HideReviveRing();
         AudioManager.Play("death");
-        GamepadInput.Rumble(0.9f, 0.7f, 0.6f);
+        Rumble(0.9f, 0.7f, 0.6f);
 
         // ja no hi ha més onades, ni plats, ni victòria
         if (spawner != null) spawner.StopAllCoroutines();
@@ -133,14 +197,123 @@ public class PlayerHealth : MonoBehaviour
 
         Time.timeScale = 1f;
         IsDying = false;
+        DyingPlayer = null;
         Iris.LoadScene(SceneNames.GameOver);
+    }
+
+    // ---------- COOPERATIU: CAURE I REVISCOLAR ----------
+
+    // s'ha quedat sense cors però algun company segueix dret: cau a terra i espera
+    void GoDown()
+    {
+        IsDown = true;
+        lives = 0;
+        reviveProgress = 0f;
+        revivedUntil = 0f;
+        // ni es mou, ni xoca, ni el troben els atacs (PlayerRef ja no l'apunta)
+        if (body != null) { body.linearVelocity = Vector2.zero; body.simulated = false; }
+        transform.rotation = Quaternion.Euler(0f, 0f, 90f); // estirat a terra
+        if (spriteRenderer != null) spriteRenderer.color = DownColor();
+        Fx.Dust(transform.position);
+        Squash.Hit(gameObject, 0.4f);
+        HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.4f, PlayerControls.LabelFor(PlayerIndex) + " HA CAIGUT!", new Color(1f, 0.5f, 0.4f), 1.2f);
+    }
+
+    Color DownColor()
+    {
+        return Color.Lerp(baseColor, new Color(0.5f, 0.5f, 0.55f, baseColor.a), 0.65f); // grisós
+    }
+
+    // torna a estar dret amb aquests cors (un company l'ha reviscolat o s'ha acabat l'onada)
+    public void Revive(int hearts)
+    {
+        if (!IsDown || IsDying) return;
+        IsDown = false;
+        reviveProgress = 0f;
+        lives = Mathf.Clamp(hearts, 1, maxLives);
+        transform.rotation = Quaternion.identity;
+        if (body != null) { body.simulated = true; body.rotation = 0f; body.linearVelocity = Vector2.zero; }
+        CoopLocal.IgnorePlayerCollisions(this); // per si en tornar a simular s'havia perdut
+        revivedUntil = Time.time + reviveInvulnerability;
+        nextDamageTime = 0f;
+        if (spriteRenderer != null) spriteRenderer.color = baseColor;
+        HideReviveRing();
+        OnLivesChanged?.Invoke(lives);
+        AudioManager.Play("heal");
+        Fx.Sparkles((Vector2)transform.position + Vector2.up * 0.3f, new Color(1f, 0.95f, 0.5f), 12, 0.7f);
+        HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.4f, "REVISCUT!", new Color(0.55f, 1f, 0.6f), 1.2f);
+        Squash.Pop(gameObject);
+    }
+
+    // en acabar una onada, tots els que són a terra s'aixequen amb un cor
+    public static void ReviveAllDown()
+    {
+        if (IsDying) return;
+        foreach (PlayerHealth p in PlayerRef.All)
+            if (p != null && p.IsDown) p.Revive(1);
+    }
+
+    // a terra: si un company dret és a prop, l'anell s'omple; si s'allunya, es buida a poc a poc
+    void UpdateDown()
+    {
+        if (spriteRenderer != null) spriteRenderer.color = DownColor();
+        if (IsDying) { HideReviveRing(); return; }
+
+        bool helped = false;
+        Vector2 me = transform.position;
+        foreach (PlayerHealth p in PlayerRef.All)
+        {
+            if (p == null || p == this || p.IsDown || p.CurrentLives <= 0) continue;
+            if (((Vector2)p.transform.position - me).sqrMagnitude <= reviveRadius * reviveRadius) { helped = true; break; }
+        }
+
+        if (helped) reviveProgress += Time.deltaTime / Mathf.Max(0.1f, reviveTime);
+        else reviveProgress = Mathf.Max(0f, reviveProgress - reviveDecay * Time.deltaTime);
+
+        DrawReviveRing(helped);
+        if (reviveProgress >= 1f) Revive(1);
+    }
+
+    void DrawReviveRing(bool helped)
+    {
+        if (reviveRing == null)
+        {
+            reviveRing = new GameObject("AnellReviure").AddComponent<SpriteRenderer>();
+            reviveRing.sprite = Fx.RingBand();
+            reviveRing.sortingOrder = 32;
+            reviveFill = new GameObject("AnellReviurePle").AddComponent<SpriteRenderer>();
+            reviveFill.sprite = HazardFx.Circle();
+            reviveFill.sortingOrder = 33;
+        }
+        reviveRing.enabled = reviveFill.enabled = true;
+
+        Vector2 at = (Vector2)transform.position + Vector2.up * 1.15f;
+        // l'anell batega quan ningú l'ajuda, perquè es vegi que espera
+        float pulse = helped ? 1f : 1f + 0.08f * Mathf.Sin(Time.time * 6f);
+        const float Size = 0.85f;
+        reviveRing.transform.position = at;
+        reviveRing.transform.localScale = Vector3.one * Size * pulse;
+        Color ringCol = PlayerControls.LabelColorFor(PlayerIndex);
+        ringCol.a = helped ? 1f : 0.75f;
+        reviveRing.color = ringCol;
+
+        // el cercle de dins creix a mesura que s'omple
+        reviveFill.transform.position = at;
+        reviveFill.transform.localScale = Vector3.one * Size * 0.72f * Mathf.Clamp01(reviveProgress);
+        reviveFill.color = new Color(0.55f, 1f, 0.6f, 0.9f);
+    }
+
+    void HideReviveRing()
+    {
+        if (reviveRing != null) reviveRing.enabled = false;
+        if (reviveFill != null) reviveFill.enabled = false;
     }
 
     // canvia els cors màxims i omple la vida (el xef triat ho fa en començar)
     public void SetMaxLives(int n)
     {
         maxLives = Mathf.Clamp(n, 1, MaxLivesCap);
-        lives = maxLives;
+        lives = IsDown ? 0 : maxLives; // a terra no s'aixeca sol: l'han de reviscolar
         OnLivesChanged?.Invoke(lives);
     }
 
@@ -157,6 +330,7 @@ public class PlayerHealth : MonoBehaviour
     public void Heal(int amount)
     {
         if (IsDying) return; // un plat o un conjunt no et pot reviure enmig de la caiguda
+        if (IsDown) return;  // a terra només el reviscola un company (o el final de l'onada)
         int newLives = Mathf.Min(lives + amount, maxLives);
         if (newLives == lives) return;
         lives = newLives;
@@ -167,14 +341,28 @@ public class PlayerHealth : MonoBehaviour
 
     void OnDestroy()
     {
+        PlayerRef.Unregister(this);
+        if (DyingPlayer == this) DyingPlayer = null;
         if (IsDying) { IsDying = false; Time.timeScale = 1f; } // per si se surt de l'escena enmig de la mort
+        if (reviveRing != null) Destroy(reviveRing.gameObject);
+        if (reviveFill != null) Destroy(reviveFill.gameObject);
     }
 
     void Update()
     {
+        if (IsDown) { UpdateDown(); return; } // cooperatiu: a terra, esperant un company
+
         // parpelleja mentre és invulnerable, així es veu que el cop ja ha comptat
         if (spriteRenderer == null) return;
         if (IsDying) return; // el color el porta la seqüència de mort
+
+        // acaba de reviscolar: parpelleja en blanc (no és un cop)
+        if (Time.time < revivedUntil)
+        {
+            float b = Mathf.PingPong(Time.time * 10f, 1f);
+            spriteRenderer.color = Color.Lerp(baseColor, new Color(1f, 1f, 1f, baseColor.a * 0.35f), b);
+            return;
+        }
 
         bool invulnerable = lives > 0 && Time.time < nextDamageTime;
         if (!invulnerable)

@@ -19,13 +19,8 @@ public class PropsHazard : MonoBehaviour
         new Vector2(1.2f, 0.9f), // el plató: bagul de material
     };
 
-    private Transform player;
-
     IEnumerator Start()
     {
-        PlayerMovement pm = PlayerRef.Movement;
-        if (pm != null) player = pm.transform;
-
         yield return null; // deixem que els altres perills es creïn primer
 
         for (int i = 0; i < maxProps; i++) TrySpawn();
@@ -43,7 +38,7 @@ public class PropsHazard : MonoBehaviour
         {
             Vector2 pos = HazardFx.RandomPoint(3f);
 
-            if (player != null && Vector2.Distance(pos, player.position) < 4f) continue;
+            if (BossBrain.NearestPlayerDistance(pos) < 4f) continue; // lluny de tots els jugadors (cooperatiu)
             if (!IsFree(pos)) continue;
 
             Build(pos);

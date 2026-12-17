@@ -15,7 +15,8 @@ public class BossSummoner : MonoBehaviour
     public float summonRadius = 2.9f;
 
     private Enemy enemy;
-    private Transform player;
+    // cooperatiu: el jugador dret més proper (l'Enemy el revisa cada mig segon)
+    private Transform player { get { return enemy != null ? enemy.Target : PlayerRef.Transform; } }
     private float nextFan;
     private float nextSummon;
 
@@ -26,9 +27,6 @@ public class BossSummoner : MonoBehaviour
 
     void Start()
     {
-        GameObject p = PlayerRef.Root;
-        if (p != null) player = p.transform;
-
         // es queda a distància en lloc de tirar-se a sobre del jugador
         enemy.isShooter = true;
         enemy.stopDistance = 6f;

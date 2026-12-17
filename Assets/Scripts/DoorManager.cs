@@ -73,13 +73,25 @@ public class DoorManager : MonoBehaviour
     // tria una porta lluny del jugador, perquè no li surtin a sobre
     public Vector2 GetSpawnPoint(Vector2 playerPos)
     {
+        return GetSpawnPoint(playerPos, false);
+    }
+
+    // cooperatiu: una porta lluny de TOTS els jugadors (compta la distància al més proper de cada porta).
+    // En solitari és exactament el mateix que abans (l'únic jugador és el més proper)
+    public Vector2 GetSpawnPointAwayFromPlayers(Vector2 fallbackPos)
+    {
+        return GetSpawnPoint(fallbackPos, true);
+    }
+
+    Vector2 GetSpawnPoint(Vector2 playerPos, bool allPlayers)
+    {
         List<Door> far = new List<Door>();
         Door farthest = null;
         float best = -1f;
 
         foreach (Door d in doors)
         {
-            float dist = Vector2.Distance(d.spawnPoint, playerPos);
+            float dist = allPlayers ? BossBrain.NearestPlayerDistance(d.spawnPoint) : Vector2.Distance(d.spawnPoint, playerPos);
             if (dist >= 7f) far.Add(d);
             if (dist > best)
             {

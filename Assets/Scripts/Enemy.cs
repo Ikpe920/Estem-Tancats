@@ -47,7 +47,9 @@ public class Enemy : MonoBehaviour
     private int health;
     private Rigidbody2D rb;
     private SpriteRenderer spriteRenderer;
-    private Transform player;
+    private Transform player;          // el jugador que persegueix (en cooperatiu, el dret més proper)
+    private PlayerHealth targetHealth;
+    private float retargetAt;
     private float nextDamageTime;
     private float nextShotTime;
     public int CurrentHealth => health;
@@ -119,12 +121,43 @@ public class Enemy : MonoBehaviour
 
     void Start()
     {
-        GameObject p = PlayerRef.Root;
-        if (p != null) player = p.transform;
+        RefreshTarget(true);
         if (rb != null) lastProgressPos = rb.position;
         lastProgressTime = Time.time;
         nextShotTime = Time.time + Random.Range(0.5f, fireInterval);
         Squash.Pop(gameObject); // apareix amb un "boing"
+    }
+
+    // cooperatiu: persegueix el jugador dret més proper. No el revisa cada fotograma (cada ~0,45 s),
+    // així no tremola entre dos jugadors que són a la mateixa distància; si el seu cau, en busca un altre de seguida
+    void RefreshTarget(bool force = false)
+    {
+        float now = Time.time;
+        bool lost = targetHealth == null || (targetHealth.IsDown && PlayerRef.StandingCount > 0);
+        if (!force && !lost && now < retargetAt) return;
+        retargetAt = now + 0.4f + (GetInstanceID() & 7) * 0.0125f; // sense Random: no toca la llavor de les partides diàries
+        targetHealth = PlayerRef.NearestHealth(transform.position);
+        if (targetHealth != null) player = targetHealth.transform;
+        else
+        {
+            GameObject p = PlayerRef.Root; // sense cap jugador registrat: el de sempre
+            player = p != null ? p.transform : null;
+        }
+    }
+
+    // el jugador que té de víctima ara mateix (els clients especials el fan servir per apuntar)
+    public Transform Target { get { RefreshTarget(); return player; } }
+    public PlayerHealth TargetHealth { get { RefreshTarget(); return targetHealth; } }
+
+    // de quin jugador és el cos que ha tocat (o null). Barat: com a molt 4 comparacions i cap GetComponent
+    public static PlayerHealth PlayerOfBody(Collision2D c)
+    {
+        Rigidbody2D r = c.rigidbody;
+        GameObject go = r != null ? r.gameObject : c.gameObject;
+        IReadOnlyList<PlayerHealth> all = PlayerRef.All;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i] != null && all[i].gameObject == go) return all[i];
+        return null;
     }
 
     public void Freeze(float duration)
@@ -202,6 +235,7 @@ public class Enemy : MonoBehaviour
             lastProgressTime = Time.time;
             return;
         }
+        RefreshTarget();
         if (player == null)
         {
             rb.linearVelocity = Vector2.zero;
@@ -343,6 +377,7 @@ public class Enemy : MonoBehaviour
             CacheRenderers();
 
         UpdateColor();
+        RefreshTarget();
         UpdateShooting(); // abans el "return" del flaix/frenat se saltava el tir
 
         AttackTell();
@@ -466,7 +501,7 @@ public class Enemy : MonoBehaviour
             AudioManager.Play(isBoss ? "explosion" : "enemy_die");
             if (isBoss) Fx.Explosion(transform.position, 2.2f, 2f);
             // dibuix animat: surt volant girant i fa "puf" a dalt de tot
-            Transform from = PlayerRef.Transform;
+            Transform from = PlayerRef.Nearest(transform.position); // surt volant lluny del jugador més proper
             CartoonDeath.Launch(this, from != null ? (Vector2)from.position : (Vector2)transform.position + Vector2.down);
             if (isBoss) GamepadInput.Rumble(0.8f, 0.8f, 0.45f);
             if (ScoreManager.Instance != null)
@@ -558,9 +593,9 @@ public class Enemy : MonoBehaviour
     void OnCollisionStay2D(Collision2D collision)
     {
         // primer les comprovacions barates: aquest mètode es crida a cada pas de física per cada contacte
-        if (dead || Time.time < nextDamageTime || !collision.gameObject.CompareTag("Player")) return;
-        PlayerHealth ph = collision.gameObject.GetComponent<PlayerHealth>();
-        if (ph != null)
+        if (dead || Time.time < nextDamageTime) return;
+        PlayerHealth ph = PlayerOfBody(collision); // el jugador que ha tocat (en cooperatiu, pot ser qualsevol)
+        if (ph != null && !ph.IsDown)
         {
             ph.TakeDamage();
             nextDamageTime = Time.time + damageCooldown;
