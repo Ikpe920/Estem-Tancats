@@ -86,9 +86,12 @@ public static class Achievements
             PlayerPrefs.Save();
             Transform p = PlayerRef.Transform;
             Vector2 at = p != null ? (Vector2)p.position + Vector2.up * 2.8f : Vector2.zero;
-            if (p != null)
-                HazardFx.Popup(at, "MEDALLA: " + m.name + "\n<size=70%>+" + m.reward + " propines</size>", new Color(1f, 0.85f, 0.3f), 2.8f);
-            AudioManager.Play("challenge");
+            using (NetFx.LocalOnly()) // és d'aquest jugador (en línia no s'envia als altres)
+            {
+                if (p != null)
+                    HazardFx.Popup(at, "MEDALLA: " + m.name + "\n<size=70%>+" + m.reward + " propines</size>", new Color(1f, 0.85f, 0.3f), 2.8f);
+                AudioManager.Play("challenge");
+            }
             return;
         }
     }

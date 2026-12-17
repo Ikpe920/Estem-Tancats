@@ -171,7 +171,13 @@ public class CartoonDeath : MonoBehaviour
     }
 
 
+    // en línia cada ordinador fa la seva còpia volant: els efectes no s'envien (si no, als clients sortirien dos cops)
     void Update()
+    {
+        using (NetFx.LocalOnly()) Tick();
+    }
+
+    void Tick()
     {
         float dt = Time.deltaTime; // la pausa d'impacte el congela a l'aire, com un fotograma clau
         age += dt;

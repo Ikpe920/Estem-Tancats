@@ -39,6 +39,7 @@ public static class NetSprites
         new KeyValuePair<string, Func<Sprite>>("#Crown", PropArt.Crown),
         new KeyValuePair<string, Func<Sprite>>("#TableUpright", PropArt.TableUpright),
         new KeyValuePair<string, Func<Sprite>>("#TableFlipped", PropArt.TableFlipped),
+        new KeyValuePair<string, Func<Sprite>>("#FireGlow", FireZone.FireGlow),
     };
 
     // les carpetes de Resources on el client busca els dibuixos pel nom
@@ -121,6 +122,7 @@ public static class NetSprites
         if (NetworkServer.active) key = id < keys.Count ? keys[id] : null;
         else clientKeys.TryGetValue(id, out key);
         if (key == null) return null;
+        if (warned.Contains(id)) return null; // ja s'ha buscat i no hi és
 
         s = Resolve(key);
         if (s != null) cache[id] = s;

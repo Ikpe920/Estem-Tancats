@@ -189,6 +189,12 @@ public static class NetWorld
         queue.Add(new Queued { go = go, asset = asset, frame = Time.frameCount });
     }
 
+    static bool IsQueued(GameObject go)
+    {
+        for (int i = 0; i < queue.Count; i++) if (queue[i].go == go) return true;
+        return false;
+    }
+
     internal static void HostLateUpdate()
     {
         if (!NetworkServer.active) { queue.Clear(); tracked.Clear(); return; }
@@ -210,6 +216,13 @@ public static class NetWorld
     static void SpawnNow(GameObject go, uint asset)
     {
         if (go.GetComponentInParent<NetworkIdentity>(true) != null) return;
+        // un fill d'un objecte que també espera: el dibuix del pare ja l'inclourà
+        for (Transform p = go.transform.parent; p != null; p = p.parent)
+            if (IsQueued(p.gameObject)) return;
+        // un fill que ja és en xarxa (s'hi ha posat abans): fora, si no Mirror el comptaria com a component
+        // del pare i l'ordre dels components no seria el mateix que al client
+        foreach (NetworkIdentity child in go.GetComponentsInChildren<NetworkIdentity>(true))
+            if (child != null && child.gameObject != go) child.transform.SetParent(null, true);
         if (asset == EnemyAssetId)
         {
             Enemy e = go.GetComponent<Enemy>();

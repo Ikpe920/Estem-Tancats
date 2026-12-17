@@ -17,7 +17,7 @@ public class FireZone : MonoBehaviour
 
     // el resplendor del foc a terra: cercle suau (més viu al centre)
     static Sprite glow;
-    static Sprite FireGlow()
+    public static Sprite FireGlow()
     {
         if (glow != null) return glow;
         int n = 48;

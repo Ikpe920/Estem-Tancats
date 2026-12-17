@@ -228,6 +228,8 @@ public class CoopLocal : MonoBehaviour
         if (rb != null)
         {
             rb.bodyType = RigidbodyType2D.Kinematic;
+            // si no, un cos cinemàtic no toca els activadors quiets (premis, tolls, receptes, pastissos)
+            rb.useFullKinematicContacts = true;
             rb.simulated = true;
             rb.interpolation = RigidbodyInterpolation2D.None;
             rb.linearVelocity = Vector2.zero;
