@@ -74,5 +74,6 @@ public class PropsHazard : MonoBehaviour
         Table.AddVisual(root.transform, PropArt.Prop(a, Sizes[a]), Sizes[a]);
 
         root.AddComponent<Breakable>();
+        NetWorld.TrackProp(root); // en línia: els clients la veuen i la poden trencar
     }
 }

@@ -6,6 +6,7 @@ public static class CameraFX
 {
     public static void Shake(float duration, float magnitude)
     {
+        if (NetFx.Relaying) NetFx.Send(NetFxKind.Shake, Vector2.zero, default, duration, magnitude);
         if (CameraFollow.Instance != null)
         {
             if (Accessibility.ShakeMul <= 0f) return; // accessibilitat: sense sacseig

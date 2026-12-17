@@ -33,6 +33,7 @@ public class DamageNumber : MonoBehaviour
     public static void Spawn(Vector2 pos, int amount, bool isCrit)
     {
         if (amount <= 0) return;
+        if (NetFx.Relaying) NetFx.Send(NetFxKind.DamageNumber, pos, default, amount, isCrit ? 1f : 0f);
         if (!isCrit && !showNormalHits) return;
 
         // un cop normal a tocar d'un número que acaba de sortir: se suma a aquell ("+48" en lloc de deu números)

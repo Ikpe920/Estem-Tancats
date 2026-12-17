@@ -55,6 +55,8 @@ public class LightningHazard : MonoBehaviour
         SpriteRenderer fill = HazardFx.MakeCircle(pos, radius, new Color(1f, 0.95f, 0.5f, 0.35f), -2);
         fill.transform.SetParent(transform, true);
         fill.transform.localScale = Vector3.zero;
+        NetWorld.TrackVisual(warn.gameObject); // en línia: els clients també veuen l'avís i el llamp
+        NetWorld.TrackVisual(fill.gameObject);
 
         float warnMul = Accessibility.StrongWarnings ? 1.6f : 1f; // avisos més marcats (opcions d'accessibilitat)
         float t = 0f;
@@ -73,8 +75,10 @@ public class LightningHazard : MonoBehaviour
         // el llamp: flaix al terra i un raig que cau del cel
         SpriteRenderer flash = HazardFx.MakeCircle(pos, radius, new Color(1f, 1f, 1f, 0.9f), 20);
         Destroy(flash.gameObject, 0.12f);
+        NetWorld.TrackVisual(flash.gameObject);
 
         GameObject beam = new GameObject("Raig");
+        NetWorld.TrackVisual(beam);
         beam.transform.position = pos + Vector2.up * 7f;
         beam.transform.localScale = new Vector3(0.6f, 14f, 1f);
         SpriteRenderer bsr = beam.AddComponent<SpriteRenderer>();

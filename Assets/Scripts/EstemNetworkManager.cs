@@ -17,8 +17,8 @@ public struct LobbyInfoMessage : NetworkMessage
 //  EL GESTOR DE XARXA DEL JOC (Mirror + KCP, port 7777)
 // =====================================================================
 // Es crea en temps d'execució (no és a cap escena) i sobreviu als canvis d'escena.
-// No hi ha cap prefab de jugador: el jugador de l'escena de cada ordinador es converteix en objecte de xarxa
-// i els xefs dels altres ordinadors es veuen com a "fantasmes" (NetPlayer.CreateGhost).
+// No hi ha cap prefab de jugador: el jugador de l'escena de cada ordinador es converteix en objecte de xarxa;
+// a l'amfitrió, els jugadors remots són "intermediaris" (NetPlayer.CreateProxy) i als clients, "fantasmes".
 // Fase 2: només la sala i veure's moure. Les onades i els enemics només corren a l'amfitrió.
 public class EstemNetworkManager : NetworkManager
 {
@@ -157,6 +157,7 @@ public class EstemNetworkManager : NetworkManager
     {
         if (!NetworkServer.active) return;
         GameStarted = true;
+        NetGame.RunEnded = false;
         ResetRunState();
         BroadcastLobby();
         ServerChangeScene(SceneNames.Game);
@@ -212,6 +213,7 @@ public class EstemNetworkManager : NetworkManager
     {
         base.OnClientChangeScene(newSceneName, sceneOperation, customHandling);
         // el client que s'hi ha unit comença una partida neta (l'amfitrió ja ho ha fet a StartGame)
+        if (newSceneName == SceneNames.Game) NetGame.RunEnded = false;
         if (newSceneName == SceneNames.Game && !NetworkServer.active) ResetRunState();
     }
 
@@ -229,12 +231,29 @@ public class EstemNetworkManager : NetworkManager
     public override void OnStartServer()
     {
         ResetLobby();
+        NetSprites.Clear();
+        NetWorld.ServerStarted();
+        NetCombat.ServerStarted();
     }
 
     public override void OnStopServer()
     {
         ResetLobby();
+        NetFx.Clear();
+        NetSprites.Clear();
+        NetWorld.Stopped();
+        NetCombat.Stopped();
         raiseNextFrame = true;
+    }
+
+    // un client es posa "a punt" (també els que entren a mitja partida): primer la taula de dibuixos,
+    // després Mirror li envia els objectes, i al final el posem al dia
+    public override void OnServerReady(NetworkConnectionToClient conn)
+    {
+        NetSprites.SendTableTo(conn);
+        base.OnServerReady(conn);
+        NetWorld.ServerReady(conn);
+        NetCombat.ServerReady(conn);
     }
 
     public override void OnServerConnect(NetworkConnectionToClient conn)
@@ -304,8 +323,9 @@ public class EstemNetworkManager : NetworkManager
         }
         else
         {
-            Vector2 pos = CoopLocal.FreeSpot(main.transform.position); // el fantasma apareix al costat de l'amfitrió
-            go = NetPlayer.CreateGhost(main.gameObject, pos, slot);
+            // l'intermediari (el jugador remot de veritat a l'amfitrió) apareix al costat de l'amfitrió
+            Vector2 pos = CoopLocal.FreeSpot(main.transform.position);
+            go = NetPlayer.CreateProxy(main.gameObject, pos, slot);
         }
         if (go == null) return;
 
@@ -321,6 +341,10 @@ public class EstemNetworkManager : NetworkManager
         Stopping = false;
         NetworkClient.RegisterHandler<LobbyInfoMessage>(OnLobbyInfo, false);
         NetworkClient.RegisterSpawnHandler(NetGame.PlayerAssetId, SpawnPlayer, UnspawnPlayer);
+        NetFx.RegisterHandlers();
+        NetSprites.RegisterHandlers();
+        NetWorld.ClientStarted();
+        NetCombat.ClientStarted();
         NetGame.RaiseLobbyChanged();
     }
 
@@ -346,6 +370,13 @@ public class EstemNetworkManager : NetworkManager
     {
         base.OnClientDisconnect();
         if (leaving || NetworkServer.active) return;
+        // la partida ja s'havia acabat (game over o victòria): la pantalla final ja ve, no anem al menú
+        if (NetGame.RunEnded)
+        {
+            leaving = true;
+            Stopping = true;
+            return;
+        }
 
         // no l'hem tancat nosaltres: s'explica al menú
         if (!clientConnected) NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
@@ -371,7 +402,14 @@ public class EstemNetworkManager : NetworkManager
     public override void OnStopClient()
     {
         Stopping = true;
-        if (!NetworkServer.active) ResetLobby();
+        if (!NetworkServer.active)
+        {
+            ResetLobby();
+            NetFx.Clear();
+            NetSprites.Clear();
+            NetWorld.Stopped();
+            NetCombat.Stopped();
+        }
         NetGame.RaiseLobbyChanged();
         raiseNextFrame = true; // quan Mirror ja ho hagi tancat del tot (NetGame.Active == false)
     }

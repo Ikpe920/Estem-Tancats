@@ -43,6 +43,7 @@ public static class HazardFx
         // text que puja i s'esvaeix (per als drops)
     public static void Popup(Vector2 pos, string text, Color color, float life = 0.9f)
     {
+        if (NetFx.Relaying) NetFx.Send(NetFxKind.Popup, pos, default, life, 0f, color, text);
         GameObject go = new GameObject("Avis");
         go.transform.position = pos;
 

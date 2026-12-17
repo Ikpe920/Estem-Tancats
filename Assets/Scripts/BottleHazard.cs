@@ -51,5 +51,6 @@ public class BottleHazard : MonoBehaviour
         // el radi de l'explosió, molt fluix, perquè se sàpiga on fa mal
         SpriteRenderer radius = HazardFx.MakeCircle(pos, bottle.blastRadius, new Color(1f, 0.3f, 0.1f, 0.07f), -3);
         radius.transform.SetParent(root.transform, true);
+        NetWorld.TrackVisual(root); // en línia: els clients la veuen (l'explosió la fa l'amfitrió)
     }
 }

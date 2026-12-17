@@ -183,6 +183,41 @@ public static class WaveEvents
         }
     }
 
+    // en línia, als clients: l'esdeveniment que ha començat a l'amfitrió, només la part d'aquest ordinador
+    // (el rètol, la foscor i córrer més amb l'Hora boja; el so i el món ja arriben de l'amfitrió)
+    public static void BeginLocal(WaveEventKind k)
+    {
+        Current = k;
+        if (k == WaveEventKind.None) return;
+        WaveEventBanner.Show(Title(k), Subtitle(k), Tint(k));
+        switch (k)
+        {
+            case WaveEventKind.TallDeLlum:
+                darkness = new GameObject("TallDeLlum");
+                DarknessHazard d = darkness.AddComponent<DarknessHazard>();
+                d.lightRadius = 5f;
+                d.darkness = 0.9f;
+                break;
+            case WaveEventKind.HoraBoja:
+                Enemy.speedMultiplier *= 1.35f; // es desfà a End (aquí no mou cap client de debò)
+                crazyActive = true;
+                foreach (PlayerHealth ph in PlayerRef.All)
+                {
+                    if (ph == null) continue;
+                    PlayerMovement pm = ph.GetComponent<PlayerMovement>();
+                    if (pm == null) continue;
+                    EnemyEffectTimers tm = EnemyEffectTimers.Of(pm.gameObject);
+                    pm.speed -= tm.crazySpeed;
+                    tm.crazySpeed = pm.speed * 0.35f;
+                    pm.speed += tm.crazySpeed;
+                }
+                break;
+            case WaveEventKind.Ressenya:
+                hitThisWave = false;
+                break;
+        }
+    }
+
     // ---------- els esdeveniments nous ----------
     public static bool NoShooting;      // inspecció: ara no es pot llançar menjar
     static bool hitThisWave, crazyActive;
@@ -303,6 +338,7 @@ public static class WaveEvents
 
     static void HappyHourDrop(Enemy e)
     {
+        if (!NetGame.IsAuthority) return; // en línia, els objectes del món els crea l'amfitrió
         if (e == null || Random.value > 0.45f) return;
         Pickup.SpawnDrop(e.transform.position); // ja porta un 25% de no deixar res
     }
@@ -513,6 +549,7 @@ public class BirthdayCake : MonoBehaviour
         col.isTrigger = true;
         col.radius = 0.45f;
         all.Add(go.AddComponent<BirthdayCake>());
+        NetWorld.TrackVisual(go); // en línia, els clients també el veuen
         Fx.Sparkles(pos, new Color(1f, 0.7f, 0.85f), 6, 0.6f);
     }
 

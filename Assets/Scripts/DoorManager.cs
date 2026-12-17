@@ -64,6 +64,12 @@ public class DoorManager : MonoBehaviour
         doors.Add(d);
     }
 
+    // en línia, al client: l'amfitrió ha obert aquesta porta
+    public static void NetOpen(int index)
+    {
+        if (Instance != null && index >= 0 && index < Instance.doors.Count && Instance.doors[index] != null) Instance.doors[index].Open();
+    }
+
     public void SetAct(int act)
     {
         act = ((act % 8) + 8) % 8;
@@ -104,6 +110,7 @@ public class DoorManager : MonoBehaviour
         if (chosen == null) return playerPos + Random.insideUnitCircle.normalized * 8f;
 
         chosen.Open();
+        NetWorld.SendEvent(NetWorld.EvDoorOpen, doors.IndexOf(chosen)); // en línia: la porta s'il·lumina a tothom
         return chosen.spawnPoint + chosen.along * Random.Range(-0.8f, 0.8f);
     }
 }

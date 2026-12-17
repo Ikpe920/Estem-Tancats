@@ -1,0 +1,210 @@
+using System.Collections;
+using UnityEngine;
+using Mirror;
+
+// l'estat de la partida que els clients mostren (punts, ratxa, onada...)
+public struct GameStateMsg : NetworkMessage
+{
+    public int wave;
+    public bool inWave;
+    public int score, combo, maxCombo;
+    public float comboLeft, scoreMul;
+    public bool noShooting, bossMusic;
+}
+
+public enum FlowKind : byte
+{
+    WaveStarted,    // a = onada, b = esdeveniment
+    WaveCleared,    // a = 1 si ha estat perfecta
+    RoundComplete,  // a = onada
+    ActTransition,  // a = la sala següent
+    Overtime,       // a = la primera onada de les hores extres
+    BossIntro,      // a = índex del cap (-1 = el Fantasma), b = 1 enfurismat, s = rètol
+    TrackBoss,      // netId, s = nom, a = color
+    Chest,          // s = títol
+}
+
+// un moment de la partida que l'amfitrió anuncia (els clients el reprodueixen)
+public struct FlowMsg : NetworkMessage
+{
+    public FlowKind kind;
+    public int a, b;
+    public string s;
+    public uint netId;
+}
+
+// =====================================================================
+//  L'ESTAT I EL RITME DE LA PARTIDA EN LÍNIA (paquet B)
+// =====================================================================
+// Les onades corren a l'amfitrió; els clients en reben l'estat (cada 0,1 s si canvia) i els moments
+// (començar l'onada, acabar-la, canvi de sala, presentació del cap, cofre...) per mostrar-los igual.
+public static class NetGameState
+{
+    const float Interval = 0.1f;
+    const float Keepalive = 1f;
+
+    static GameStateMsg last;
+    static float nextSend, lastFullSend;
+    static bool bossMusicNow;
+    static BoonManager boons;
+    // la música dels caps a l'amfitrió (la posa el WaveSpawner)
+    public static bool HostBossMusic;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { Clear(); }
+
+    public static void Clear()
+    {
+        last = default;
+        nextSend = lastFullSend = 0f;
+        bossMusicNow = false;
+        HostBossMusic = false;
+        boons = null;
+    }
+
+    public static void RegisterHandlers()
+    {
+        NetworkClient.RegisterHandler<GameStateMsg>(OnState, false);
+        NetworkClient.RegisterHandler<FlowMsg>(OnFlow, false);
+    }
+
+    // ---------- AMFITRIÓ ----------
+
+    static GameStateMsg Build()
+    {
+        ScoreManager sm = ScoreManager.Instance;
+        WaveSpawner ws = WaveSpawner.Instance;
+        return new GameStateMsg
+        {
+            wave = ws != null ? ws.currentWave : 0,
+            inWave = ws != null && ws.InWave,
+            score = sm != null ? sm.totalScore : 0,
+            combo = sm != null ? sm.Combo : 0,
+            maxCombo = sm != null ? sm.MaxCombo : 0,
+            comboLeft = sm != null ? sm.ComboTimeLeft : 0f,
+            scoreMul = sm != null ? sm.scoreMultiplier : 1f,
+            noShooting = WaveEvents.NoShooting,
+            bossMusic = HostBossMusic,
+        };
+    }
+
+    // el jugador de l'amfitrió ho crida cada fotograma
+    public static void ServerTick()
+    {
+        if (!NetworkServer.active || Time.unscaledTime < nextSend) return;
+        nextSend = Time.unscaledTime + Interval;
+        GameStateMsg m = Build();
+        bool same = m.wave == last.wave && m.inWave == last.inWave && m.score == last.score && m.combo == last.combo
+                    && m.maxCombo == last.maxCombo && Mathf.Abs(m.scoreMul - last.scoreMul) < 0.001f
+                    && m.noShooting == last.noShooting && m.bossMusic == last.bossMusic;
+        if (same && Time.unscaledTime - lastFullSend < Keepalive) return;
+        last = m;
+        lastFullSend = Time.unscaledTime;
+        foreach (NetworkConnectionToClient c in NetworkServer.connections.Values)
+            if (c != null && !(c is LocalConnectionToClient) && c.isReady) c.Send(m);
+    }
+
+    // un client nou: l'estat d'ara
+    public static void SendTo(NetworkConnectionToClient conn)
+    {
+        if (conn == null || conn is LocalConnectionToClient) return;
+        conn.Send(Build());
+    }
+
+    // l'amfitrió anuncia un moment de la partida (sense xarxa no fa res)
+    public static void Flow(FlowKind kind, int a = 0, int b = 0, string s = null, uint netId = 0)
+    {
+        if (!NetworkServer.active) return;
+        FlowMsg m = new FlowMsg { kind = kind, a = a, b = b, s = s, netId = netId };
+        foreach (NetworkConnectionToClient c in NetworkServer.connections.Values)
+            if (c != null && !(c is LocalConnectionToClient) && c.isReady) c.Send(m);
+    }
+
+    // ---------- CLIENT ----------
+
+    static void OnState(GameStateMsg m)
+    {
+        if (NetworkServer.active) return;
+        if (ScoreManager.Instance != null) ScoreManager.Instance.ApplyNet(m.score, m.combo, m.maxCombo, m.comboLeft, m.scoreMul);
+        if (WaveSpawner.Instance != null) WaveSpawner.Instance.currentWave = m.wave;
+        WaveEvents.NoShooting = m.noShooting;
+        if (m.bossMusic != bossMusicNow)
+        {
+            bossMusicNow = m.bossMusic;
+            AudioManager.SetBossMusic(m.bossMusic);
+        }
+    }
+
+    static BoonManager Boons
+    {
+        get
+        {
+            if (boons == null && WaveSpawner.Instance != null) boons = WaveSpawner.Instance.boonManager;
+            if (boons == null) boons = Object.FindAnyObjectByType<BoonManager>();
+            return boons;
+        }
+    }
+
+    static void OnFlow(FlowMsg m)
+    {
+        if (NetworkServer.active) return;
+        WaveSpawner ws = WaveSpawner.Instance;
+        ActManager act = ws != null ? ws.actManager : null;
+        switch (m.kind)
+        {
+            case FlowKind.WaveStarted:
+                if (ws != null) ws.currentWave = m.a;
+                if (act != null) act.OnWaveStarted(m.a);
+                WaveEvents.BeginLocal((WaveEventKind)m.b);
+                break;
+            case FlowKind.WaveCleared:
+                WaveEvents.End();
+                ScoreManager.RaiseWaveEnded(m.a != 0);
+                break;
+            case FlowKind.RoundComplete:
+                if (act != null) act.StartCoroutine(act.ShowRoundComplete(m.a));
+                break;
+            case FlowKind.ActTransition:
+                if (act != null) act.StartCoroutine(act.TransitionToNextAct(m.a));
+                break;
+            case FlowKind.Overtime:
+                if (ws != null) ws.endless = true;
+                RunStats.endless = true;
+                if (act != null) act.StartOvertime(m.a);
+                break;
+            case FlowKind.BossIntro:
+                if (ws != null) ws.StartCoroutine(ws.PlayBossIntroNet(m.a, m.b != 0, m.s));
+                break;
+            case FlowKind.TrackBoss:
+                NetCombat.Run(TrackBossSoon(m.netId, m.s, (uint)m.a));
+                break;
+            case FlowKind.Chest:
+                if (Boons != null) Boons.OpenChestOnline(m.s);
+                break;
+        }
+    }
+
+    // el cap arriba per xarxa una mica després de l'avís: s'espera (fins a 5 s)
+    static IEnumerator TrackBossSoon(uint netId, string name, uint rgba)
+    {
+        Color color = new Color32((byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8), 255);
+        float until = Time.unscaledTime + 5f;
+        while (Time.unscaledTime < until)
+        {
+            Enemy e = NetWorld.EnemyById(netId);
+            WaveSpawner ws = WaveSpawner.Instance;
+            if (e != null && ws != null && ws.bossManager != null)
+            {
+                ws.bossManager.TrackBoss(e, name, color);
+                yield break;
+            }
+            yield return null;
+        }
+    }
+
+    public static int PackColor(Color c)
+    {
+        Color32 k = c;
+        return (int)(((uint)k.r << 24) | ((uint)k.g << 16) | ((uint)k.b << 8) | 255u);
+    }
+}

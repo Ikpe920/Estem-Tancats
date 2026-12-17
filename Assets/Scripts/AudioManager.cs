@@ -145,6 +145,7 @@ public class AudioManager : MonoBehaviour
         if (playing.Count >= MaxBusy && LowPriority.Contains(name)) return;
 
         lastPlayed[name] = now;
+        if (NetFx.Relaying) NetFx.Send(NetFxKind.Sound, Vector2.zero, default, volume, pitch, default, name);
 
         AudioSource s = voices[nextVoice];
         nextVoice = (nextVoice + 1) % voices.Length;

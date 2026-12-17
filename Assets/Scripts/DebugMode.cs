@@ -74,6 +74,7 @@ public class DebugMode : MonoBehaviour
 
     void Update()
     {
+        if (NetGame.Active) return; // en línia no hi ha mode de prova (desquadraria la partida)
         Keyboard kb = Keyboard.current;
         if (kb != null)
         {

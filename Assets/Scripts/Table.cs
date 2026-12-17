@@ -8,6 +8,8 @@ public class Table : MonoBehaviour
     public int flippedDurability = 8;
 
     private bool flipped;
+    // en línia, al client: la taula és de l'amfitrió (bolcar-la li envia un missatge; el dibuix arriba per xarxa)
+    [System.NonSerialized] public bool IsPuppet;
     private Transform player;
     private SpriteRenderer sr;
     private TextMeshPro prompt;
@@ -85,10 +87,31 @@ public class Table : MonoBehaviour
         Keyboard kb = Keyboard.current;
         Gamepad pad = Gamepad.current;
         if ((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame))
-            StartCoroutine(Flip());
+        {
+            if (IsPuppet)
+            {
+                NetWorld.SendTableFlip(gameObject, player.position);
+                MarkFlipped();
+            }
+            else StartCoroutine(Flip(player.position));
+        }
     }
 
-    IEnumerator Flip()
+    // en línia: un client l'ha bolcada des d'aquest punt (amfitrió)
+    public void FlipFrom(Vector2 from)
+    {
+        if (flipped || IsPuppet) return;
+        StartCoroutine(Flip(from));
+    }
+
+    // al client: ja és bolcada (s'amaga l'avís)
+    public void MarkFlipped()
+    {
+        flipped = true;
+        if (prompt != null) prompt.gameObject.SetActive(false);
+    }
+
+    IEnumerator Flip(Vector2 fromPos)
     {
         flipped = true;
         if (prompt != null) prompt.gameObject.SetActive(false);
@@ -100,7 +123,7 @@ public class Table : MonoBehaviour
         // la taula cau cap al costat contrari d'on és el jugador: si ets a baix cau cap amunt,
         // si ets a l'esquerra cau cap a la dreta... Com una taula de debò que empenys: el tauler (amb les
         // estovalles) queda a la banda de fora i les potes apunten cap a tu
-        Vector2 away = player != null ? (Vector2)(transform.position - player.position) : Vector2.up;
+        Vector2 away = (Vector2)transform.position - fromPos;
         // es compara amb la mida de la taula (més ampla que alta) perquè "a sota" i "al costat" quedin ben repartits
         bool sideways = Mathf.Abs(away.x) / UprightSize.x > Mathf.Abs(away.y) / UprightSize.y;
         Vector2 fallDir = sideways ? new Vector2(Mathf.Sign(away.x), 0f) : new Vector2(0f, Mathf.Sign(away.y));
