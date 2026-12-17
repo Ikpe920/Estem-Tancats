@@ -132,7 +132,7 @@ public class EliteClient : MonoBehaviour
     // el petard: s'encén i esclata un segon després (també et fa mal a tu)
     static IEnumerator Blast(Vector2 pos)
     {
-        SpriteRenderer warn = HazardFx.MakeCircle(pos, 1.8f, new Color(1f, 0.35f, 0.1f, 0.15f), -2);
+        SpriteRenderer warn = NetWorld.Track(HazardFx.MakeCircle(pos, 1.8f, new Color(1f, 0.35f, 0.1f, 0.15f), -2));
         AudioManager.Play("fuse", 0.8f);
         for (float t = 0f; t < 1f; t += Time.deltaTime)
         {

@@ -59,6 +59,13 @@ public static class LostRecipes
         RecipePickup.Spawn(HazardFx.RandomPoint(3f), room);
     }
 
+    // en línia, al client: l'amfitrió diu que s'ha trobat
+    public static void NetFound(int room)
+    {
+        if (room < 0 || room >= All.Length) return;
+        OnFound(room); // el so ja arriba de l'amfitrió
+    }
+
     public static void OnFound(int room)
     {
         RunFound++;
@@ -96,6 +103,7 @@ public class RecipePickup : MonoBehaviour
         p.sr.sprite = sp;
         p.sr.sortingOrder = 4;
         go.transform.localScale = Vector3.one * 1.1f;
+        NetWorld.TrackVisual(go); // en línia: els clients la veuen
         HazardFx.Popup(pos + Vector2.up * 1.2f, "UNA RECEPTA PERDUDA!", new Color(1f, 0.85f, 0.4f), 1.6f);
         AudioManager.Play("pickup", 0.6f, 0.7f);
     }
@@ -114,6 +122,7 @@ public class RecipePickup : MonoBehaviour
     {
         if (other.GetComponent<PlayerHealth>() == null) return;
         LostRecipes.OnFound(room);
+        NetWorld.SendEvent(NetWorld.EvRecipeFound, room); // en línia: tothom la troba
         Fx.Sparkles(transform.position, new Color(1f, 0.85f, 0.4f), 14, 1.2f);
         AudioManager.Play("recipe");
         HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.4f,

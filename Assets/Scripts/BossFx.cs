@@ -26,6 +26,7 @@ public static class BossFx
         sr.sprite = Circle();
         sr.color = color;
         sr.sortingOrder = -2;
+        NetWorld.TrackVisual(go); // en línia: els clients també veuen l'avís
         return go;
     }
 
@@ -42,6 +43,7 @@ public static class BossFx
         sr.sprite = Square();
         sr.color = color;
         sr.sortingOrder = -2;
+        NetWorld.TrackVisual(go);
         return sr;
     }
 

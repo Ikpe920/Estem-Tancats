@@ -10,12 +10,15 @@ public class WindHazard : MonoBehaviour
 
     private Camera cam;
     private float nextStreak;
+    // en línia, al client: només les ratlles, segons l'empenta que l'amfitrió posa al jugador d'aquí
+    [System.NonSerialized] public bool visualOnly;
 
     private static readonly Vector2[] Directions = { Vector2.left, Vector2.right, Vector2.up, Vector2.down };
 
     IEnumerator Start()
     {
         cam = Camera.main;
+        if (visualOnly) yield break;
 
         yield return new WaitForSeconds(4f);
 
@@ -47,6 +50,13 @@ public class WindHazard : MonoBehaviour
 
             yield return new WaitForSeconds(Random.Range(5f, 9f));
         }
+    }
+
+    void Update()
+    {
+        if (!visualOnly) return;
+        PlayerMovement pm = PlayerRef.Movement;
+        if (pm != null && pm.externalPush.sqrMagnitude > 0.25f) Streaks(pm.externalPush.normalized, 0.08f);
     }
 
     void Streaks(Vector2 dir, float interval)
@@ -93,6 +103,7 @@ public class WindHazard : MonoBehaviour
 
     void OnDestroy()
     {
+        if (visualOnly) return;
         Push(Vector2.zero);
     }
 }

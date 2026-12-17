@@ -80,6 +80,7 @@ public class TableHazard : MonoBehaviour
         Table.AddVisual(go.transform, PropArt.TableUpright(), Table.UprightSize);
 
         go.AddComponent<Table>();
+        NetWorld.TrackProp(go); // en línia: els clients la veuen i la poden bolcar
         return go;
     }
 }

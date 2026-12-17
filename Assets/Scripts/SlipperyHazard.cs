@@ -19,6 +19,7 @@ public class SlipperyHazard : MonoBehaviour
             col.radius = 0.5f;
 
             sr.gameObject.AddComponent<SlipZone>();
+            NetWorld.TrackVisual(sr.gameObject); // en línia: els clients veuen el toll
         }
     }
 }

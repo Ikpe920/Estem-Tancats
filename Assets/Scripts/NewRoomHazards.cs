@@ -95,6 +95,7 @@ public class BarrelRollHazard : MonoBehaviour
         // la bóta, rodolant
         GameObject go = new GameObject("BotaQueRodola");
         go.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(go); // en línia: els clients la veuen
         go.transform.position = from;
         go.transform.localScale = Vector3.one * 1.6f;
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
@@ -181,9 +182,11 @@ public class IcicleHazard : MonoBehaviour
         const float r = 1.2f;
         SpriteRenderer shadow = HazardFx.MakeCircle(pos, r, new Color(0.5f, 0.75f, 1f, 0.1f), -2);
         shadow.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(shadow.gameObject);
         // l'estalactita que cau (un vidre de gel llarg)
         GameObject ice = new GameObject("Estalactita");
         ice.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(ice);
         SpriteRenderer sr = ice.AddComponent<SpriteRenderer>();
         sr.sprite = Resources.Load<Sprite>("Fx/IceShard");
         sr.sortingOrder = 20;
@@ -213,9 +216,11 @@ public class IcicleHazard : MonoBehaviour
 public class ColdAirHazard : MonoBehaviour
 {
     float nextFlake;
+    [System.NonSerialized] public bool visualOnly; // en línia, al client: només la neu (el fred el fa l'amfitrió)
 
     void Start()
     {
+        if (visualOnly) return;
         // el comptador de "quiet" va a sobre de cada jugador: es comença de zero a cada sala freda
         foreach (PlayerHealth ph in PlayerRef.All)
         {
@@ -237,6 +242,7 @@ public class ColdAirHazard : MonoBehaviour
             Vector2 cam = Camera.main != null ? (Vector2)Camera.main.transform.position : (Vector2)p.position;
             Fx.Snowflake(cam + new Vector2(Random.Range(-11f, 11f), Random.Range(-6f, 7f)));
         }
+        if (visualOnly) return;
         // cooperatiu: cada jugador dret es glaça pel seu compte si es queda quiet
         IReadOnlyList<PlayerHealth> all = PlayerRef.All;
         for (int i = 0; i < all.Count; i++)
@@ -274,6 +280,7 @@ public class LiveSpotHazard : MonoBehaviour
     {
         spot = HazardFx.MakeCircle(HazardManager.ArenaCenter, R, new Color(1f, 0.95f, 0.6f, 0.22f), -2);
         spot.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(spot.gameObject);
         target = HazardFx.RandomPoint(3f);
     }
 
@@ -342,8 +349,10 @@ public class TomatoHazard : MonoBehaviour
         Vector2 from = new Vector2(to.x + Random.Range(-3f, 3f), c.y - half.y - 1f); // des de les butaques (a baix)
         SpriteRenderer shadow = HazardFx.MakeCircle(to, r, new Color(0.8f, 0.2f, 0.15f, 0.1f), -2);
         shadow.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(shadow.gameObject);
         GameObject go = new GameObject("Tomaquet");
         go.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(go);
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = tomato;
         sr.sortingOrder = 22;
@@ -389,8 +398,10 @@ public class FallingLightHazard : MonoBehaviour
         const float r = 1.5f;
         SpriteRenderer warn = HazardFx.MakeCircle(pos, r, new Color(1f, 0.9f, 0.4f, 0.12f), -2);
         warn.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(warn.gameObject);
         GameObject go = new GameObject("FocusQueCau");
         go.transform.SetParent(transform, true);
+        NetWorld.TrackVisual(go);
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = lamp;
         sr.sortingOrder = 22;

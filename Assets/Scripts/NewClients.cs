@@ -80,6 +80,7 @@ public class ClientIaia : MonoBehaviour
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = bagSprite;
         sr.sortingOrder = 6;
+        NetWorld.TrackVisual(go);
         go.AddComponent<HandbagShot>().Launch(((Vector2)player.position - (Vector2)transform.position).normalized * 6.5f);
         Squash.Kick(gameObject, 0.2f, -0.2f);
     }
@@ -181,17 +182,20 @@ public class ClientTurista : MonoBehaviour
         AudioManager.Play("pickup", 0.8f, 1.6f);
         Fx.Shockwave(transform.position, 1.2f, Color.white);
         // la pantalla és una per a tots: s'enlluerna si algun jugador dret és a l'abast i no l'ha esquivat amb el dash
-        bool blinded = false;
+        // (en línia, cada jugador té la seva pantalla: només s'enlluerna el que ha enxampat)
         IReadOnlyList<PlayerHealth> all = PlayerRef.All;
-        for (int i = 0; i < all.Count && !blinded; i++)
+        for (int i = 0; i < all.Count; i++)
         {
             PlayerHealth ph = all[i];
             if (ph == null || ph.IsDown) continue;
             PlayerMovement pm = ph.GetComponent<PlayerMovement>();
             bool dodged = pm != null && pm.DashInvulnerable;
-            if (!dodged && Vector2.Distance(ph.transform.position, transform.position) <= PhotoRange) blinded = true;
+            if (!dodged && Vector2.Distance(ph.transform.position, transform.position) <= PhotoRange)
+            {
+                NetCombat.Blind(ph, 1.3f);
+                if (!NetGame.Active) break; // sense xarxa, la pantalla és una per a tots: un flaix n'hi ha prou
+            }
         }
-        if (blinded) ScreenFlash.Blind(1.3f);
     }
 
     void FixedUpdate()

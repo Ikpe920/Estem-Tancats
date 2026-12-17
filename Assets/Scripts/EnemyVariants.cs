@@ -150,6 +150,7 @@ public static class EnemyVariants
     {
         SpriteRenderer sr = HazardFx.MakeCircle(pos, radius, color, 5);
         sr.gameObject.AddComponent<BurstFx>().Init(duration, color);
+        NetWorld.TrackVisual(sr.gameObject);
     }
 }
 
@@ -270,7 +271,7 @@ public class OllaPressio : MonoBehaviour
 
             // el cercle vermell a terra: fins on arribarà l'explosió
             AudioManager.Play("fuse");
-            dangerRing = HazardFx.MakeCircle(transform.position, Radius, new Color(1f, 0.2f, 0.1f, 0.15f), -2);
+            dangerRing = NetWorld.Track(HazardFx.MakeCircle(transform.position, Radius, new Color(1f, 0.2f, 0.1f, 0.15f), -2));
         }
 
         // parpelleja en vermell i l'olla tremola, cada cop més de pressa

@@ -17,6 +17,9 @@ public class Breakable : MonoBehaviour
     private float hitAt = -1f;
     private bool broken;
 
+    // en línia, al client: la caixa és de l'amfitrió; els cops s'hi envien i el color arriba per xarxa
+    [System.NonSerialized] public bool IsPuppet;
+
     void Start()
     {
         maxHealth = Mathf.Max(1, health);
@@ -27,6 +30,7 @@ public class Breakable : MonoBehaviour
     public void Hit(int damage)
     {
         if (broken) return;
+        if (IsPuppet) { NetWorld.SendPropHit(gameObject, damage); return; }
 
         health -= damage;
         flashUntil = Time.time + 0.08f;
@@ -36,7 +40,7 @@ public class Breakable : MonoBehaviour
 
     void Update()
     {
-        if (sr == null) return;
+        if (sr == null || IsPuppet) return;
 
         // el color: vermellós un instant en rebre, i cada cop més fosc com més tocada està
         float damaged = 1f - Mathf.Clamp01((float)health / Mathf.Max(1, maxHealth));

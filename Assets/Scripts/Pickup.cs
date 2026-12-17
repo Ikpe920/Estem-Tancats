@@ -85,6 +85,7 @@ public class Pickup : MonoBehaviour
         float size = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
         if (size > 0.01f) body.transform.localScale = Vector3.one * (0.8f / size);
         p.body = body.transform;
+        NetWorld.TrackPickup(go); // en línia: els clients el veuen (l'agafa qui hi passa, a l'amfitrió)
     }
 
     static SpriteRenderer Layer(Transform parent, string name, Sprite sprite, Color color, int order, Vector3 pos, Vector3 scale)

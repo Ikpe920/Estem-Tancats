@@ -17,6 +17,7 @@ public class FireHazard : MonoBehaviour
                 sr.gameObject.name = "Foc";
                 sr.transform.SetParent(transform, true);
                 sr.gameObject.AddComponent<FireZone>();
+                NetWorld.TrackVisual(sr.gameObject); // en línia: els clients veuen el foc
             }
 
             yield return new WaitForSeconds(Random.Range(3f, 5f));
