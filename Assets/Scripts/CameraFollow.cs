@@ -78,7 +78,7 @@ public class CameraFollow : MonoBehaviour
 
         // una partida sola: segueix el jugador, com sempre; en cooperatiu, el centre dels que estan drets
         Vector2 focus = target.position;
-        bool coop = PlayerRef.IsCoop;
+        bool coop = PlayerRef.IsCoop && !NetGame.Active; // en línia, cada ordinador segueix el seu xef
         if (coop)
         {
             if (PlayerHealth.IsDying && PlayerHealth.DyingPlayer != null) focus = PlayerHealth.DyingPlayer.transform.position; // el que cau l'últim

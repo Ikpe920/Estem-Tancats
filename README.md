@@ -17,6 +17,21 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
 - **Menú degustació** (*Boss Rush*): només caps, l'un darrere l'altre i contra rellotge. No hi ha clients normals. Comences amb 4 plats (dos cofres) i cada cap deixa un cofre i un cor. El rellotge només corre mentre lluites. Hi ha 5 menús, cadascun amb el seu rècord: Clàssic (els 8 caps en ordre), Del xef (tots enfurismats), Sorpresa (ordre a l'atzar), Infernal (4 plats de dos caps alhora) i Fantasma (els 8 caps i el Fantasma de postres; cal haver-lo vençut a El Servei).
 - **Repte del dia**: una partida curta de 15 onades (3 sales i 3 caps) amb una regla que canvia cada dia i és la mateixa per a tothom (només plats rars, un sol cor, clients amb pressa, tot és especial, sense dash, paella calenta o festa d'elit). Té el seu rècord del dia i, el primer cop que el superes cada dia, dona 60 propines (120 amb un sol cor).
 
+### Cooperatiu
+
+**Al mateix ordinador (fins a 4 jugadors):** durant una partida, prem **Select** (View · Share) en un altre comandament i s'hi afegeix un xef nou al costat del J1, amb el seu color i l'etiqueta J2, J3 o J4. El J1 juga amb teclat i ratolí o amb el seu comandament; els altres, cadascun amb el seu comandament.
+- Els clients i els caps van a pel xef que tenen més a prop, i els atacs d'àrea toquen tothom.
+- La càmera segueix el grup i s'allunya una mica perquè hi càpiguen tots.
+- Si un xef perd tots els cors, **cau a terra**. Un company el reviu quedant-s'hi a prop uns segons (s'omple un anell). En acabar l'onada, els caiguts tornen amb un cor. La partida s'acaba quan cauen tots.
+- De moment, els plats i l'experiència són només del J1, i els altres xefs no tenen habilitat.
+
+**En línia (en construcció):** a la tria de mode, **Jugar en línia** → tries el xef → la sala d'espera. Un jugador per ordinador, fins a 4.
+- L'amfitrió prem **Crear partida**: la pantalla li mostra la seva IP. Els altres l'escriuen i premen **Unir-se**. Quan hi són tots, l'amfitrió prem **Començar**.
+- Funciona a la mateixa xarxa (wifi de casa o de l'institut). Per internet, l'amfitrió ha d'obrir el port **7777 (UDP)** del router, o bé podeu fer servir una VPN de xarxa local virtual.
+- Ara mateix només es veuen els xefs dels altres movent-se: els clients, els caps i la vida només funcionen a l'ordinador de l'amfitrió. Que tothom jugui la mateixa partida és la feina de les fases següents.
+- Per provar-ho sol: fes un build, obre'l alhora que l'Editor i connecta't a `localhost`.
+- La xarxa la fa **Mirror** (llicència MIT), que ja ve dins del projecte a `Assets/Mirror`: no cal instal·lar res.
+
 ### Propines, dificultat i reptes
 
 - En acabar cada partida guanyes **propines**: punts / 25 + onada × 4, multiplicat segons la dificultat (i +10% per cada nivell del *Pot de propines* del Rebost).
@@ -132,6 +147,7 @@ Cada sala té els seus perills: taules a la Sala (es poden bolcar amb E i paren 
 | Triar plat | Clic o 1–5 · H cura · R canvia les opcions | Creu o joystick per triar · A · Creu per agafar · X · Quadrat cura · Y · Triangle canvia |
 | Triar xef | Fletxes esquerra/dreta (o A/D) o 1–5 · Fletxes amunt/avall o V vestit · Tab dificultat · R reptes · Enter o Espai per jugar · Esc enrere | Creu (amunt/avall vestit) · LB/RB dificultat · Y reptes · A o Start per jugar · B enrere |
 | Hores extres, després de l'onada 40 | Enter continuar · Esc acabar | A o Start continuar · B acabar |
+| Afegir un jugador (cooperatiu local) | — | Select · View · Share al comandament nou |
 | Pausa | Esc | Start · Options (B · Cercle per tornar) |
 | Menús | Ratolí · Esc per tornar (al Receptari, Q/E canvia de pestanya) | Creu o joystick i A · Creu · B · Cercle per tornar (al Receptari, LB/RB canvia de pestanya) |
 
@@ -183,6 +199,7 @@ Per fer el build: *File → Build Profiles*. Les escenes ja estan a la llista en
 ```
 Assets/
   Scenes/      MainMenu → Story → Game → GameOver / Win
+  Mirror/      la llibreria de xarxa Mirror 96.11.6 (sense els exemples ni les proves; no s'ha de tocar)
   Scripts/     tot el codi del joc (en general, un sistema per fitxer)
   Prefabs/     clients, caps i projectils
   Resources/   fons dels actes (Actes/), plats (Dishes/), xefs (Chefs/), retrats (Portraits/), clients especials (Enemies/),
@@ -197,7 +214,9 @@ Scripts principals:
 - `ActManager`: el canvi d'acte (fons, dificultat i clients de cada sala).
 - `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats) i la pantalla de triar-los. `NewDishes`: les especialitats noves i els plats estrella (`Evo`). `XpCoin`: les monedes d'experiència que deixen els clients.
 - `SetBonuses`: els conjunts de plats.
-- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef. `PlayerRef` dona accés ràpid al jugador des de qualsevol script.
+- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador.
+- `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (afegir jugadors amb Select, i els cors i l'etiqueta de cada company).
+- `NetGame`, `EstemNetworkManager`, `NetPlayer` i `NetLobbyScreen`: el cooperatiu en línia (la porta d'entrada que fan servir els menús, el gestor de xarxa de Mirror, el xef de cada jugador a la xarxa i la sala d'espera).
 - `Enemy`: els clients. `EnemyVariants` en fa els clients especials.
 - `BossBrain`: el comportament de cada cap (atacs, 2a fase i punt feble), una classe per cap (`BossCriticBrain`, `BossDrunkBrain`...). `BossIntroScreen` és el cartell de presentació i `BossManager`, la barra de vida. Els scripts antics `BossMelee`, `BossCharger`, `BossSummoner`, `BossTeleporter` i `BossPhases` ja no es fan servir.
 - `HazardManager` i `NewRoomHazards`: els perills de cada sala.
@@ -224,4 +243,5 @@ Els noms de les escenes són a `SceneNames.cs`. Si en reanomenes una, canvia-la 
 
 - **La càmera no és *pixel-perfect***: els sprites són a 64 píxels per unitat i la càmera té mida ortogràfica 5, de manera que l'escala en pantalla no és un nombre enter i, segons la resolució, alguns píxels es veuen una mica desiguals. Es podria arreglar amb el component *Pixel Perfect Camera*.
 - **No hi ha capes de física separades**: tot és a la capa *Default* i els xocs es filtren per codi. Fer capes (jugador, clients, trets...) i configurar-ne la matriu de col·lisions seria més net i més ràpid.
+- **El cooperatiu en línia no està acabat**: ara només es veuen els xefs dels altres. Falta que l'amfitrió passi els clients, els caps, els trets, les monedes i la vida a tothom, i que triar plat no aturi el joc als altres.
 - **No hi ha tests automàtics**: les comprovacions de compilació s'han fet fora de l'Editor, i cal obrir el projecte a Unity per confirmar que compila net abans de fer el build.

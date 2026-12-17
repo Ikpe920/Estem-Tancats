@@ -7,9 +7,11 @@ using TMPro;
 // =====================================================================
 //  TRIA DE MODE (en prémer "Jugar" al menú principal)
 // =====================================================================
-// Dues cartes:
+// Tres cartes:
 // - EL SERVEI: la partida de sempre (història, 40 onades, 8 sales i 8 caps).
 // - MENÚ DEGUSTACIÓ: els 8 caps l'un darrere l'altre, contra rellotge (BossRush).
+// - REPTE DEL DIA: 15 onades amb la regla d'avui.
+// I a baix a la dreta, JUGAR EN LÍNIA (la sala d'espera, NetLobbyScreen).
 // Esc / B tornen al menú.
 public class ModeSelectScreen : MonoBehaviour
 {
@@ -84,14 +86,18 @@ public class ModeSelectScreen : MonoBehaviour
         cards = new[] { (RectTransform)normal.transform, (RectTransform)rush.transform, (RectTransform)daily.transform };
 
         Button back = EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.30f, 0.30f, 0.35f), () => Close(true));
+        // en línia: a baix a la dreta, sota el repte del dia
+        Button online = EndScreenUI.CreateButton(root, "JUGAR EN LÍNIA", new Vector2(0.8f, 0.1f), new Vector2(420f, 72f), new Color(0.18f, 0.36f, 0.58f),
+            () => { Close(false); if (menu != null) menu.PlayOnline(); });
         this.root = root;
-        firstPage = new GameObject[] { normal.gameObject, rush.gameObject, back.gameObject, daily.gameObject };
+        firstPage = new GameObject[] { normal.gameObject, rush.gameObject, back.gameObject, daily.gameObject, online.gameObject };
 
-        // navegació amb el comandament només entre aquests tres botons (no els del menú de sota)
+        // navegació amb el comandament només entre aquests botons (no els del menú de sota)
         Link(normal, null, rush, null, back);
         Link(rush, normal, daily, null, back);
-        Link(daily, rush, null, null, back);
-        Link(back, null, null, normal, null);
+        Link(daily, rush, null, null, online);
+        Link(back, null, online, normal, null);
+        Link(online, back, null, daily, null);
 
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(normal.gameObject);
     }

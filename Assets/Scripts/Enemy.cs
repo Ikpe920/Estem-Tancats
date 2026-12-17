@@ -48,6 +48,8 @@ public class Enemy : MonoBehaviour
     private Rigidbody2D rb;
     private SpriteRenderer spriteRenderer;
     private Transform player;          // el jugador que persegueix (en cooperatiu, el dret més proper)
+    private static int retargetCounter; // per repartir els canvis d'objectiu entre clients (sense Random)
+    private int retargetJitter;
     private PlayerHealth targetHealth;
     private float retargetAt;
     private float nextDamageTime;
@@ -79,6 +81,7 @@ public class Enemy : MonoBehaviour
 
     void Awake()
     {
+        retargetJitter = retargetCounter++ & 7;
         if (GetComponent<WalkAnimator>() == null) gameObject.AddComponent<WalkAnimator>(); // animació de caminar
         rb = GetComponent<Rigidbody2D>();
         if (rb != null) rb.interpolation = RigidbodyInterpolation2D.Interpolate; // moviment suau
@@ -135,7 +138,7 @@ public class Enemy : MonoBehaviour
         float now = Time.time;
         bool lost = targetHealth == null || (targetHealth.IsDown && PlayerRef.StandingCount > 0);
         if (!force && !lost && now < retargetAt) return;
-        retargetAt = now + 0.4f + (GetInstanceID() & 7) * 0.0125f; // sense Random: no toca la llavor de les partides diàries
+        retargetAt = now + 0.4f + retargetJitter * 0.0125f; // sense Random: no toca la llavor de les partides diàries
         targetHealth = PlayerRef.NearestHealth(transform.position);
         if (targetHealth != null) player = targetHealth.transform;
         else
