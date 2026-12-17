@@ -10,6 +10,8 @@ public class PlayerMovement : MonoBehaviour
     public float slipAcceleration = 7f;            // com més baix, més llisca
 
     private Rigidbody2D rb;
+    private PlayerControls controls; // d'on llegeix el teclat / comandament d'aquest jugador
+    private PlayerHealth health;
     private SpriteRenderer spriteRenderer;
     private Camera cam;
     private Vector2 input;
@@ -54,6 +56,9 @@ public class PlayerMovement : MonoBehaviour
     void Awake()
     {
         if (GetComponent<WalkAnimator>() == null) gameObject.AddComponent<WalkAnimator>(); // animació de caminar
+        controls = GetComponent<PlayerControls>();
+        if (controls == null) controls = gameObject.AddComponent<PlayerControls>();
+        health = GetComponent<PlayerHealth>();
         rb = GetComponent<Rigidbody2D>();
         // la física va a 50 Hz i la pantalla a més: sense interpolació el jugador va a tirones
         if (rb != null) rb.interpolation = RigidbodyInterpolation2D.Interpolate;
@@ -62,8 +67,20 @@ public class PlayerMovement : MonoBehaviour
         UpdateFacingSprite();
     }
 
+    // cooperatiu: caigut a terra, esperant que el reviscolin
+    bool Down => health != null && health.IsDown;
+
     void Update()
     {
+        if (Down)
+        {
+            // no es mou ni fa dash (i no es guarda cap dash per quan el reviscolin)
+            input = Vector2.zero;
+            isDashing = false;
+            dashBufferedUntil = 0f;
+            return;
+        }
+
         input = ReadMoveInput().normalized; // perquè en diagonal no vagi més ràpid
 
         if (input != Vector2.zero && input != facing)
@@ -75,27 +92,10 @@ public class PlayerMovement : MonoBehaviour
         UpdateDash();
     }
     // moviment amb el nou Input System: WASD, fletxes i joystick esquerre
+    // (els jugadors 2-4 només amb el seu comandament: ho decideix PlayerControls)
     Vector2 ReadMoveInput()
     {
-        Vector2 v = Vector2.zero;
-
-        Keyboard kb = Keyboard.current;
-        if (kb != null)
-        {
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed)  v.x -= 1f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) v.x += 1f;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed)  v.y -= 1f;
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed)    v.y += 1f;
-        }
-
-        Gamepad pad = GamepadInput.ActivePad; // el mateix comandament que la resta del joc (no salta amb Steam/DS4Windows)
-        if (v == Vector2.zero && pad != null)
-        {
-            Vector2 stick = pad.leftStick.ReadValue();
-            if (stick.magnitude > 0.2f) v = stick; // zona morta
-        }
-
-        return v;
+        return controls != null ? controls.Move() : Vector2.zero;
     }
 
     public void Knockback(Vector2 direction, float force, float duration)
@@ -106,6 +106,12 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (Down)
+        {
+            rb.linearVelocity = Vector2.zero; // a terra no el mou res
+            return;
+        }
+
         if (isDashing)
         {
             rb.linearVelocity = dashDirection * dashSpeed;
@@ -156,7 +162,7 @@ public class PlayerMovement : MonoBehaviour
         else Squash.Kick(gameObject, -0.26f, 0.38f);
         AudioManager.Play("dash");
         Fx.Dust(transform.position);
-        GamepadInput.Rumble(0.0f, 0.25f, 0.07f);
+        if (controls != null) controls.Rumble(0.0f, 0.25f, 0.07f); // el comandament d'aquest jugador
         isDashing = true;
         dashEndTime = Time.time + dashDuration;
         nextDashTime = Time.time + dashCooldown;
@@ -167,17 +173,15 @@ public class PlayerMovement : MonoBehaviour
 
     bool DashPressed()
     {
-        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) return true;
-        Gamepad pad = GamepadInput.ActivePad;
-        if (pad != null && pad.rightShoulder.wasPressedThisFrame) return true;
-        return false;
+        return controls != null && controls.DashPressed();
     }
 
     Vector2 GetDashDirection()
     {
-        if (dashTowardsMouse && cam != null && Mouse.current != null)
+        Mouse mouse = controls != null ? controls.MouseDevice : null; // el ratolí només és del jugador 1
+        if (dashTowardsMouse && cam != null && mouse != null)
         {
-            Vector2 mouseWorld = cam.ScreenToWorldPoint(Mouse.current.position.ReadValue());
+            Vector2 mouseWorld = cam.ScreenToWorldPoint(mouse.position.ReadValue());
             Vector2 toMouse = (mouseWorld - (Vector2)transform.position).normalized;
             if (toMouse != Vector2.zero) return toMouse;
         }

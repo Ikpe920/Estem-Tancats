@@ -17,11 +17,18 @@ public class CameraFollow : MonoBehaviour
     [Header("Límits")]
     public bool clampToArena = true; // la càmera no surt de la sala (no es veu el buit de fora)
 
+    [Header("Cooperatiu")]
+    public float coopMaxZoom = 1.45f;  // com a molt, la vista es fa aquestes vegades més gran per veure tothom
+    public float coopMargin = 2.2f;    // marge (unitats) al voltant dels jugadors
+    public float zoomSmooth = 3f;      // com de pressa s'obre i es tanca la vista
+    private float baseSize;            // la mida de la vista d'una partida sola
+
     void Awake()
     {
         Instance = this;
         baseZ = transform.position.z;
         cam = GetComponent<Camera>();
+        if (cam != null) baseSize = cam.orthographicSize;
     }
 
     void Start()
@@ -69,10 +76,51 @@ public class CameraFollow : MonoBehaviour
         if (target == null) return;
         if (baseZ == 0f) baseZ = transform.position.z;
 
-        Vector3 desired = ClampToArena(new Vector3(target.position.x, target.position.y, baseZ));
+        // una partida sola: segueix el jugador, com sempre; en cooperatiu, el centre dels que estan drets
+        Vector2 focus = target.position;
+        bool coop = PlayerRef.IsCoop;
+        if (coop)
+        {
+            if (PlayerHealth.IsDying && PlayerHealth.DyingPlayer != null) focus = PlayerHealth.DyingPlayer.transform.position; // el que cau l'últim
+            else focus = PlayerRef.Center();
+        }
+        UpdateZoom(coop);
+
+        Vector3 desired = ClampToArena(new Vector3(focus.x, focus.y, baseZ));
         Vector3 currentNoShake = transform.position - shakeOffset;
         Vector3 basePos = Vector3.Lerp(currentNoShake, desired, 1f - Mathf.Exp(-smooth * Time.deltaTime)); // igual a qualsevol fps
         transform.position = new Vector3(basePos.x + shakeOffset.x, basePos.y + shakeOffset.y, baseZ);
+    }
+
+    // cooperatiu: obre la vista just el que cal perquè tots els jugadors drets hi càpiguen (amb marge)
+    void UpdateZoom(bool coop)
+    {
+        if (cam == null || !cam.orthographic || baseSize <= 0f) return;
+        if (coop && PlayerHealth.IsDying) return; // durant la caiguda final la vista no canvia
+        float want = baseSize;
+        if (coop)
+        {
+            bool any = false;
+            Vector2 min = Vector2.zero, max = Vector2.zero;
+            foreach (PlayerHealth p in PlayerRef.All)
+            {
+                if (p == null || p.IsDown) continue;
+                Vector2 q = p.transform.position;
+                if (!any) { min = max = q; any = true; }
+                else { min = Vector2.Min(min, q); max = Vector2.Max(max, q); }
+            }
+            if (any)
+            {
+                float needH = (max.y - min.y) * 0.5f + coopMargin;
+                float needW = ((max.x - min.x) * 0.5f + coopMargin) / Mathf.Max(0.1f, cam.aspect);
+                want = Mathf.Clamp(Mathf.Max(needH, needW), baseSize, baseSize * coopMaxZoom);
+            }
+        }
+        else if (Mathf.Approximately(cam.orthographicSize, baseSize)) return; // una partida sola: no es toca res
+
+        float size = Mathf.Lerp(cam.orthographicSize, want, 1f - Mathf.Exp(-zoomSmooth * Time.deltaTime));
+        if (Mathf.Abs(size - want) < 0.002f) size = want;
+        cam.orthographicSize = size;
     }
 
     // manté la vista dins de la sala (fins a la vora de fora de les parets)
