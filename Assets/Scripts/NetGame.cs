@@ -1,0 +1,46 @@
+using System;
+using UnityEngine;
+using Mirror;
+
+// =====================================================================
+//  COOPERATIU EN LÍNIA (Mirror): la porta d'entrada per a la resta del joc
+// =====================================================================
+// Els menús i els scripts del joc només parlen amb aquesta classe; la feina de veritat
+// la fa l'EstemNetworkManager (que es crea sol quan cal). Un jugador per ordinador.
+public static class NetGame
+{
+    public const ushort Port = 7777;
+    public const uint PlayerAssetId = 0x45540001; // l'identificador dels jugadors en xarxa (no és cap prefab)
+
+    // hi ha una partida en línia en marxa (creada o unida)
+    public static bool Active => NetworkServer.active || NetworkClient.active;
+    // aquest ordinador és l'amfitrió (servidor + jugador)
+    public static bool IsHost => NetworkServer.active;
+    // aquest ordinador s'hi ha unit (no és l'amfitrió)
+    public static bool IsClientOnly => NetworkClient.active && !NetworkServer.active;
+    // el client ja està connectat (no només intentant-ho)
+    public static bool Connected => NetworkClient.isConnected;
+
+    // quants jugadors hi ha a la sala (l'amfitrió inclòs)
+    public static int PlayerCount => EstemNetworkManager.LobbyPlayers;
+
+    // un missatge per al menú (p. ex. "L'amfitrió ha tancat la partida"); el menú el mostra i el buida
+    public static string StatusMessage;
+
+    // la sala ha canviat (algú entra o surt, o canvia l'estat de la connexió)
+    public static event Action OnLobbyChanged;
+    public static void RaiseLobbyChanged() { OnLobbyChanged?.Invoke(); }
+
+    public static string LastAddress
+    {
+        get { return PlayerPrefs.GetString("net_ip", "localhost"); }
+        set { PlayerPrefs.SetString("net_ip", value); PlayerPrefs.Save(); }
+    }
+
+    public static void Host() { EstemNetworkManager.Ensure().HostGame(); }
+    public static void Join(string address) { LastAddress = address; EstemNetworkManager.Ensure().JoinGame(address); }
+    // només l'amfitrió: tothom passa a l'escena del joc
+    public static void StartGame() { if (IsHost) EstemNetworkManager.Ensure().StartGame(); }
+    // surt de la partida en línia (sigui amfitrió o client)
+    public static void Leave() { if (EstemNetworkManager.Instance != null) EstemNetworkManager.Instance.Shutdown(); }
+}
