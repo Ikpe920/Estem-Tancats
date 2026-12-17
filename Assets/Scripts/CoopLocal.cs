@@ -315,7 +315,7 @@ public class CoopLocal : MonoBehaviour
         bg.raycastTarget = false;
 
         TextMeshProUGUI label = EndScreenUI.CreateText(box.transform, "Text",
-            "Comandament lliure: prem Start · Options per jugar en cooperatiu", 32f, new Vector2(0.5f, 0.5f),
+            "Comandament lliure: prem Share · Select per jugar en cooperatiu", 32f, new Vector2(0.5f, 0.5f),
             new Vector2(1060f, 66f), new Color(1f, 0.95f, 0.85f));
         label.raycastTarget = false;
         label.enableAutoSizing = true;
