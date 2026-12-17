@@ -52,6 +52,7 @@ public class CoopLocal : MonoBehaviour
 
     void Update()
     {
+        if (NetGame.Active) return; // en línia, un jugador per ordinador
         if (PlayerRef.Count >= PlayerRef.MaxPlayers) return;
         // ni en pausa, ni a les pantalles pròpies (triar plat, presentació del cap...), ni mentre es perd
         if (Time.timeScale == 0f || PlayerHealth.IsDying || GamepadInput.CustomScreens > 0 || PauseMenu.IsOpen) return;
@@ -110,16 +111,7 @@ public class CoopLocal : MonoBehaviour
 
         Vector2 pos = FreeSpot(main.transform.position);
 
-        // es copia dins d'un objecte apagat: així cap Awake de la còpia s'executa fins que està neta i preparada
-        GameObject holder = new GameObject("CoopSpawn");
-        holder.SetActive(false);
-        GameObject clone = Instantiate(main.gameObject, new Vector3(pos.x, pos.y, main.transform.position.z), Quaternion.identity, holder.transform);
-        clone.name = "Jugador" + (index + 1);
-
-        // fora els fills (olives que giren, etc.) i els components que només són del jugador 1
-        for (int i = clone.transform.childCount - 1; i >= 0; i--) DestroyImmediate(clone.transform.GetChild(i).gameObject);
-        foreach (MonoBehaviour b in clone.GetComponents<MonoBehaviour>())
-            if (b != null && !Keep(b)) DestroyImmediate(b);
+        GameObject clone = BeginClone(main.gameObject, pos, "Jugador" + (index + 1));
         foreach (MonoBehaviour b in clone.GetComponents<MonoBehaviour>()) if (b != null) b.enabled = true;
 
         Rigidbody2D rb = clone.GetComponent<Rigidbody2D>();
@@ -146,8 +138,7 @@ public class CoopLocal : MonoBehaviour
         c.AssignPad(pad, twins);
 
         // ara sí: es treu de l'objecte apagat i es desperta (Awake: cors plens, es registra a PlayerRef)
-        clone.transform.SetParent(null, true);
-        Destroy(holder);
+        FinishClone(clone);
         h.SetBaseColor(tint);
         if (h.maxLives != main.maxLives) h.SetMaxLives(main.maxLives);
         clone.AddComponent<CoopPlayerUI>();
@@ -159,6 +150,31 @@ public class CoopLocal : MonoBehaviour
         AudioManager.Play("set");
         GamepadInput.Rumble(pad, 0.3f, 0.4f, 0.2f);
         HazardFx.Popup(pos + Vector2.up * 1.8f, PlayerControls.LabelFor(index) + " s'ha unit!", PlayerControls.LabelColorFor(index), 1.6f);
+    }
+
+    // ---------- CÒPIES DEL JUGADOR 1 (també per als fantasmes del cooperatiu en línia) ----------
+
+    // es copia dins d'un objecte apagat: així cap Awake de la còpia s'executa fins que està neta i preparada.
+    // Fora els fills (olives que giren, etc.) i els components que només són del jugador 1.
+    public static GameObject BeginClone(GameObject main, Vector2 pos, string name)
+    {
+        GameObject holder = new GameObject("CoopSpawn");
+        holder.SetActive(false);
+        GameObject clone = Instantiate(main, new Vector3(pos.x, pos.y, main.transform.position.z), Quaternion.identity, holder.transform);
+        clone.name = name;
+
+        for (int i = clone.transform.childCount - 1; i >= 0; i--) DestroyImmediate(clone.transform.GetChild(i).gameObject);
+        foreach (MonoBehaviour b in clone.GetComponents<MonoBehaviour>())
+            if (b != null && !Keep(b)) DestroyImmediate(b);
+        return clone;
+    }
+
+    // es treu la còpia de l'objecte apagat (es desperta) i se n'esborra l'objecte
+    public static void FinishClone(GameObject clone)
+    {
+        Transform holder = clone.transform.parent;
+        clone.transform.SetParent(null, true);
+        if (holder != null) Destroy(holder.gameObject);
     }
 
     // els xefs no xoquen entre ells (es passen per sobre: si no, es bloquegen als passadissos)
@@ -176,7 +192,7 @@ public class CoopLocal : MonoBehaviour
     }
 
     // un lloc lliure al costat del jugador 1 (sense parets, mobles ni clients), dins de la sala
-    static Vector2 FreeSpot(Vector2 near)
+    public static Vector2 FreeSpot(Vector2 near)
     {
         Vector2[] dirs =
         {
@@ -226,7 +242,7 @@ public class CoopLocal : MonoBehaviour
             bool busy = Time.timeScale == 0f || GamepadInput.CustomScreens > 0 || PauseMenu.IsOpen || PlayerHealth.IsDying;
             if (!busy) played += Time.unscaledDeltaTime;
         }
-        if (Gamepad.all.Count < 2 || PlayerRef.IsCoop) yield break;
+        if (NetGame.Active || Gamepad.all.Count < 2 || PlayerRef.IsCoop) yield break; // en línia no es pot unir ningú aquí
 
         GameObject canvasGo = new GameObject("AvisCooperatiu", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
         canvasGo.transform.SetParent(transform, false);

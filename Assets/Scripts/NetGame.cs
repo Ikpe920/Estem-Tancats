@@ -21,6 +21,11 @@ public static class NetGame
     // el client ja està connectat (no només intentant-ho)
     public static bool Connected => NetworkClient.isConnected;
 
+    // el client encara està intentant connectar
+    public static bool Connecting => NetworkClient.active && !NetworkClient.isConnected;
+    // l'amfitrió ja ha començat la partida (qui entri ara va directe al joc)
+    public static bool Started => EstemNetworkManager.GameStarted;
+
     // quants jugadors hi ha a la sala (l'amfitrió inclòs)
     public static int PlayerCount => EstemNetworkManager.LobbyPlayers;
 

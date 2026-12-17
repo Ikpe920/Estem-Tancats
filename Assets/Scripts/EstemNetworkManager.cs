@@ -1,17 +1,385 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Mirror;
 
-// El gestor de xarxa del joc (Mirror). Es crea en temps d'execució (no és a cap escena).
-// PENDENT (agent de xarxa): implementar-ho seguint el pla de la fase 2.
+// l'estat de la sala que l'amfitrió envia a tothom cada cop que canvia
+public struct LobbyInfoMessage : NetworkMessage
+{
+    public int players;
+    public bool started;
+    public int leftSlot;    // el jugador que acaba de marxar (-1 = cap)
+    public Vector2 leftPos; // on era el seu xef (per a l'avís)
+}
+
+// =====================================================================
+//  EL GESTOR DE XARXA DEL JOC (Mirror + KCP, port 7777)
+// =====================================================================
+// Es crea en temps d'execució (no és a cap escena) i sobreviu als canvis d'escena.
+// No hi ha cap prefab de jugador: el jugador de l'escena de cada ordinador es converteix en objecte de xarxa
+// i els xefs dels altres ordinadors es veuen com a "fantasmes" (NetPlayer.CreateGhost).
+// Fase 2: només la sala i veure's moure. Les onades i els enemics només corren a l'amfitrió.
 public class EstemNetworkManager : NetworkManager
 {
     public static EstemNetworkManager Instance => singleton as EstemNetworkManager;
     public static int LobbyPlayers { get; private set; }
+    // l'amfitrió ja ha començat la partida
+    public static bool GameStarted { get; private set; }
+    // s'està tancant la connexió d'aquest ordinador (els fantasmes no diuen "ha marxat")
+    public static bool Stopping { get; private set; }
 
-    public static EstemNetworkManager Ensure() { return Instance; }
+    // servidor: el número de jugador (0..3) de cada connexió; l'amfitrió és el 0
+    static readonly Dictionary<int, int> slots = new Dictionary<int, int>();
+    static string currentScene = "";
 
-    public void HostGame() { }
-    public void JoinGame(string address) { }
-    public void StartGame() { }
-    public void Shutdown() { }
+    private bool leaving;          // hem marxat nosaltres (no és una desconnexió inesperada)
+    private bool clientConnected;  // el client ha arribat a connectar
+    private bool gotLobbyInfo;     // l'amfitrió ens ha acceptat a la sala
+    private string joinAddress = "";
+    private bool raiseNextFrame;   // tornar a avisar el menú quan Mirror hagi acabat de tancar
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetLobbyStatics()
+    {
+        LobbyPlayers = 0;
+        GameStarted = false;
+        Stopping = false;
+        slots.Clear();
+        currentScene = "";
+    }
+
+    // el gestor (el crea si encara no n'hi ha cap)
+    public static EstemNetworkManager Ensure()
+    {
+        if (Instance != null) return Instance;
+
+        // es configura apagat: el transport llegeix la configuració al seu Awake
+        GameObject go = new GameObject("Xarxa");
+        go.SetActive(false);
+        kcp2k.KcpTransport kcp = go.AddComponent<kcp2k.KcpTransport>();
+        kcp.Port = NetGame.Port;
+        EstemNetworkManager m = go.AddComponent<EstemNetworkManager>();
+        m.transport = kcp;
+        m.playerPrefab = null;
+        m.autoCreatePlayer = false;              // els jugadors els afegim a mà (OnClientSceneChanged)
+        m.maxConnections = PlayerRef.MaxPlayers; // l'amfitrió també compta
+        m.dontDestroyOnLoad = true;
+        m.runInBackground = true;                // la finestra que no té el focus també ha de seguir
+        m.offlineScene = "";
+        m.onlineScene = "";
+        go.SetActive(true);
+        return m;
+    }
+
+    public override void Awake()
+    {
+        base.Awake();
+        if (singleton != this) return;
+        currentScene = SceneManager.GetActiveScene().name;
+        SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        SceneManager.activeSceneChanged += OnActiveSceneChanged;
+    }
+
+    public override void OnDestroy()
+    {
+        SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        base.OnDestroy();
+    }
+
+    public override void Update()
+    {
+        base.Update();
+        if (raiseNextFrame)
+        {
+            raiseNextFrame = false;
+            NetGame.RaiseLobbyChanged();
+        }
+    }
+
+    // ---------- API (la fa servir NetGame) ----------
+
+    public void HostGame()
+    {
+        if (NetGame.Active) Shutdown();
+        ResetLobby();
+        leaving = false;
+        Stopping = false;
+        NetGame.StatusMessage = null;
+        try
+        {
+            StartHost();
+        }
+        catch (Exception e)
+        {
+            // normalment, el port ja l'està fent servir una altra partida en aquest ordinador
+            Debug.LogException(e);
+            leaving = true;
+            try { if (NetworkClient.active) StopClient(); } catch (Exception e2) { Debug.LogException(e2); }
+            NetworkServer.Shutdown();
+            ResetLobby();
+            NetGame.StatusMessage = "No s'ha pogut crear la partida (el port " + NetGame.Port + " ja està ocupat?)";
+        }
+        NetGame.RaiseLobbyChanged();
+    }
+
+    public void JoinGame(string address)
+    {
+        if (NetGame.Active) Shutdown();
+        ResetLobby();
+        leaving = false;
+        Stopping = false;
+        clientConnected = false;
+        gotLobbyInfo = false;
+        joinAddress = string.IsNullOrWhiteSpace(address) ? "localhost" : address.Trim();
+        NetGame.StatusMessage = null;
+        networkAddress = joinAddress;
+        try
+        {
+            StartClient();
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            leaving = true;
+            try { NetworkClient.Shutdown(); } catch (Exception e2) { Debug.LogException(e2); }
+            NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
+        }
+        NetGame.RaiseLobbyChanged();
+    }
+
+    // només l'amfitrió: tothom passa a l'escena del joc
+    public void StartGame()
+    {
+        if (!NetworkServer.active) return;
+        GameStarted = true;
+        ResetRunState();
+        BroadcastLobby();
+        ServerChangeScene(SceneNames.Game);
+    }
+
+    // surt de la partida en línia (sigui amfitrió o client)
+    public void Shutdown()
+    {
+        leaving = true;
+        Stopping = true;
+        if (mode == NetworkManagerMode.Host) StopHost();
+        else if (mode == NetworkManagerMode.ServerOnly) StopServer();
+        else if (NetworkClient.active) StopClient();
+        ResetLobby();
+        NetGame.RaiseLobbyChanged();
+        raiseNextFrame = true;
+    }
+
+    static void ResetLobby()
+    {
+        slots.Clear();
+        LobbyPlayers = 0;
+        GameStarted = false;
+    }
+
+    // una partida nova (ni caps seguits ni repte del dia: en línia, la partida normal)
+    static void ResetRunState()
+    {
+        RunStats.Reset();
+        BossRush.Active = false;
+        DailyChallenge.Active = false;
+        Time.timeScale = 1f;
+    }
+
+    // ---------- CANVIS D'ESCENA ----------
+
+    // sortir de l'escena del joc (Game Over, guanyar, "sortir al menú", tornar a començar...) és deixar la partida en línia
+    void OnActiveSceneChanged(Scene from, Scene to)
+    {
+        string previous = currentScene;
+        currentScene = to.name;
+        if (previous == SceneNames.Game && NetGame.Active && !leaving)
+            Shutdown();
+    }
+
+    public override void OnClientChangeScene(string newSceneName, SceneOperation sceneOperation, bool customHandling)
+    {
+        base.OnClientChangeScene(newSceneName, sceneOperation, customHandling);
+        // el client que s'hi ha unit comença una partida neta (l'amfitrió ja ho ha fet a StartGame)
+        if (newSceneName == SceneNames.Game && !NetworkServer.active) ResetRunState();
+    }
+
+    public override void OnClientSceneChanged()
+    {
+        base.OnClientSceneChanged(); // es posa "a punt"
+        // a l'escena del joc, demanem el nostre jugador (també els que entren a mitja partida)
+        if (SceneManager.GetActiveScene().name == SceneNames.Game && NetworkClient.ready
+            && NetworkClient.localPlayer == null && NetworkClient.connection != null && NetworkClient.connection.identity == null)
+            NetworkClient.AddPlayer();
+    }
+
+    // ---------- SERVIDOR ----------
+
+    public override void OnStartServer()
+    {
+        ResetLobby();
+    }
+
+    public override void OnStopServer()
+    {
+        ResetLobby();
+        raiseNextFrame = true;
+    }
+
+    public override void OnServerConnect(NetworkConnectionToClient conn)
+    {
+        base.OnServerConnect(conn);
+        int slot = conn is LocalConnectionToClient ? 0 : FreeSlot();
+        if (slot < 0)
+        {
+            conn.Disconnect(); // la sala és plena
+            return;
+        }
+        slots[conn.connectionId] = slot;
+        BroadcastLobby();
+    }
+
+    public override void OnServerDisconnect(NetworkConnectionToClient conn)
+    {
+        // "J2 ha marxat" (abans de destruir el seu fantasma: els clients encara el veuen)
+        int left = -1;
+        Vector2 at = Vector2.zero;
+        if (!(conn is LocalConnectionToClient) && conn.identity != null && slots.TryGetValue(conn.connectionId, out int s)
+            && SceneManager.GetActiveScene().name == SceneNames.Game)
+        {
+            left = s;
+            at = conn.identity.transform.position;
+            if (NetworkClient.active) NetPlayer.LeftPopup(left, at);
+        }
+        slots.Remove(conn.connectionId);
+        BroadcastLobby(left, at);
+        base.OnServerDisconnect(conn); // destrueix el seu fantasma
+    }
+
+    // el primer número lliure per a un jugador que no és l'amfitrió (1..3)
+    static int FreeSlot()
+    {
+        for (int s = 1; s < PlayerRef.MaxPlayers; s++)
+            if (!slots.ContainsValue(s)) return s;
+        return -1;
+    }
+
+    void BroadcastLobby(int leftSlot = -1, Vector2 leftPos = default)
+    {
+        LobbyPlayers = slots.Count;
+        LobbyInfoMessage msg = new LobbyInfoMessage { players = LobbyPlayers, started = GameStarted, leftSlot = leftSlot, leftPos = leftPos };
+        // als clients de debò (l'amfitrió ja ho sap)
+        foreach (NetworkConnectionToClient c in NetworkServer.connections.Values)
+            if (c != null && !(c is LocalConnectionToClient) && c.isAuthenticated) c.Send(msg);
+        NetGame.RaiseLobbyChanged();
+    }
+
+    public override void OnServerAddPlayer(NetworkConnectionToClient conn)
+    {
+        if (conn.identity != null) return;
+        if (SceneManager.GetActiveScene().name != SceneNames.Game) return;
+        PlayerHealth main = PlayerRef.Health;
+        if (main == null)
+        {
+            Debug.LogWarning("Xarxa: no hi ha cap jugador a l'escena per crear el jugador en línia");
+            return;
+        }
+
+        int slot = slots.TryGetValue(conn.connectionId, out int s) ? s : 0;
+        GameObject go;
+        if (conn is LocalConnectionToClient)
+        {
+            go = NetPlayer.PrepareLocal(main.gameObject); // l'amfitrió juga amb el seu jugador de sempre
+        }
+        else
+        {
+            Vector2 pos = CoopLocal.FreeSpot(main.transform.position); // el fantasma apareix al costat de l'amfitrió
+            go = NetPlayer.CreateGhost(main.gameObject, pos, slot);
+        }
+        if (go == null) return;
+
+        NetPlayer np = go.GetComponent<NetPlayer>();
+        if (np != null) np.SetSlot(slot);
+        NetworkServer.AddPlayerForConnection(conn, go, NetGame.PlayerAssetId);
+    }
+
+    // ---------- CLIENT ----------
+
+    public override void OnStartClient()
+    {
+        Stopping = false;
+        NetworkClient.RegisterHandler<LobbyInfoMessage>(OnLobbyInfo, false);
+        NetworkClient.RegisterSpawnHandler(NetGame.PlayerAssetId, SpawnPlayer, UnspawnPlayer);
+        NetGame.RaiseLobbyChanged();
+    }
+
+    public override void OnClientConnect()
+    {
+        base.OnClientConnect(); // es posa "a punt" (sense jugador: encara som a la sala)
+        clientConnected = true;
+        NetGame.RaiseLobbyChanged();
+    }
+
+    void OnLobbyInfo(LobbyInfoMessage msg)
+    {
+        if (NetworkServer.active) return; // l'amfitrió ja té les dades de veritat
+        gotLobbyInfo = true;
+        LobbyPlayers = msg.players;
+        GameStarted = msg.started;
+        if (msg.leftSlot >= 0 && NetworkClient.localPlayer != null && SceneManager.GetActiveScene().name == SceneNames.Game)
+            NetPlayer.LeftPopup(msg.leftSlot, msg.leftPos);
+        NetGame.RaiseLobbyChanged();
+    }
+
+    public override void OnClientDisconnect()
+    {
+        base.OnClientDisconnect();
+        if (leaving || NetworkServer.active) return;
+
+        // no l'hem tancat nosaltres: s'explica al menú
+        if (!clientConnected) NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
+        else if (!gotLobbyInfo) NetGame.StatusMessage = "No s'ha pogut entrar a la partida (potser ja és plena)";
+        else NetGame.StatusMessage = "S'ha perdut la connexió amb l'amfitrió";
+        leaving = true;
+        Stopping = true;
+
+        if (SceneManager.GetActiveScene().name == SceneNames.Game)
+            Iris.LoadScene(SceneNames.MainMenu);
+    }
+
+    public override void OnClientError(TransportError error, string reason)
+    {
+        base.OnClientError(error, reason);
+        Debug.LogWarning("Xarxa (client): " + error + " " + reason);
+    }
+
+    public override void OnStopClient()
+    {
+        Stopping = true;
+        if (!NetworkServer.active) ResetLobby();
+        NetGame.RaiseLobbyChanged();
+        raiseNextFrame = true; // quan Mirror ja ho hagi tancat del tot (NetGame.Active == false)
+    }
+
+    // el servidor ens diu que hi ha un jugador: si és el nostre, el de l'escena; si no, un fantasma
+    GameObject SpawnPlayer(SpawnMessage msg)
+    {
+        PlayerHealth local = PlayerRef.Health;
+        if (local == null)
+        {
+            Debug.LogWarning("Xarxa: no hi ha cap jugador a l'escena");
+            return null;
+        }
+        if (msg.isOwner) return NetPlayer.PrepareLocalFromServer(local.gameObject);
+        return NetPlayer.CreateGhost(local.gameObject, msg.position, 0);
+    }
+
+    void UnspawnPlayer(GameObject go)
+    {
+        if (go == null) return;
+        NetPlayer np = go.GetComponent<NetPlayer>();
+        if (np != null && np.IsGhost) Destroy(go);
+        // el jugador de l'escena no es toca (marxa amb l'escena)
+    }
 }
