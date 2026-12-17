@@ -32,12 +32,17 @@ public class PlayerHealth : MonoBehaviour
     private Color baseColor = Color.white;
 
     public int CurrentLives => lives;
+    // cooperatiu: el xef ha caigut i espera que un company el reviscoli (ho gestiona PlayerHealth)
+    public bool IsDown { get; private set; }
+    // 0 = jugador 1 (el principal), 1..3 = els altres en cooperatiu
+    public int PlayerIndex { get; set; }
     public event Action<int> OnLivesChanged; // s'avisa cada cop que els cors canvien
 
     void Awake()
     {
         lives = maxLives;
         IsDying = false;
+        PlayerRef.Register(this);
         spriteRenderer = GetComponent<SpriteRenderer>();
         movement = GetComponent<PlayerMovement>();
         if (spriteRenderer != null) baseColor = spriteRenderer.color;
@@ -167,6 +172,7 @@ public class PlayerHealth : MonoBehaviour
 
     void OnDestroy()
     {
+        PlayerRef.Unregister(this);
         if (IsDying) { IsDying = false; Time.timeScale = 1f; } // per si se surt de l'escena enmig de la mort
     }
 
