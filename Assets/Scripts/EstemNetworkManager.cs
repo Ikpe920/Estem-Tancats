@@ -38,6 +38,8 @@ public class EstemNetworkManager : NetworkManager
     private bool gotLobbyInfo;     // l'amfitrió ens ha acceptat a la sala
     private string joinAddress = "";
     private bool raiseNextFrame;   // tornar a avisar el menú quan Mirror hagi acabat de tancar
+    private bool timedOut;         // el client ha deixat de rebre res de l'amfitrió (no l'ha tancat ell)
+    private bool menuAfterLoad;    // la connexió s'ha perdut mentre es carregava el joc: en acabar, al menú
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetLobbyStatics()
@@ -131,6 +133,8 @@ public class EstemNetworkManager : NetworkManager
         Stopping = false;
         clientConnected = false;
         gotLobbyInfo = false;
+        timedOut = false;
+        menuAfterLoad = false;
         joinAddress = string.IsNullOrWhiteSpace(address) ? "localhost" : address.Trim();
         NetGame.StatusMessage = null;
         networkAddress = joinAddress;
@@ -196,6 +200,12 @@ public class EstemNetworkManager : NetworkManager
         currentScene = to.name;
         if (previous == SceneNames.Game && NetGame.Active && !leaving)
             Shutdown();
+        // s'ha acabat de carregar el joc d'una partida que ja no hi és: cap al menú (si no, seria una partida sola)
+        if (menuAfterLoad && to.name == SceneNames.Game && !NetGame.Active)
+        {
+            menuAfterLoad = false;
+            Iris.LoadScene(SceneNames.MainMenu);
+        }
     }
 
     public override void OnClientChangeScene(string newSceneName, SceneOperation sceneOperation, bool customHandling)
@@ -340,17 +350,21 @@ public class EstemNetworkManager : NetworkManager
         // no l'hem tancat nosaltres: s'explica al menú
         if (!clientConnected) NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
         else if (!gotLobbyInfo) NetGame.StatusMessage = "No s'ha pogut entrar a la partida (potser ja és plena)";
-        else NetGame.StatusMessage = "S'ha perdut la connexió amb l'amfitrió";
+        else if (timedOut) NetGame.StatusMessage = "S'ha perdut la connexió amb l'amfitrió";
+        else NetGame.StatusMessage = "L'amfitrió ha tancat la partida";
         leaving = true;
         Stopping = true;
 
         if (SceneManager.GetActiveScene().name == SceneNames.Game)
             Iris.LoadScene(SceneNames.MainMenu);
+        else if (loadingSceneAsync != null)
+            menuAfterLoad = true; // encara s'està carregant el joc
     }
 
     public override void OnClientError(TransportError error, string reason)
     {
         base.OnClientError(error, reason);
+        if (error == TransportError.Timeout) timedOut = true;
         Debug.LogWarning("Xarxa (client): " + error + " " + reason);
     }
 

@@ -215,7 +215,7 @@ public class NetLobbyScreen : MonoBehaviour
         }
         else if (s == State.Connected)
         {
-            SetText(clientText, "Connectat! Esperant que l'amfitrió comenci…");
+            SetText(clientText, "Connectat! Esperant que l'amfitrió comenci...");
             SetText(clientPlayersText, players);
         }
     }

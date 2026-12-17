@@ -34,12 +34,14 @@ public class NetPlayer : NetworkBehaviour
     private Vector2 velocity;
     private SpriteRenderer sr;
     private Rigidbody2D rb;
+    private WalkAnimator walk;
     private TextMeshPro label;
 
     void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
         rb = GetComponent<Rigidbody2D>();
+        walk = GetComponent<WalkAnimator>();
         lastPos = transform.position;
     }
 
@@ -88,6 +90,7 @@ public class NetPlayer : NetworkBehaviour
         // només es queda l'animació de caminar (els sprites de cada direcció els guarda el NetPlayer)
         foreach (MonoBehaviour b in clone.GetComponents<MonoBehaviour>())
             if (b != null && !(b is WalkAnimator)) DestroyImmediate(b);
+        if (clone.GetComponent<WalkAnimator>() == null) clone.AddComponent<WalkAnimator>();
         foreach (MonoBehaviour b in clone.GetComponents<MonoBehaviour>()) if (b != null) b.enabled = true;
         foreach (Collider2D c in clone.GetComponents<Collider2D>()) if (c != null) DestroyImmediate(c);
         Rigidbody2D body = clone.GetComponent<Rigidbody2D>();
@@ -224,14 +227,14 @@ public class NetPlayer : NetworkBehaviour
             if (FacingSprite() != shown) UpdateFacingSprite();
         }
 
-        // la velocitat aproximada, perquè el WalkAnimator mogui les cames
+        // la velocitat aproximada, perquè el WalkAnimator mogui les cames (el fantasma no té física)
         float dt = Time.unscaledDeltaTime;
         if (dt > 0f)
         {
             Vector2 v = delta / dt;
             if (v.magnitude > 30f) v = Vector2.zero; // un salt (teletransport), no una passa
             velocity = Vector2.Lerp(velocity, v, 1f - Mathf.Exp(-12f * dt));
-            if (rb != null) rb.linearVelocity = velocity;
+            if (walk != null) walk.externalSpeed = velocity.magnitude;
         }
 
         if (label != null)

@@ -99,7 +99,8 @@ public class PauseMenu : MonoBehaviour
     // si la finestra perd el focus enmig de la partida, pausem
     void OnApplicationFocus(bool focused)
     {
-        if (!focused) TryOpen();
+        // en línia no: el joc dels altres no s'atura (i dos jocs al mateix ordinador es treuen el focus)
+        if (!focused && !NetGame.Active) TryOpen();
     }
 
     bool PausePressed()
@@ -127,6 +128,8 @@ public class PauseMenu : MonoBehaviour
         RefreshTutorialButton();
         RefreshVibration();
         RefreshFilm();
+        // en línia, "tornar a començar" tallaria la connexió i faria una partida sola: no hi és
+        if (restartButton != null) restartButton.gameObject.SetActive(!NetGame.Active);
         root.SetActive(true);
         AudioManager.Play("ui_click");
 

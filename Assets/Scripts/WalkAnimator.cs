@@ -10,6 +10,8 @@ public class WalkAnimator : MonoBehaviour
     public float minSpeed = 0.25f;     // per sota d'això es considera que està quiet
     public float framesPerUnit = 2.4f; // fotogrames per cada unitat de velocitat
     public float minFps = 5f, maxFps = 14f;
+    // si és >= 0, la velocitat la dona un altre script (els fantasmes en línia, que no tenen física)
+    [System.NonSerialized] public float externalSpeed = -1f;
 
     // sprite dret -> els seus dos fotogrames (null si no en té); i cada fotograma -> el seu sprite dret
     static readonly Dictionary<Sprite, Sprite[]> framesOf = new Dictionary<Sprite, Sprite[]>();
@@ -53,7 +55,7 @@ public class WalkAnimator : MonoBehaviour
         Sprite[] frames = FramesFor(standing);
         if (frames == null) return;
 
-        float speed = rb != null ? rb.linearVelocity.magnitude : 0f;
+        float speed = externalSpeed >= 0f ? externalSpeed : rb != null ? rb.linearVelocity.magnitude : 0f;
         if (speed < minSpeed || Time.timeScale == 0f)
         {
             phase = 0f;

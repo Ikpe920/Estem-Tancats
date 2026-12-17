@@ -36,6 +36,14 @@ public static class NetGame
     public static event Action OnLobbyChanged;
     public static void RaiseLobbyChanged() { OnLobbyChanged?.Invoke(); }
 
+    // sense recàrrega del domini, els estàtics sobreviuen d'una prova a l'altra de l'editor
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        StatusMessage = null;
+        OnLobbyChanged = null;
+    }
+
     public static string LastAddress
     {
         get { return PlayerPrefs.GetString("net_ip", "localhost"); }
