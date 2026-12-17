@@ -10,6 +10,8 @@ public class PlayerShooting : MonoBehaviour
     public int damage = 1;
 
     private Camera cam;
+    private PlayerControls controls; // d'on llegeix el ratolí / comandament d'aquest jugador
+    private PlayerHealth health;
     public static int ShotsFired; // trets fets des que ha començat el joc (el tutorial ho mira)
     private float nextFireTime;
     private Vector2 lastPadAim = Vector2.right; // última direcció apuntada amb el joystick dret
@@ -58,7 +60,14 @@ public class PlayerShooting : MonoBehaviour
     void Awake()
     {
         cam = Camera.main;
+        controls = GetComponent<PlayerControls>();
+        if (controls == null) controls = gameObject.AddComponent<PlayerControls>();
+        health = GetComponent<PlayerHealth>();
     }
+
+    // cooperatiu: caigut a terra, esperant que el reviscolin
+    bool Down => health != null && health.IsDown;
+    bool IsMain => controls == null || controls.IsMain;
 
     // ---------- LA CALOR DE LA PAELLA (sobreescalfament) ----------
     // Disparar sense parar escalfa la paella; si arriba al màxim, s'encalla uns segons i no pots disparar.
@@ -75,7 +84,11 @@ public class PlayerShooting : MonoBehaviour
     {
         if (Time.timeScale == 0) return; // no disparar mentre la botiga està oberta
         UpdateHeat();
-        WaveEvents.Tick();
+        // els esdeveniments de l'onada només els avança el jugador 1 (si no, en cooperatiu anirien més de pressa);
+        // l'Hora boja també accelera els companys
+        if (IsMain) WaveEvents.Tick();
+        else if (WaveEvents.Current == WaveEventKind.HoraBoja) GrantHaste(0.2f);
+        if (Down) return; // a terra no es dispara
         if (WaveEvents.NoShooting) return; // inspecció sanitària: ara no es pot llançar menjar
         if (Overheated) return;
         if (Time.time < nextFireTime) return;
@@ -115,7 +128,7 @@ public class PlayerShooting : MonoBehaviour
             heatBg = MakeBar("CalorFons", new Color(0.1f, 0.06f, 0.06f, 0.85f), 30);
             heatFill = MakeBar("Calor", Color.white, 31);
         }
-        bool show = Heat > 0.05f && !PlayerHealth.IsDying;
+        bool show = Heat > 0.05f && !PlayerHealth.IsDying && !Down;
         heatBg.enabled = heatFill.enabled = show;
         if (!show) return;
         const float W = 1.1f, Hh = 0.13f;
@@ -144,7 +157,8 @@ public class PlayerShooting : MonoBehaviour
     {
         dir = Vector2.zero;
 
-        Gamepad pad = GamepadInput.ActivePad; // el mateix comandament que la resta del joc
+        // el jugador 1: el mateix comandament que la resta del joc; els companys, el seu
+        Gamepad pad = controls != null ? controls.Pad : GamepadInput.ActivePad;
         if (pad != null)
         {
             Vector2 stick = pad.rightStick.ReadValue();
@@ -158,6 +172,7 @@ public class PlayerShooting : MonoBehaviour
             }
         }
 
+        if (!IsMain) return false; // el ratolí només és del jugador 1
         Mouse mouse = Mouse.current;
         if (DebugMode.MouseOverPanel) return false; // no disparar en clicar el quadre del mode de prova
         if (PauseMenu.SuppressMouseFire)
@@ -198,7 +213,8 @@ public class PlayerShooting : MonoBehaviour
     // la mira: una fletxeta davant del xef, cap on apunta el joystick dret (només amb comandament)
     void LateUpdate()
     {
-        bool show = GamepadInput.UsingGamepad && Time.timeScale > 0f && !PlayerHealth.IsDying;
+        bool usingPad = controls != null ? controls.UsingGamepad : GamepadInput.UsingGamepad;
+        bool show = usingPad && Time.timeScale > 0f && !PlayerHealth.IsDying && !Down;
         if (reticle == null)
         {
             if (!show) return;
@@ -207,6 +223,7 @@ public class PlayerShooting : MonoBehaviour
             reticleSr = go.AddComponent<SpriteRenderer>();
             reticleSr.sprite = SpriteFactory.Arrow();
             reticleSr.color = new Color(1f, 0.9f, 0.5f, 0.85f);
+            if (!IsMain) { Color c = PlayerControls.LabelColorFor(controls.Index); c.a = 0.85f; reticleSr.color = c; } // la mira de cada company, del seu color
             reticleSr.sortingOrder = 6;
             go.transform.localScale = Vector3.one * 0.38f;
         }

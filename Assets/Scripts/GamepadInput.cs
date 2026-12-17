@@ -95,7 +95,7 @@ public class GamepadInput : MonoBehaviour
             if (!(d is Gamepad) && !(d is Joystick)) continue;
             pads++;
             bool current = d == ActivePad;
-            GUILayout.Label((current ? "▶ " : "   ") + d.displayName + "  [" + d.layout + "]" + (d.enabled ? "" : "  (DESACTIVAT)"), Rich());
+            GUILayout.Label((current ? "▶ " : "   ") + d.displayName + "  [" + d.layout + "]" + (d.enabled ? "" : "  (DESACTIVAT)") + (d is Gamepad && IsClaimed((Gamepad)d) ? "  (company, cooperatiu)" : ""), Rich());
         }
         foreach (InputDevice d in InputSystem.disconnectedDevices)
             if (d is Gamepad || d is Joystick) GUILayout.Label("   (desconnectat) " + d.displayName + "  [" + d.layout + "]", Rich());
@@ -155,15 +155,41 @@ public class GamepadInput : MonoBehaviour
         activePad = null;
         activePadLastInput = 0f;
         playStationCache.Clear();
+        claimed.Clear();
+        rumblingPads.Clear();
     }
 
+    // el comandament del jugador 1 (mai un dels que fan servir els jugadors 2-4 en cooperatiu)
     public static Gamepad ActivePad
     {
         get
         {
-            if (activePad != null && activePad.added) return activePad;
-            return Gamepad.current;
+            if (activePad != null && activePad.added && !IsClaimed(activePad)) return activePad;
+            Gamepad cur = Gamepad.current;
+            if (cur == null || !IsClaimed(cur)) return cur;
+            // l'últim tocat és d'un company: el jugador 1 es queda amb el primer lliure (si n'hi ha)
+            foreach (Gamepad g in Gamepad.all) if (!IsClaimed(g)) return g;
+            return null;
         }
+    }
+
+    // ---------- COOPERATIU: COMANDAMENTS AGAFATS PELS JUGADORS 2-4 ----------
+    // Un comandament agafat ja no és mai el del jugador 1: no el mou, no canvia el mode ni els textos d'ajuda.
+    static readonly System.Collections.Generic.HashSet<Gamepad> claimed = new System.Collections.Generic.HashSet<Gamepad>();
+
+    public static bool IsClaimed(Gamepad g) { return g != null && claimed.Contains(g); }
+    public static int ClaimedCount => claimed.Count;
+
+    public static void Claim(Gamepad g)
+    {
+        if (g == null || !claimed.Add(g)) return;
+        if (activePad == g) activePad = null; // el jugador 1 en buscarà un altre
+    }
+
+    public static void Release(Gamepad g)
+    {
+        if (g == null || !claimed.Remove(g)) return;
+        if (rumblingPads.Remove(g) && !IsPlayStation(g) && g.added) g.SetMotorSpeeds(0f, 0f);
     }
 
     static bool HasInput(Gamepad g)
@@ -194,6 +220,7 @@ public class GamepadInput : MonoBehaviour
         Gamepad candidate = null;
         foreach (Gamepad g in Gamepad.all)
         {
+            if (IsClaimed(g)) continue; // el d'un company no compta per al jugador 1
             if (!HasInput(g)) continue;
             any = true;
             if (g == activePad) { activePadLastInput = Time.unscaledTime; return true; }
@@ -334,12 +361,50 @@ public class GamepadInput : MonoBehaviour
     IEnumerator StopAfter(float seconds)
     {
         yield return new WaitForSecondsRealtime(seconds);
-        StopRumble();
+        StopRumble(false);
         rumbleStop = null;
     }
 
-    public static void StopRumble()
+    // cooperatiu: fer vibrar el comandament d'un jugador concret
+    // (si és el del jugador 1, com sempre; si és d'un company, només el seu)
+    static readonly System.Collections.Generic.HashSet<Gamepad> rumblingPads = new System.Collections.Generic.HashSet<Gamepad>();
+    private readonly System.Collections.Generic.Dictionary<Gamepad, Coroutine> padRumbleStops = new System.Collections.Generic.Dictionary<Gamepad, Coroutine>();
+
+    public static void Rumble(Gamepad pad, float low, float high, float seconds)
     {
+        if (pad == null) return;
+        if (!IsClaimed(pad))
+        {
+            if (pad == ActivePad) Rumble(low, high, seconds);
+            return;
+        }
+        // els de PlayStation no reben ordres de vibració (vegeu CanRumble)
+        if (Instance == null || !Vibration || !pad.added || IsPlayStation(pad)) return;
+        rumblingPads.Add(pad);
+        pad.SetMotorSpeeds(Mathf.Clamp01(low), Mathf.Clamp01(high));
+        Coroutine old;
+        if (Instance.padRumbleStops.TryGetValue(pad, out old) && old != null) Instance.StopCoroutine(old);
+        Instance.padRumbleStops[pad] = Instance.StartCoroutine(Instance.StopPadAfter(pad, seconds));
+    }
+
+    IEnumerator StopPadAfter(Gamepad pad, float seconds)
+    {
+        yield return new WaitForSecondsRealtime(seconds);
+        padRumbleStops.Remove(pad);
+        if (rumblingPads.Remove(pad) && pad.added && !IsPlayStation(pad)) pad.SetMotorSpeeds(0f, 0f);
+    }
+
+    public static void StopRumble() { StopRumble(true); }
+
+    // all = també els comandaments dels companys (canvi d'escena, sortir, treure la vibració)
+    static void StopRumble(bool all)
+    {
+        if (all && rumblingPads.Count > 0)
+        {
+            foreach (Gamepad p in rumblingPads)
+                if (p != null && p.added && !IsPlayStation(p)) p.SetMotorSpeeds(0f, 0f);
+            rumblingPads.Clear();
+        }
         if (!rumbling) return;
         rumbling = false;
         Gamepad g = ActivePad;
