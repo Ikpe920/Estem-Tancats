@@ -65,10 +65,10 @@ public static class SetBonuses
     }
 
     // algun conjunt ja actiu és contrari a aquest?
-    public static SetBonus BlockedBy(SetId id)
+    public static SetBonus BlockedBy(SetId id, int player = 0)
     {
         foreach (SetId c in ConflictsOf(id))
-            if (Has(c))
+            if (Has(c, player))
                 foreach (SetBonus s in All) if (s.id == c) return s;
         return null;
     }
@@ -96,11 +96,14 @@ public static class SetBonuses
         new SetBonus(SetId.Embotits, "Embotits", "El fuet fa el doble de mal i empeny", BoonType.Whip, BoonType.BackKnives),
     };
 
-    static readonly HashSet<SetId> active = new HashSet<SetId>();
+    // cada jugador té els seus conjunts (cooperatiu local); sense dir de qui, són els del jugador 1
+    static readonly HashSet<SetId>[] active = DishOwner.NewSets<SetId>();
 
-    public static bool Has(SetId id) { return active.Contains(id); }
-    public static void Activate(SetId id) { active.Add(id); }
-    public static void ResetAll() { active.Clear(); }
+    public static bool Has(SetId id) { return active[0].Contains(id); }
+    public static bool Has(SetId id, int player) { return active[DishOwner.Clamp(player)].Contains(id); }
+    public static bool Has(SetId id, Component who) { return Has(id, DishOwner.Index(who)); }
+    public static void Activate(SetId id, int player = 0) { active[DishOwner.Clamp(player)].Add(id); }
+    public static void ResetAll() { foreach (HashSet<SetId> a in active) a.Clear(); }
 
     public static SetBonus Get(SetId id)
     {
@@ -113,14 +116,14 @@ public static class SetBonuses
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        active.Clear();
+        ResetAll();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        active.Clear();
+        ResetAll();
     }
 }
 

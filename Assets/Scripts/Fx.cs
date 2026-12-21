@@ -217,7 +217,7 @@ public class Fx : MonoBehaviour
 
     public static void Explosion(Vector2 pos, float radius, float strength = 1f)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Explosion, pos, default, radius, strength);
+        NetFx.Send(NetFxKind.Explosion, pos, default, radius, strength);
         radius = Mathf.Max(0.4f, radius);
         // ona expansiva (suau)
         Emit(Ring(), pos, Vector2.zero, 0.25f, radius * 0.4f, radius * 2.1f, new Color(1f, 0.9f, 0.5f, 0.55f), new Color(1f, 0.5f, 0.1f, 0f), 7);
@@ -263,7 +263,7 @@ public class Fx : MonoBehaviour
 
     public static void FrostBurst(Vector2 pos, float radius)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.FrostBurst, pos, default, radius);
+        NetFx.Send(NetFxKind.FrostBurst, pos, default, radius);
         radius = Mathf.Max(0.4f, radius);
         Emit(Ring(), pos, Vector2.zero, 0.3f, radius * 0.4f, radius * 2.3f, new Color(0.8f, 0.95f, 1f, 0.9f), new Color(0.4f, 0.8f, 1f, 0f), 7);
         // vidres de gel que surten de terra i s'esquerden (Tools/SpriteGen/ice_boom.py)
@@ -292,7 +292,7 @@ public class Fx : MonoBehaviour
 
     public static void Hit(Vector2 pos, Vector2 dir, bool crit)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Hit, pos, dir, 0f, crit ? 1f : 0f);
+        NetFx.Send(NetFxKind.Hit, pos, dir, 0f, crit ? 1f : 0f);
         if (Busy && !crit) return;
         Vector2 back = dir.sqrMagnitude > 0.01f ? -dir.normalized : Random.insideUnitCircle.normalized;
         int n = crit ? 9 : 4;
@@ -307,7 +307,7 @@ public class Fx : MonoBehaviour
 
     public static void Poof(Vector2 pos)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Poof, pos);
+        NetFx.Send(NetFxKind.Poof, pos);
         for (int i = 0; i < 8; i++) // fum
         {
             Vector2 d = Random.insideUnitCircle.normalized * Random.Range(1f, 2.5f);
@@ -324,7 +324,7 @@ public class Fx : MonoBehaviour
 
     public static void Shockwave(Vector2 pos, float radius, Color color)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Shockwave, pos, default, radius, 0f, color);
+        NetFx.Send(NetFxKind.Shockwave, pos, default, radius, 0f, color);
         Emit(Ring(), pos, Vector2.zero, 0.35f, radius * 0.3f, radius * 2.2f, new Color(color.r, color.g, color.b, 0.95f), new Color(color.r, color.g, color.b, 0f), 7);
         Emit(Soft(), pos, Vector2.zero, 0.25f, radius * 1.4f, radius * 2.1f, new Color(color.r, color.g, color.b, 0.35f), new Color(color.r, color.g, color.b, 0f), 6);
         for (int i = 0; i < 10; i++)
@@ -360,7 +360,7 @@ public class Fx : MonoBehaviour
     static Vector2 lastScorch = new Vector2(9999f, 9999f);
     public static void Scorch(Vector2 pos, float radius, float amount = 1f)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Scorch, pos, default, radius, amount);
+        NetFx.Send(NetFxKind.Scorch, pos, default, radius, amount);
         if (Time.time < nextScorch || Random.value > 0.25f * amount) return;
         if (Vector2.Distance(pos, lastScorch) < Mathf.Max(0.5f, radius) && Time.time < nextScorch + 1f) return;
         nextScorch = Time.time + 0.2f;
@@ -372,7 +372,7 @@ public class Fx : MonoBehaviour
     // el raig del llançaflames: flames que surten disparades en un con i es fan grans
     public static void FlameJet(Vector2 from, Vector2 dir, float range, float halfAngle, float amount = 1f)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.FlameJet, from, dir.normalized * range, halfAngle, amount);
+        NetFx.Send(NetFxKind.FlameJet, from, dir.normalized * range, halfAngle, amount);
         if (dir.sqrMagnitude < 0.01f) return;
         dir.Normalize();
         if (Random.value < amount * 0.45f)
@@ -393,7 +393,7 @@ public class Fx : MonoBehaviour
     // trossos de gel d'un client glaçat que es trenca
     public static void IceShatter(Vector2 pos, int n)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.IceShatter, pos, default, n);
+        NetFx.Send(NetFxKind.IceShatter, pos, default, n);
         Sprite sp = One("IceShard", Spark());
         for (int i = 0; i < n; i++)
         {
@@ -406,7 +406,7 @@ public class Fx : MonoBehaviour
     // estelles de vidre que surten disparades (les ampolles de la Barra)
     public static void Glass(Vector2 pos, int n)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Glass, pos, default, n);
+        NetFx.Send(NetFxKind.Glass, pos, default, n);
         Sprite sp = One("Hazards/Vidre", Spark());
         for (int i = 0; i < n; i++)
         {
@@ -520,7 +520,7 @@ public class Fx : MonoBehaviour
     // pols als peus (el dash)
     public static void Dust(Vector2 pos)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Dust, pos);
+        NetFx.Send(NetFxKind.Dust, pos);
         for (int i = 0; i < 5; i++)
         {
             Vector2 d = Random.insideUnitCircle * 1.5f;
@@ -532,7 +532,7 @@ public class Fx : MonoBehaviour
     // un grapat de lluentons (premis, cures)
     public static void Sparkles(Vector2 pos, Color color, int n = 6, float spread = 0.8f)
     {
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Sparkles, pos, default, n, spread, color);
+        NetFx.Send(NetFxKind.Sparkles, pos, default, n, spread, color);
         if (Busy) n = Mathf.Max(1, n / 3);
         for (int i = 0; i < n; i++)
             Emit(Flake(), pos + Random.insideUnitCircle * spread, new Vector2(0f, Random.Range(0.5f, 1.5f)), Random.Range(0.4f, 0.7f), 0.08f, 0.26f,

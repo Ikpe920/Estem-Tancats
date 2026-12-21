@@ -234,6 +234,8 @@ public class EstemNetworkManager : NetworkManager
         NetSprites.Clear();
         NetWorld.ServerStarted();
         NetCombat.ServerStarted();
+        NetFx.RegisterServerHandlers();
+        NetGameState.RegisterServerHandlers();
     }
 
     public override void OnStopServer()

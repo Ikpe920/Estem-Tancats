@@ -11,7 +11,8 @@ using TMPro;
 // - EL SERVEI: la partida de sempre (història, 40 onades, 8 sales i 8 caps).
 // - MENÚ DEGUSTACIÓ: els 8 caps l'un darrere l'altre, contra rellotge (BossRush).
 // - REPTE DEL DIA: 15 onades amb la regla d'avui.
-// I a baix a la dreta, JUGAR EN LÍNIA (la sala d'espera, NetLobbyScreen).
+// I a baix a la dreta, JUGAR EN LÍNIA (la sala d'espera, NetLobbyScreen); a baix a l'esquerra,
+// JUGAR COOPERATIU (dos jugadors al mateix ordinador, CoopLobbyScreen).
 // Esc / B tornen al menú.
 public class ModeSelectScreen : MonoBehaviour
 {
@@ -89,14 +90,18 @@ public class ModeSelectScreen : MonoBehaviour
         // en línia: a baix a la dreta, sota el repte del dia
         Button online = EndScreenUI.CreateButton(root, "JUGAR EN LÍNIA", new Vector2(0.8f, 0.1f), new Vector2(420f, 72f), new Color(0.18f, 0.36f, 0.58f),
             () => { Close(false); if (menu != null) menu.PlayOnline(); });
+        // cooperatiu local: a baix a l'esquerra, sota El Servei
+        Button coop = EndScreenUI.CreateButton(root, "JUGAR COOPERATIU", new Vector2(0.2f, 0.1f), new Vector2(420f, 72f), new Color(0.55f, 0.32f, 0.15f),
+            () => { Close(false); if (menu != null) menu.PlayLocalCoop(); });
         this.root = root;
-        firstPage = new GameObject[] { normal.gameObject, rush.gameObject, back.gameObject, daily.gameObject, online.gameObject };
+        firstPage = new GameObject[] { normal.gameObject, rush.gameObject, back.gameObject, daily.gameObject, online.gameObject, coop.gameObject };
 
         // navegació amb el comandament només entre aquests botons (no els del menú de sota)
-        Link(normal, null, rush, null, back);
+        Link(normal, null, rush, null, coop);
         Link(rush, normal, daily, null, back);
         Link(daily, rush, null, null, online);
-        Link(back, null, online, normal, null);
+        Link(coop, null, back, normal, null);
+        Link(back, coop, online, rush, null);
         Link(online, back, null, daily, null);
 
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(normal.gameObject);

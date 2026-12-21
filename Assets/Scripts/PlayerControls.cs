@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 // =====================================================================
 //  ELS CONTROLS DE CADA JUGADOR (cooperatiu local)
 // =====================================================================
-// Jugador 1: teclat i ratolí, i el comandament de sempre (GamepadInput.ActivePad).
-// Jugadors 2-4: només el comandament que han agafat en unir-se (prement Select), sense teclat ni ratolí.
+// Jugador 1: teclat i ratolí, i el comandament de sempre (GamepadInput.ActivePad; mai el d'un company).
+// Jugadors 2-4: només el comandament que han agafat en unir-se (a la sala del cooperatiu), sense teclat ni ratolí.
 // Viu a l'objecte del jugador (no és estàtic): més endavant cada jugador podrà ser un objecte de xarxa.
 // PlayerMovement i PlayerShooting l'afegeixen sols si no hi és.
 [DisallowMultipleComponent]

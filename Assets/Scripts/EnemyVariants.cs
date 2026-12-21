@@ -384,6 +384,24 @@ public class SafataEscut : MonoBehaviour
         tray.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg);
     }
 
+    // en línia, al client: la safata de la marioneta (el dibuix arriba de l'amfitrió; on és diu cap on mira)
+    public static bool PuppetBlocks(Enemy e, Vector2 shotVelocity, Vector2 shotPos)
+    {
+        if (e == null || !e.IsPuppet || shotVelocity.sqrMagnitude < 0.01f) return false;
+        Sprite traySprite = PropArt.BigTray();
+        foreach (SpriteRenderer sr in e.GetComponentsInChildren<SpriteRenderer>())
+        {
+            if (sr.sprite != traySprite || !sr.enabled) continue;
+            Vector2 facing = (Vector2)(sr.transform.position - e.transform.position);
+            if (facing.sqrMagnitude < 0.0001f) return false;
+            if (Vector2.Dot(-shotVelocity.normalized, facing.normalized) < 0.35f) return false;
+            Fx.Hit(shotPos, shotVelocity, false);
+            NetWorld.SendEffect(e, NetWorld.EffTray, shotVelocity, shotPos.x, shotPos.y); // la durabilitat la porta l'amfitrió
+            return true;
+        }
+        return false;
+    }
+
     // un tret que ve per davant topa amb la safata (i la va trencant). Torna true si l'ha parat
     public bool TryBlock(Vector2 shotVelocity, Vector2 shotPos)
     {

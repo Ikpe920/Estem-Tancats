@@ -56,7 +56,7 @@ public static class NetWorld
     public const uint PickupAssetId = 0x45540013;
     public const uint GameStateAssetId = 0x45540014;
 
-    public const byte EffKnock = 0, EffSlow = 1, EffFreeze = 2;
+    public const byte EffKnock = 0, EffSlow = 1, EffFreeze = 2, EffTray = 3, EffBurn = 4; // EffTray: v = velocitat del tret, a/b = on ha topat
     public const byte EvDoorOpen = 0, EvRecipeFound = 1;
 
     // si les marionetes empenyen massa el jugador del client, posar-ho a true (els trets les segueixen tocant)
@@ -406,6 +406,11 @@ public static class NetWorld
             case EffKnock: e.Knockback(m.v, Mathf.Min(m.a, 100f), Mathf.Min(m.b, 3f)); break;
             case EffSlow: e.Slow(Mathf.Clamp01(m.a), Mathf.Min(m.b, 30f)); break;
             case EffFreeze: e.Freeze(Mathf.Min(m.a, 30f)); break;
+            case EffBurn: EnemyBurn.Apply(e, Mathf.Min(m.a, 30f)); break; // les flametes (els altres també les veuen)
+            case EffTray: // un tret d'un client ha topat amb la safata: es gasta aquí (l'amfitrió)
+                SafataEscut s = e.GetComponent<SafataEscut>();
+                if (s != null) s.TryBlock(m.v, new Vector2(m.a, m.b));
+                break;
         }
     }
 

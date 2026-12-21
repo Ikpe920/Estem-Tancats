@@ -47,6 +47,13 @@ public class ChefAbility : MonoBehaviour
     private bool wasReady = true;
     private PlayerMovement movement;
     private Rigidbody2D rb;
+    private PlayerControls controls; // els controls d'aquest jugador (en cooperatiu local, cadascú els seus)
+
+    public int Chef => chef;
+    // la recàrrega: 0 = acabada de fer servir, 1 = a punt (per al HUD dels companys)
+    public float CooldownFraction => def == null || def.cooldown <= 0f ? 1f : 1f - Mathf.Clamp01((readyAt - Time.time) / def.cooldown);
+    bool IsMain => controls == null || controls.IsMain;
+    public Color AbilityColor => def != null ? def.color : Color.white;
 
     // HUD
     private Image fill, ring;
@@ -68,10 +75,11 @@ public class ChefAbility : MonoBehaviour
     {
         movement = GetComponent<PlayerMovement>();
         rb = GetComponent<Rigidbody2D>();
+        controls = GetComponent<PlayerControls>();
         if (def == null) def = For(chef);
         readyAt = Time.time + 3f; // no ja de bon principi
         wasReady = false;
-        BuildHud();
+        if (IsMain) BuildHud(); // el rellotge de baix a l'esquerra és del jugador 1 (el dels companys, CoopPlayerUI)
     }
 
     static int Level => BoonManager.Instance != null ? BoonManager.Instance.ChefLevel : 0;
@@ -100,6 +108,7 @@ public class ChefAbility : MonoBehaviour
 
     bool Pressed()
     {
+        if (controls != null) return controls.AbilityPressed();
         Keyboard kb = Keyboard.current;
         Mouse ms = Mouse.current;
         Gamepad pad = GamepadInput.ActivePad;
@@ -118,9 +127,11 @@ public class ChefAbility : MonoBehaviour
         {
             wasReady = true;
             pop = 1f;
-            AudioManager.Play("boon", 0.4f, 1.5f);
+            if (IsMain) AudioManager.Play("boon", 0.4f, 1.5f);
         }
         if (!Pressed()) return;
+        PlayerHealth hp = GetComponent<PlayerHealth>();
+        if (hp != null && hp.IsDown) return; // caigut: no pot fer servir l'habilitat fins que el revisquin
         if (!Ready)
         {
             AudioManager.Play("ui_back", 0.4f);
@@ -132,7 +143,8 @@ public class ChefAbility : MonoBehaviour
         Stats.Add("abilities");
         if (Stats.Get("abilities") >= 100) Achievements.Unlock("abil100");
         HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.6f, def.name + "!", def.color, 0.9f);
-        GamepadInput.Rumble(0.5f, 0.5f, 0.2f);
+        if (controls != null) controls.Rumble(0.5f, 0.5f, 0.2f);
+        else GamepadInput.Rumble(0.5f, 0.5f, 0.2f);
         switch (chef)
         {
             case 1: StartCoroutine(Ganivetada()); break;
@@ -147,11 +159,12 @@ public class ChefAbility : MonoBehaviour
     Vector2 Aim()
     {
         Vector2 aim = Vector2.right;
-        PlayerShooting s = PlayerRef.Shooting;
+        PlayerShooting s = GetComponent<PlayerShooting>();
+        if (s == null) s = PlayerRef.Shooting;
         if (s != null && s.LastAim.sqrMagnitude > 0.01f) aim = s.LastAim;
         Mouse ms = Mouse.current;
         Camera cam = Camera.main;
-        if (!GamepadInput.UsingGamepad && ms != null && cam != null)
+        if (IsMain && !GamepadInput.UsingGamepad && ms != null && cam != null)
         {
             Vector2 w = cam.ScreenToWorldPoint(ms.position.ReadValue());
             Vector2 d = w - (Vector2)transform.position;
@@ -166,8 +179,8 @@ public class ChefAbility : MonoBehaviour
     IEnumerator OnaDeCalor()
     {
         int waves = Tier >= 2 ? 2 : 1;
-        float r = 3.5f * DishArea.Mul * (Tier >= 4 ? 1.3f : 1f);
-        int dmg = 6 + 2 * Level + DishUtil.Bonus;
+        float r = 3.5f * DishArea.Of(this) * (Tier >= 4 ? 1.3f : 1f);
+        int dmg = 6 + 2 * Level + DishUtil.BonusOf(this);
         CameraFX.Shake(0.2f, 0.18f);
         for (int w = 0; w < waves; w++)
         {
@@ -247,7 +260,7 @@ public class ChefAbility : MonoBehaviour
 
     IEnumerator Cleaver(Vector2 p, Vector2 dir)
     {
-        float r = 2.2f * DishArea.Mul;
+        float r = 2.2f * DishArea.Of(this);
         if (knife == null) knife = Resources.Load<Sprite>("Projectiles/Ganivet");
         // l'ombra a terra i el ganivet que cau (la punta cap avall)
         SpriteRenderer shadow = HazardFx.MakeCircle(p, 0.8f, new Color(0f, 0f, 0f, 0.15f), -2);
@@ -282,7 +295,7 @@ public class ChefAbility : MonoBehaviour
         HitStop.Do(0.06f);
         AudioManager.Play("crit", 0.9f, 0.7f);
         AudioManager.Play("table", 0.8f, 0.6f);
-        int dmg = 14 + 4 * Level + 2 * DishUtil.Bonus;
+        int dmg = 14 + 4 * Level + 2 * DishUtil.BonusOf(this);
         List<Collider2D> hits = Phys.Circle(p, r);
         for (int i = 0; i < hits.Count; i++)
         {
@@ -324,7 +337,7 @@ public class ChefAbility : MonoBehaviour
     IEnumerator Glassa()
     {
         Vector2 p = transform.position;
-        float r = 4.5f * DishArea.Mul * (Tier >= 2 ? 1.2f : 1f);
+        float r = 4.5f * DishArea.Of(this) * (Tier >= 2 ? 1.2f : 1f);
         float freeze = Tier >= 2 ? 3f : 2.2f;
         float bossFreeze = Tier >= 4 ? 1.6f : 0.8f;
         Fx.FrostBurst(p, r * 0.6f);
@@ -344,7 +357,7 @@ public class ChefAbility : MonoBehaviour
             if (Random.value < 0.6f) Fx.Snowflake(p + Random.insideUnitCircle * r);
             yield return null;
         }
-        int dmg = 4 + Level + DishUtil.Bonus;
+        int dmg = 4 + Level + DishUtil.BonusOf(this);
         List<Collider2D> hits = Phys.Circle(p, r);
         for (int i = 0; i < hits.Count; i++)
         {
@@ -383,7 +396,7 @@ public class ChefAbility : MonoBehaviour
     {
         int cuts = Tier >= 3 ? 3 : Tier >= 2 ? 2 : 1;
         float length = Tier >= 4 ? 7.5f : 6f;
-        int dmg = 10 + 3 * Level + 2 * DishUtil.Bonus + (Tier >= 4 ? 6 : 0);
+        int dmg = 10 + 3 * Level + 2 * DishUtil.BonusOf(this) + (Tier >= 4 ? 6 : 0);
         Vector2 aim = Aim();
         Vector2 c = HazardManager.ArenaCenter;
         Vector2 half = HazardManager.ArenaSize * 0.5f - Vector2.one * 1.2f;
@@ -456,9 +469,9 @@ public class ChefAbility : MonoBehaviour
     {
         float Dur = Tier >= 2 ? 5.5f : 4.5f;
         const int Points = 14;
-        float r = 2.8f * DishArea.Mul * (Tier >= 3 ? 1.25f : 1f);
-        int ringDmg = 3 + Level / 2 + DishUtil.Bonus;     // la vora (el mur de foc)
-        int coreDmg = 1 + Level / 4 + DishUtil.Bonus / 2; // el caliu de dins
+        float r = 2.8f * DishArea.Of(this) * (Tier >= 3 ? 1.25f : 1f);
+        int ringDmg = 3 + Level / 2 + DishUtil.BonusOf(this);     // la vora (el mur de foc)
+        int coreDmg = 1 + Level / 4 + DishUtil.BonusOf(this) / 2; // el caliu de dins
 
         AudioManager.Play("explosion", 0.45f, 0.65f);
         AudioManager.Play("fuse", 0.8f, 0.8f);

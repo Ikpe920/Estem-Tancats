@@ -323,7 +323,9 @@ public class WaveSpawner : MonoBehaviour
             if (finalWave > 0 && currentWave >= finalWave && !endless)
             {
                 bool keepGoing = false;
+                NetGameState.Flow(FlowKind.HostDeciding, 1); // en línia: els clients veuen que l'amfitrió decideix
                 yield return StartCoroutine(EndlessChoice.Ask(r => keepGoing = r));
+                NetGameState.Flow(FlowKind.HostDeciding, 0);
 
                 if (!keepGoing)
                 {
@@ -368,7 +370,7 @@ public class WaveSpawner : MonoBehaviour
     // espera que s'acabi de triar el plat (pujar de nivell o cofre) abans d'obrir una altra pantalla
     IEnumerator WaitForDishes()
     {
-        while (boonManager != null && boonManager.Busy) yield return null;
+        while (boonManager != null && BoonManager.AnyBusy) yield return null; // en cooperatiu, també els plats dels companys
     }
 
     // espera que no quedi cap client. Si algun surt de l'arena el tornem a dins, i si l'onada

@@ -73,7 +73,7 @@ public class NetEnemy : NetworkBehaviour
             int h = r.ReadInt(), m = r.ReadInt();
             bool dead = r.ReadBool();
             rig.Read(r);
-            if (enemy != null)
+            if (enemy != null && !isServer) // mode amfitrió: Mirror també hi passa l'aparició, però l'enemic és el de debò
             {
                 enemy.NetKey = key;
                 enemy.isBoss = boss;
@@ -85,7 +85,7 @@ public class NetEnemy : NetworkBehaviour
         int hp = r.ReadInt(), max = r.ReadInt();
         bool d = r.ReadBool();
         rig.Read(r);
-        if (enemy != null) { enemy.NetApply(hp, max, d); enemy.ResetRenderCache(); }
+        if (enemy != null && !isServer) { enemy.NetApply(hp, max, d); enemy.ResetRenderCache(); }
     }
 
     // ---------- EL COL·LISIONADOR (cercle, caixa o càpsula) ----------
@@ -120,6 +120,8 @@ public class NetEnemy : NetworkBehaviour
         if (type == 0) return;
         bool trigger = r.ReadBool();
         Vector2 off = r.ReadVector2(), size = r.ReadVector2();
+        byte dir = type != 1 && type != 2 ? r.ReadByte() : (byte)0;
+        if (isServer) return; // mode amfitrió: l'enemic de debò ja té el seu col·lisionador (no se n'hi afegeix un altre)
         Collider2D col;
         if (type == 1)
         {
@@ -137,7 +139,7 @@ public class NetEnemy : NetworkBehaviour
         {
             CapsuleCollider2D cap = gameObject.AddComponent<CapsuleCollider2D>();
             cap.size = size;
-            cap.direction = (CapsuleDirection2D)r.ReadByte();
+            cap.direction = (CapsuleDirection2D)dir;
             col = cap;
         }
         col.offset = off;

@@ -256,6 +256,7 @@ public class PlayerShooting : MonoBehaviour
         GameObject prefab = projectilePrefabs[Random.Range(0, projectilePrefabs.Length)];
         Projectile proj = Projectile.Get(prefab, (Vector2)transform.position + dir * spawnOffset, Quaternion.Euler(0f, 0f, angle));
         if (proj == null) return;
+        proj.owner = transform; // de qui és el tret (els plats de cada jugador, i a qui torna la pizza)
         proj.damage += damage - 1;
         if (!clean)
         {
@@ -290,7 +291,7 @@ public class PlayerShooting : MonoBehaviour
         // (3 trets: 0,6 cadascun · 5: 0,36 · 7: 0,3); la Paella exprés en dona més
         float fanShare = total > 1 ? Mathf.Clamp(1.8f / total, 0.3f, 1f) : 1f;
         float sideDamage = Mathf.Min(sideShotDamage, fanShare);
-        if (SetBonuses.Has(SetId.FullFan)) sideDamage = Mathf.Min(1f, fanShare * 1.6f); // Paella exprés
+        if (SetBonuses.Has(SetId.FullFan, this)) sideDamage = Mathf.Min(1f, fanShare * 1.6f); // Paella exprés
         int center = total / 2;
         for (int i = 0; i < total; i++)
         {
@@ -302,6 +303,7 @@ public class PlayerShooting : MonoBehaviour
             Vector2 spawnPos = (Vector2)transform.position + dir * spawnOffset;
             Projectile proj = Projectile.Get(prefab, spawnPos, Quaternion.Euler(0f, 0f, angle)); // de la reserva
             if (proj == null) continue; // prefab mal configurat
+            proj.owner = transform; // de qui és el tret (els plats de cada jugador, i a qui torna la pizza)
             proj.damage += damage - 1; // dany del prefab + millores
             bool isCenter = i == center;
             if (total > 1 && !isCenter && sideDamage < 1f)
@@ -337,7 +339,7 @@ public class PlayerShooting : MonoBehaviour
         }
 
         // Pernil tallat a ganivet: ganivets cap enrere (i, amb el Pernil de gla, també cap als costats)
-        int backs = backShots + (backShots > 0 && SetBonuses.Has(SetId.PicaPica) ? 1 : 0); // conjunt Pica-pica
+        int backs = backShots + (backShots > 0 && SetBonuses.Has(SetId.PicaPica, this) ? 1 : 0); // conjunt Pica-pica
         if (backs > 0)
         {
             if (knifeSprite == null) knifeSprite = Resources.Load<Sprite>("Projectiles/Ganivet");
@@ -346,15 +348,15 @@ public class PlayerShooting : MonoBehaviour
                 float off = (k - (backs - 1) / 2f) * 14f;
                 // els ganivets van nets: el seu mal, sense explosions, perforació ni rebots
                 FireExtra(baseAngle + 180f + off, knifeSprite, true);
-                if (Evo.Has(EvoId.PernilDeGla)) { FireExtra(baseAngle + 90f + off, knifeSprite, true); FireExtra(baseAngle - 90f + off, knifeSprite, true); }
+                if (Evo.Has(EvoId.PernilDeGla, this)) { FireExtra(baseAngle + 90f + off, knifeSprite, true); FireExtra(baseAngle - 90f + off, knifeSprite, true); }
             }
         }
         // Paella gegant: cada 3 trets, un cercle sencer
-        if (Evo.Has(EvoId.PaellaGegant) && shotCount % 3 == 0)
+        if (Evo.Has(EvoId.PaellaGegant, this) && shotCount % 3 == 0)
             for (int k = 0; k < 10; k++) FireExtra(baseAngle + 18f + k * 36f);
 
         // Cigaló: un crític et deixa tornar a disparar de seguida
-        if (anyCrit && SetBonuses.Has(SetId.Carajillo))
+        if (anyCrit && SetBonuses.Has(SetId.Carajillo, this))
             nextFireTime = Time.time + CurrentFireRate * 0.3f;
     }
 }

@@ -40,7 +40,7 @@ public class ScoreManager : MonoBehaviour
         Combo = combo;
         MaxCombo = Mathf.Max(MaxCombo, maxCombo);
         ComboTimeLeft = comboLeft;
-        scoreMultiplier = mul;
+        // el multiplicador no es toca: és el dels plats d'aquest jugador (el fa servir l'AddScore d'aquí)
     }
 
     // en línia, als clients: l'amfitrió ha acabat l'onada (les monedes, el rètol... ho escolten)
@@ -63,8 +63,17 @@ public class ScoreManager : MonoBehaviour
     // punts "plans" (recollectables, plats): només compta el multiplicador dels plats
     public void AddScore(int amount)
     {
-        totalScore += Mathf.RoundToInt(amount * scoreMultiplier);
+        int gained = Mathf.RoundToInt(amount * scoreMultiplier);
+        if (NetGame.IsClientOnly)
+        {
+            NetGameState.SendScore(gained); // en línia: la puntuació és de l'equip i la porta l'amfitrió
+            return;
+        }
+        totalScore += gained;
     }
+
+    // amfitrió: punts que ha guanyat un client (ja amb el multiplicador dels seus plats)
+    public void AddNetScore(int gained) { totalScore += gained; }
 
     // un client despatxat: puja la ratxa i els punts depenen del multiplicador actual
     public void AddKill(int basePoints, Vector2 at)

@@ -1,30 +1,50 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
-using TMPro;
 
 // =====================================================================
-//  COOPERATIU LOCAL (fase 1: tots al mateix ordinador, sense xarxa)
+//  COOPERATIU LOCAL (tots al mateix ordinador, sense xarxa)
 // =====================================================================
-// Prement Select (Share / -) en un comandament que no és el del jugador 1, s'hi uneix un altre xef (fins a 4).
-// El nou jugador és una còpia del jugador 1 (el mateix xef i les mateixes millores numèriques d'aquell moment),
-// amb un tint de color, la seva etiqueta "J2"... i els seus cors a sobre del cap (CoopPlayerUI).
+// Es tria al menú, abans de la partida: "JUGAR COOPERATIU" obre la sala (CoopLobbyScreen), on el J2 s'uneix amb
+// un comandament. El J1 juga amb teclat i ratolí i el J2 amb aquell comandament (com a molt 2 jugadors).
+// En començar la partida (BoonManager.Start del J1, o el Start d'aquí, el primer que arribi) surt el J2:
+// una còpia del jugador 1 (el mateix xef, amb la seva habilitat), amb un tint de color, l'etiqueta "J2",
+// els cors i la recàrrega de l'habilitat a sobre del cap (CoopPlayerUI) i els seus propis plats (BoonManager.CreateFor).
+// Ja no es pot entrar enmig de la partida.
 // El crea sol el jugador principal (PlayerHealth.Start) i desapareix amb l'escena.
-// S'executa abans que GamepadInput: així, el Select que uneix un comandament no el converteix abans en el del jugador 1.
 [DefaultExecutionOrder(-50)]
 public class CoopLocal : MonoBehaviour
 {
     public static CoopLocal Instance { get; private set; }
 
-    const float HintDelay = 1.5f;   // segons de partida abans de l'avís
-    const float HintTime = 5f;      // segons que es veu
-
-    private readonly List<Gamepad> pressed = new List<Gamepad>();
+    // ---------- EL QUE HA TRIAT LA SALA (sobreviu entre escenes: reintentar segueix en cooperatiu) ----------
+    public const int MaxLocalPlayers = 2;
+    public static bool LobbyActive { get; private set; }
+    static Gamepad lobbyPad;
+    static readonly List<Gamepad> lobbyTwins = new List<Gamepad>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { Instance = null; JoinFrame = -1; }
+    static void ResetStatics() { Instance = null; JoinFrame = -1; ClearLobby(); }
+
+    // la sala ha començat la partida amb aquest comandament per al J2
+    public static void SetLobby(Gamepad pad, IList<Gamepad> twins)
+    {
+        LobbyActive = true;
+        lobbyPad = pad;
+        lobbyTwins.Clear();
+        if (twins != null) foreach (Gamepad g in twins) if (g != null && g != pad) lobbyTwins.Add(g);
+    }
+
+    // es torna al menú o es comença una partida d'un sol jugador (o en línia)
+    public static void ClearLobby()
+    {
+        LobbyActive = false;
+        lobbyPad = null;
+        lobbyTwins.Clear();
+    }
+
+    // abans es podia entrar prement Select (el menú de pausa encara ho mira); ara no canvia mai
+    public static int JoinFrame = -1;
 
     public static void Ensure()
     {
@@ -45,90 +65,66 @@ public class CoopLocal : MonoBehaviour
 
     void Start()
     {
-        StartCoroutine(HintRoutine());
+        SpawnLobbyPlayers();
     }
 
-    // ---------- UNIR-SE ----------
+    // ---------- ELS JUGADORS DE LA SALA ----------
 
-    // l'última vegada que el J1 ha jugat amb teclat/ratolí i amb el seu comandament (durant aquesta partida)
-    float lastKbm = -1f, lastPad = -1f;
-
-    void TrackP1Input()
+    // si la partida ve de la sala del cooperatiu, fa sortir el J2 (una sola vegada per escena)
+    public static void SpawnLobbyPlayers()
     {
-        Keyboard kb = Keyboard.current;
-        Mouse m = Mouse.current;
-        if ((kb != null && kb.anyKey.wasPressedThisFrame)
-            || (m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame || m.delta.ReadValue().sqrMagnitude > 4f)))
-            lastKbm = Time.unscaledTime;
+        if (!LobbyActive || NetGame.Active) return;
+        PlayerHealth main = PlayerRef.Health;
+        if (main == null || PlayerRef.Count >= MaxLocalPlayers) return;
 
-        Gamepad g = GamepadInput.ActivePad;
-        if (g == null || GamepadInput.IsClaimed(g)) return;
-        // el Select no compta: és justament el botó per unir-se
-        if (g.leftStick.ReadValue().sqrMagnitude > 0.16f || g.rightStick.ReadValue().sqrMagnitude > 0.16f
-            || g.buttonSouth.wasPressedThisFrame || g.buttonEast.wasPressedThisFrame || g.buttonWest.wasPressedThisFrame
-            || g.buttonNorth.wasPressedThisFrame || g.leftShoulder.wasPressedThisFrame || g.rightShoulder.wasPressedThisFrame
-            || g.leftTrigger.wasPressedThisFrame || g.rightTrigger.wasPressedThisFrame || g.startButton.wasPressedThisFrame
-            || g.dpad.ReadValue().sqrMagnitude > 0.25f)
-            lastPad = Time.unscaledTime;
-    }
-
-    // el J1 juga amb el comandament si l'ha fet servir a la partida més tard que el teclat o el ratolí
-    bool P1UsesPad() { return lastPad >= 0f && lastPad > lastKbm; }
-
-    void Update()
-    {
-        TrackP1Input();
-        if (NetGame.Active) return; // en línia, un jugador per ordinador
-        if (PlayerRef.Count >= PlayerRef.MaxPlayers) return;
-        // ni en pausa, ni a les pantalles pròpies (triar plat, presentació del cap...), ni mentre es perd
-        if (Time.timeScale == 0f || PlayerHealth.IsDying || GamepadInput.CustomScreens > 0 || PauseMenu.IsOpen) return;
-
-        // el comandament que fa servir ara el jugador 1 (si juga amb teclat, cap: el que tingui a la mà pot unir-se)
-        // no n'hi ha prou amb GamepadInput.UsingGamepad: si s'ha tocat el comandament als menús es queda marcat,
-        // encara que a la partida el J1 jugui amb teclat; per això es mira què ha fet servir el J1 durant la partida
-        Gamepad p1 = P1UsesPad() ? GamepadInput.ActivePad : null;
-        if (p1 != null && JoinPressed(p1)) return; // el botó del jugador 1 (o de la seva còpia virtual)
-
-        pressed.Clear();
-        foreach (Gamepad g in Gamepad.all)
+        Gamepad pad = lobbyPad != null && lobbyPad.added ? lobbyPad : null;
+        if (pad == null)
         {
-            if (g == null || g == p1 || GamepadInput.IsClaimed(g)) continue;
-            if (JoinPressed(g)) pressed.Add(g);
+            // el de la sala s'ha desconnectat: el primer comandament que hi hagi
+            foreach (Gamepad g in Gamepad.all) if (g != null && !GamepadInput.IsClaimed(g)) { pad = g; break; }
         }
-        if (pressed.Count == 0) return;
-
-        // amb Steam / DS4Windows el mateix comandament surt dos cops (el de veritat i un d'Xbox virtual) i
-        // tots dos premen alhora: el de PlayStation és el de veritat, i l'altre queda agafat pel mateix jugador
-        Gamepad chosen = pressed[0];
-        foreach (Gamepad g in pressed) if (IsPlayStation(g) && !IsPlayStation(chosen)) chosen = g;
-        Join(chosen, pressed);
-        JoinFrame = Time.frameCount; // aquest Start no ha d'obrir també la pausa
+        Join(pad, lobbyTwins);
     }
 
-    // el fotograma en què algú s'ha unit (el menú de pausa no s'obre amb aquella pulsació)
-    public static int JoinFrame = -1;
-
-    // per unir-se serveix qualsevol dels botons del mig: Start · Options, Select · Share · Create
-    // i, als de PlayStation, el clic del panell tàctil (molta gent el fa servir de "Select")
-    static bool JoinPressed(Gamepad g)
+    // per unir-se a la sala serveixen els botons del mig (Start · Options, Select · Share · Create, i el clic
+    // del panell tàctil dels de PlayStation) i el botó de baix (A / Creu)
+    public static bool JoinPressed(Gamepad g)
     {
         if (g == null) return false;
         if (g.startButton != null && g.startButton.wasPressedThisFrame) return true;
         if (g.selectButton != null && g.selectButton.wasPressedThisFrame) return true;
+        if (g.buttonSouth != null && g.buttonSouth.wasPressedThisFrame) return true;
         UnityEngine.InputSystem.DualShock.DualShockGamepad ds = g as UnityEngine.InputSystem.DualShock.DualShockGamepad;
         return ds != null && ds.touchpadButton != null && ds.touchpadButton.wasPressedThisFrame;
     }
 
-    static bool IsPlayStation(Gamepad g)
+    // el comandament que s'uneix aquest fotograma (o null). Amb Steam / DS4Windows el mateix comandament surt
+    // dos cops (el de veritat i un d'Xbox virtual) i tots dos premen alhora: el de PlayStation és el de veritat,
+    // i els altres van a 'twins' (queden agafats pel mateix jugador)
+    public static Gamepad DetectJoin(List<Gamepad> twins)
+    {
+        if (twins != null) twins.Clear();
+        Gamepad chosen = null;
+        foreach (Gamepad g in Gamepad.all)
+        {
+            if (g == null || GamepadInput.IsClaimed(g) || !JoinPressed(g)) continue;
+            if (twins != null) twins.Add(g);
+            if (chosen == null || (IsPlayStation(g) && !IsPlayStation(chosen))) chosen = g;
+        }
+        if (twins != null && chosen != null) twins.Remove(chosen);
+        return chosen;
+    }
+
+    public static bool IsPlayStation(Gamepad g)
     {
         string l = (g.layout ?? "") + " " + (g.name ?? "") + " " + (g.displayName ?? "");
         return l.Contains("DualShock") || l.Contains("DualSense") || l.Contains("PlayStation") || l.Contains("PS4") || l.Contains("PS5");
     }
 
-    // el primer número de jugador lliure (1..3)
+    // el primer número de jugador lliure (1..)
     static int FreeIndex()
     {
-        for (int i = 1; i < PlayerRef.MaxPlayers; i++)
+        for (int i = 1; i < MaxLocalPlayers; i++)
         {
             bool used = false;
             foreach (PlayerHealth p in PlayerRef.All) if (p != null && p.PlayerIndex == i) { used = true; break; }
@@ -145,12 +141,12 @@ public class CoopLocal : MonoBehaviour
             || b is WalkAnimator || b is PlayerBuffs;
     }
 
-    void Join(Gamepad pad, List<Gamepad> twins)
+    static PlayerHealth Join(Gamepad pad, IList<Gamepad> twins)
     {
         PlayerHealth main = PlayerRef.Health;
-        if (main == null) return;
+        if (main == null) return null;
         int index = FreeIndex();
-        if (index < 0) return;
+        if (index < 0) return null;
 
         Vector2 pos = FreeSpot(main.transform.position);
 
@@ -184,15 +180,19 @@ public class CoopLocal : MonoBehaviour
         FinishClone(clone);
         h.SetBaseColor(tint);
         if (h.maxLives != main.maxLives) h.SetMaxLives(main.maxLives);
-        clone.AddComponent<CoopPlayerUI>();
         IgnorePlayerCollisions(h);
+
+        // l'habilitat del mateix xef (amb la seva recàrrega i els seus controls) i els seus plats
+        ChefAbility mainAbility = main.GetComponent<ChefAbility>();
+        ChefAbility.Attach(clone, mainAbility != null ? mainAbility.Chef : ChefRoster.Selected);
+        BoonManager.CreateFor(h);
+        clone.AddComponent<CoopPlayerUI>();
 
         Squash.Pop(clone);
         Fx.Sparkles(pos + Vector2.up * 0.3f, PlayerControls.LabelColorFor(index), 12, 0.8f);
         Fx.Dust(pos);
-        AudioManager.Play("set");
         GamepadInput.Rumble(pad, 0.3f, 0.4f, 0.2f);
-        HazardFx.Popup(pos + Vector2.up * 1.8f, PlayerControls.LabelFor(index) + " s'ha unit!", PlayerControls.LabelColorFor(index), 1.6f);
+        return h;
     }
 
     // ---------- CÒPIES DEL JUGADOR 1 (també per als fantasmes del cooperatiu en línia) ----------
@@ -314,70 +314,5 @@ public class CoopLocal : MonoBehaviour
             return false; // una paret, un moble, un client o un altre jugador
         }
         return true;
-    }
-
-    // ---------- L'AVÍS ----------
-
-    // en començar, si hi ha més d'un comandament connectat, s'explica com unir-se (un cop per partida)
-    IEnumerator HintRoutine()
-    {
-        // que primer s'acabin les pantalles d'inici (triar xef, presentacions...)
-        float played = 0f;
-        while (played < HintDelay)
-        {
-            yield return null;
-            bool busy = Time.timeScale == 0f || GamepadInput.CustomScreens > 0 || PauseMenu.IsOpen || PlayerHealth.IsDying;
-            if (!busy) played += Time.unscaledDeltaTime;
-        }
-        // amb un sol comandament també, si el J1 juga amb teclat (en línia no es pot unir ningú aquí)
-        int pads = Gamepad.all.Count;
-        if (NetGame.Active || PlayerRef.IsCoop || pads == 0 || (pads < 2 && P1UsesPad())) yield break;
-
-        GameObject canvasGo = new GameObject("AvisCooperatiu", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
-        canvasGo.transform.SetParent(transform, false);
-        Canvas canvas = canvasGo.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 390; // per sota de la pausa i del tutorial
-        CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-        CanvasGroup group = canvasGo.GetComponent<CanvasGroup>();
-        group.alpha = 0f;
-        group.blocksRaycasts = false;
-        group.interactable = false;
-
-        GameObject box = new GameObject("Fons", typeof(RectTransform), typeof(Image));
-        box.transform.SetParent(canvasGo.transform, false);
-        RectTransform rt = box.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.25f); // per sobre de la franja del tutorial
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = new Vector2(1100f, 70f);
-        Image bg = box.GetComponent<Image>();
-        bg.color = new Color(0.06f, 0.04f, 0.06f, 0.78f);
-        bg.raycastTarget = false;
-
-        TextMeshProUGUI label = EndScreenUI.CreateText(box.transform, "Text",
-            "Comandament lliure: prem Share · Select per jugar en cooperatiu", 32f, new Vector2(0.5f, 0.5f),
-            new Vector2(1060f, 66f), new Color(1f, 0.95f, 0.85f));
-        label.raycastTarget = false;
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 20f;
-        label.fontSizeMax = 32f;
-
-        // apareix, es queda uns segons (només comptant el temps de joc) i se'n va; si algú s'uneix, marxa abans
-        float alpha = 0f, shown = 0f;
-        while (true)
-        {
-            bool busy = Time.timeScale == 0f || GamepadInput.CustomScreens > 0 || PauseMenu.IsOpen || PlayerHealth.IsDying;
-            if (!busy) shown += Time.unscaledDeltaTime;
-            bool visible = !busy && shown < HintTime && !PlayerRef.IsCoop;
-            alpha = Mathf.MoveTowards(alpha, visible ? 1f : 0f, Time.unscaledDeltaTime * 3f);
-            group.alpha = alpha;
-            if (alpha <= 0f && (shown >= HintTime || PlayerRef.IsCoop)) break;
-            yield return null;
-        }
-        Destroy(canvasGo);
     }
 }

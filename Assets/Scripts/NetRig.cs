@@ -211,13 +211,16 @@ public class NetRig
         bool full = rd.ReadByte() == 1;
         Vector3 scale = rd.ReadVector3();
         int count = rd.ReadByte();
-        if (root != null) root.localScale = scale;
+        // a l'amfitrió, Mirror també passa l'aparició per aquí (mode amfitrió): l'objecte ja és el de debò.
+        // Es llegeix però no es toca res (si no, li feia una còpia del dibuix a sobre: la taula bolcada i una de dreta)
+        bool host = NetworkServer.active;
+        if (root != null && !host) root.localScale = scale;
 
         if (full)
         {
             R[] rs = new R[count];
             for (int i = 0; i < count; i++) rs[i] = ReadR(rd, new R(), 0xFF);
-            Rebuild(rs);
+            if (!host) Rebuild(rs);
             return;
         }
 
@@ -225,7 +228,7 @@ public class NetRig
         {
             byte m = rd.ReadByte();
             R r = ReadR(rd, new R(), m);
-            if (i < puppets.Count) Apply(i, r, m);
+            if (!host && i < puppets.Count) Apply(i, r, m);
         }
     }
 
@@ -318,6 +321,7 @@ public class NetRig
     {
         Vector2 p = rd.ReadVector2();
         float z = rd.ReadFloat();
+        if (NetworkServer.active) return; // l'amfitrió ja té l'objecte on toca
         t.SetPositionAndRotation(new Vector3(p.x, p.y, t.position.z), Quaternion.Euler(0f, 0f, z));
     }
 }
