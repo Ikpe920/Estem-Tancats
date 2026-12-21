@@ -222,7 +222,26 @@ public class BossIntroScreen : MonoBehaviour
         rt.anchoredPosition = basePos + jitter;
     }
 
+    // en línia: la presentació la salta l'amfitrió (així tothom torna al combat alhora)
+    static int remoteSkips;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    public static void ClearRemoteSkips() { remoteSkips = 0; }
+    public static void SkipRemote() { remoteSkips++; }
+
     bool SkipPressed()
+    {
+        if (NetGame.IsPuppetWorld)
+        {
+            if (remoteSkips <= 0) return false;
+            remoteSkips--;
+            return true;
+        }
+        if (!LocalSkipPressed()) return false;
+        NetGameState.Flow(FlowKind.BossIntroSkip); // els clients també la salten
+        return true;
+    }
+
+    bool LocalSkipPressed()
     {
         Keyboard kb = Keyboard.current;
         Gamepad pad = GamepadInput.ActivePad;
@@ -379,7 +398,8 @@ public class BossIntroScreen : MonoBehaviour
         flicker = Box(canvasRt, "Parpelleig", Color.clear, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         flash = Box(canvasRt, "Flaix", Color.clear, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         string skipKey = GamepadInput.UsingGamepad ? GamepadInput.South() : "Enter";
-        skip = Text(canvasRt, skipKey + " · Saltar", 24f, Vector2.zero, new Vector2(300f, 40f), new Color(1f, 1f, 1f, 0.7f), false);
+        string skipText = NetGame.IsPuppetWorld ? "L'amfitrió la pot saltar" : skipKey + " · Saltar";
+        skip = Text(canvasRt, skipText, 24f, Vector2.zero, new Vector2(300f, 40f), new Color(1f, 1f, 1f, 0.7f), false);
         RectTransform skrt = skip.rectTransform;
         skrt.anchorMin = skrt.anchorMax = new Vector2(1f, 0f);
         skrt.anchoredPosition = new Vector2(-170f, 60f);

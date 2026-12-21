@@ -323,7 +323,9 @@ public class WaveSpawner : MonoBehaviour
             if (finalWave > 0 && currentWave >= finalWave && !endless)
             {
                 bool keepGoing = false;
+                NetGameState.Flow(FlowKind.HostDeciding, 1); // en línia: els clients veuen que l'amfitrió decideix
                 yield return StartCoroutine(EndlessChoice.Ask(r => keepGoing = r));
+                NetGameState.Flow(FlowKind.HostDeciding, 0);
 
                 if (!keepGoing)
                 {

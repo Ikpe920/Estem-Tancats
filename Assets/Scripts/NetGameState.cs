@@ -22,6 +22,8 @@ public enum FlowKind : byte
     BossIntro,      // a = índex del cap (-1 = el Fantasma), b = 1 enfurismat, s = rètol
     TrackBoss,      // netId, s = nom, a = color
     Chest,          // s = títol
+    BossIntroSkip,  // l'amfitrió ha saltat (una part de) la presentació del cap
+    HostDeciding,   // a = 1: l'amfitrió tria si continuen en mode infinit (els clients esperen); a = 0: ja ha triat
 }
 
 // un moment de la partida que l'amfitrió anuncia (els clients el reprodueixen)
@@ -60,6 +62,40 @@ public static class NetGameState
         bossMusicNow = false;
         HostBossMusic = false;
         boons = null;
+        BossIntroScreen.ClearRemoteSkips();
+        if (waitBanner != null) Object.Destroy(waitBanner);
+        waitBanner = null;
+    }
+
+    // ---------- CLIENT: "L'amfitrió està decidint..." ----------
+    static GameObject waitBanner;
+
+    static void ShowWaitBanner(bool on)
+    {
+        if (waitBanner != null) Object.Destroy(waitBanner);
+        waitBanner = null;
+        if (!on) return;
+        waitBanner = new GameObject("EsperaAmfitrio", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
+        Canvas cv = waitBanner.GetComponent<Canvas>();
+        cv.renderMode = RenderMode.ScreenSpaceOverlay;
+        cv.sortingOrder = 500;
+        UnityEngine.UI.CanvasScaler sc = waitBanner.GetComponent<UnityEngine.UI.CanvasScaler>();
+        sc.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        sc.referenceResolution = new Vector2(1920f, 1080f);
+        GameObject dim = new GameObject("Fosc", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        dim.transform.SetParent(waitBanner.transform, false);
+        RectTransform drt = (RectTransform)dim.transform;
+        drt.anchorMin = Vector2.zero; drt.anchorMax = Vector2.one; drt.offsetMin = drt.offsetMax = Vector2.zero;
+        dim.GetComponent<UnityEngine.UI.Image>().color = new Color(0f, 0f, 0f, 0.6f);
+        GameObject tg = new GameObject("Text", typeof(RectTransform));
+        tg.transform.SetParent(waitBanner.transform, false);
+        TMPro.TextMeshProUGUI tx = tg.AddComponent<TMPro.TextMeshProUGUI>();
+        tx.text = "HEU SOBREVISCUT!\n<size=60%>L'amfitrió està decidint si continueu en mode infinit...</size>";
+        tx.fontSize = 64f;
+        tx.alignment = TMPro.TextAlignmentOptions.Center;
+        tx.color = Color.white;
+        RectTransform trt = tx.rectTransform;
+        trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
     }
 
     public static void RegisterHandlers()
@@ -180,6 +216,12 @@ public static class NetGameState
                 break;
             case FlowKind.Chest:
                 if (Boons != null) Boons.OpenChestOnline(m.s);
+                break;
+            case FlowKind.BossIntroSkip:
+                BossIntroScreen.SkipRemote();
+                break;
+            case FlowKind.HostDeciding:
+                ShowWaitBanner(m.a != 0);
                 break;
         }
     }
