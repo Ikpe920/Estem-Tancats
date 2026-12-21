@@ -151,7 +151,7 @@ public class NetPlayerSync : NetworkBehaviour
         CmdSetMaxLives(n, true);
     }
 
-    [Command] public void CmdDash(float seconds) { if (move != null) move.RemoteDash(Mathf.Clamp(seconds, 0f, 1f)); }
+    [Command] public void CmdDash(float seconds) { if (move != null && (health == null || !health.IsDown)) move.RemoteDash(Mathf.Clamp(seconds, 0f, 1f)); } // caigut: no esquiva
     [Command] public void CmdHeal(int amount) { if (health != null) health.Heal(Mathf.Clamp(amount, 0, PlayerHealth.MaxLivesCap)); }
     [Command] public void CmdSetDodge(float chance) { if (health != null) health.dodgeChance = Mathf.Clamp(chance, 0f, 0.9f); }
     [Command] public void CmdGrantInvulnerability(float seconds) { if (health != null) health.GrantInvulnerability(Mathf.Clamp(seconds, 0f, 30f)); }

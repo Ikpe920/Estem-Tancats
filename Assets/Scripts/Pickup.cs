@@ -134,6 +134,8 @@ public class Pickup : MonoBehaviour
     {
         if (collected) return;
         if (other.GetComponent<PlayerMovement>() == null) return;
+        PlayerHealth down = other.GetComponent<PlayerHealth>();
+        if (down != null && down.IsDown) return; // cooperatiu: un xef caigut no agafa res (el cor no el curaria i es perdria)
         if (type == PickupType.Heart)
         {
             // amb tots els cors plens, el cor es queda a terra per a més tard
