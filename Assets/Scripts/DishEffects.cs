@@ -41,11 +41,11 @@ public class OrbitingOlives : MonoBehaviour
     void Update()
     {
         if (olives.Count == 0) return;
-        bool evo = Evo.Has(EvoId.OlivesAnxova); // plat estrella: triple de mal, més de pressa i més lluny
+        bool evo = Evo.Has(EvoId.OlivesAnxova, this); // plat estrella: triple de mal, més de pressa i més lluny
         angle += degreesPerSecond * (evo ? 1.5f : 1f) * Time.deltaTime;
-        int dmg = SetBonuses.Has(SetId.SpicyOlives) ? damage * 2 : damage; // Aperitiu picant
+        int dmg = SetBonuses.Has(SetId.SpicyOlives, this) ? damage * 2 : damage; // Aperitiu picant
         if (evo) dmg *= 3;
-        float r = (radius + (evo ? 0.6f : 0f)) * DishArea.Mul;
+        float r = (radius + (evo ? 0.6f : 0f)) * DishArea.Of(this);
 
         // cada client pot rebre una olivada cada 0,5 s
         // (sobre una còpia, feta un cop per fotograma: un client que mor pot fer-ne sortir d'altres, com el Golafre)
@@ -106,7 +106,7 @@ public class RomescoWave : MonoBehaviour
     // Romesco de Tarragona (plat estrella): l'ona surt sola cada 5 s
     void Update()
     {
-        if (!Evo.Has(EvoId.RomescoTarragona) || PlayerHealth.IsDying || Time.timeScale == 0f) return;
+        if (!Evo.Has(EvoId.RomescoTarragona, this) || PlayerHealth.IsDying || Time.timeScale == 0f) return;
         if (Time.time < nextAuto) return;
         nextAuto = Time.time + 5f;
         Wave();
@@ -122,7 +122,7 @@ public class RomescoWave : MonoBehaviour
 
     void Wave()
     {
-        float r = (SetBonuses.Has(SetId.Revenge) ? radius * 2f : radius) * DishArea.Mul; // Salsa de revenja
+        float r = (SetBonuses.Has(SetId.Revenge, this) ? radius * 2f : radius) * DishArea.Of(this); // Salsa de revenja
         Vector2 pos = transform.position;
         Fx.Shockwave(pos, r * 0.5f, new Color(0.95f, 0.45f, 0.2f));
         AudioManager.Play("explosion", 0.6f);
@@ -165,13 +165,13 @@ public class PanelletsRing : MonoBehaviour
         if (dashing && !wasDashing) Throw();
         wasDashing = dashing;
         // Castanyada eterna (plat estrella): també sense dash, cada 2,5 s
-        if (Evo.Has(EvoId.CastanyadaEterna) && Time.timeScale > 0f && Time.time >= nextAuto) { nextAuto = Time.time + 2.5f; Throw(); }
+        if (Evo.Has(EvoId.CastanyadaEterna, this) && Time.timeScale > 0f && Time.time >= nextAuto) { nextAuto = Time.time + 2.5f; Throw(); }
     }
 
     void Throw()
     {
         if (shooting.projectilePrefabs == null || shooting.projectilePrefabs.Length == 0) return;
-        int n = count + (SetBonuses.Has(SetId.Castanyada) ? 4 : 0); // Castanyada
+        int n = count + (SetBonuses.Has(SetId.Castanyada, this) ? 4 : 0); // Castanyada
         float offset = Random.Range(0f, 360f);
         for (int i = 0; i < n; i++)
         {
@@ -208,11 +208,11 @@ public class KillBurst : MonoBehaviour
     void Killed(Enemy dead)
     {
         if (dead == null || depth >= 3) return;
-        bool evo = Evo.Has(EvoId.CocaSantJoan); // plat estrella: tots esclaten, i més fort
-        bool always = SetBonuses.Has(SetId.Revetlla) || evo; // Revetlla
+        bool evo = Evo.Has(EvoId.CocaSantJoan, this); // plat estrella: tots esclaten, i més fort
+        bool always = SetBonuses.Has(SetId.Revetlla, this) || evo; // Revetlla
         if (!always && Random.value > chance) return;
 
-        float radius = this.radius * DishArea.Mul * (evo ? 1.5f : 1f);
+        float radius = this.radius * DishArea.Of(this) * (evo ? 1.5f : 1f);
         Vector2 pos = dead.transform.position;
         int dmg = shooting != null ? Mathf.Max(1, shooting.damage) : 1;
         Fx.Explosion(pos, radius, 0.6f);

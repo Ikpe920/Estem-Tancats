@@ -370,7 +370,7 @@ public class WaveSpawner : MonoBehaviour
     // espera que s'acabi de triar el plat (pujar de nivell o cofre) abans d'obrir una altra pantalla
     IEnumerator WaitForDishes()
     {
-        while (boonManager != null && boonManager.Busy) yield return null;
+        while (boonManager != null && BoonManager.AnyBusy) yield return null; // en cooperatiu, també els plats dels companys
     }
 
     // espera que no quedi cap client. Si algun surt de l'arena el tornem a dins, i si l'onada

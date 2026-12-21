@@ -64,32 +64,74 @@ public static class Evo
 
     static Def D(EvoId id, string n, string d, BoonType b, BoonType p) { return new Def { id = id, name = n, desc = d, baseType = b, partner = p }; }
 
-    static readonly HashSet<EvoId> active = new HashSet<EvoId>();
-    public static bool Has(EvoId id) { return active.Contains(id); }
-    public static void Activate(EvoId id) { active.Add(id); }
-    public static void ResetAll() { active.Clear(); }
+    // cada jugador té els seus plats estrella (cooperatiu local); sense dir de qui, són els del jugador 1
+    static readonly HashSet<EvoId>[] active = DishOwner.NewSets<EvoId>();
+    public static bool Has(EvoId id) { return active[0].Contains(id); }
+    public static bool Has(EvoId id, int player) { return active[DishOwner.Clamp(player)].Contains(id); }
+    public static bool Has(EvoId id, Component who) { return Has(id, DishOwner.Index(who)); }
+    public static void Activate(EvoId id, int player = 0) { active[DishOwner.Clamp(player)].Add(id); }
+    public static void ResetAll() { foreach (HashSet<EvoId> a in active) a.Clear(); }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Init()
     {
-        active.Clear();
+        ResetAll();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    static void OnSceneLoaded(Scene s, LoadSceneMode m) { active.Clear(); DishArea.Mul = 1f; }
+    static void OnSceneLoaded(Scene s, LoadSceneMode m) { ResetAll(); DishArea.ResetAll(); }
 }
 
-// la mida de les àrees (explosions, olives, ones, tolls...): el Vermut la fa créixer
+// de quin jugador són els plats d'un objecte (cooperatiu local: cadascú té els seus plats)
+public static class DishOwner
+{
+    public static int Clamp(int player) { return Mathf.Clamp(player, 0, PlayerRef.MaxPlayers - 1); }
+
+    public static HashSet<T>[] NewSets<T>()
+    {
+        HashSet<T>[] sets = new HashSet<T>[PlayerRef.MaxPlayers];
+        for (int i = 0; i < sets.Length; i++) sets[i] = new HashSet<T>();
+        return sets;
+    }
+
+    // 0 = el jugador 1 (també si no se sap, en una partida sola i en línia, on cada ordinador té els seus plats)
+    public static int Index(Component who)
+    {
+        if (who == null || NetGame.Active || PlayerRef.Count <= 1) return 0;
+        PlayerHealth h = PlayerRef.Of(who.gameObject);
+        return h != null ? Clamp(h.PlayerIndex) : 0;
+    }
+}
+
+// la mida de les àrees (explosions, olives, ones, tolls...): el Vermut la fa créixer (cada jugador la seva)
 public static class DishArea
 {
-    public static float Mul = 1f;
+    static readonly float[] muls = { 1f, 1f, 1f, 1f };
+
+    // la del jugador 1
+    public static float Mul { get { return muls[0]; } set { muls[0] = value; } }
+    public static float Of(int player) { return muls[DishOwner.Clamp(player)]; }
+    public static float Of(Component who) { return Of(DishOwner.Index(who)); }
+    public static void Add(int player, float v) { muls[DishOwner.Clamp(player)] += v; }
+    public static void ResetAll() { for (int i = 0; i < muls.Length; i++) muls[i] = 1f; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Init() { ResetAll(); }
 }
 
 // una mica d'ajuda per a tots els plats nous
 static class DishUtil
 {
     public static int Bonus { get { PlayerShooting s = PlayerRef.Shooting; return s != null ? Mathf.Max(0, s.damage - 1) : 0; } }
+
+    // el dany de més del jugador que fa servir el plat (en cooperatiu, cadascú el seu)
+    public static int BonusOf(Component who)
+    {
+        PlayerShooting s = who != null && DishOwner.Index(who) > 0 ? who.GetComponent<PlayerShooting>() : null;
+        if (s == null) return Bonus;
+        return Mathf.Max(0, s.damage - 1);
+    }
 
     // fa mal a tots els clients d'un cercle; torna quants n'ha tocat
     public static int HitCircle(Vector2 pos, float radius, int damage, float push = 0f, DmgKind kind = DmgKind.None)
@@ -148,12 +190,12 @@ public class DashFireTrail : MonoBehaviour
 
     IEnumerator Fire(Vector2 pos)
     {
-        float radius = 0.7f * DishArea.Mul;
+        float radius = 0.7f * DishArea.Of(this);
         SpriteRenderer sr = HazardFx.MakeCircle(pos, radius, new Color(1f, 0.55f, 0.15f, 0.4f), -2);
         for (float t = 0f; t < 1.5f; t += 0.3f)
         {
             Fx.Flames(pos, radius * 0.6f, 0.4f);
-            DishUtil.HitCircle(pos, radius, 2 + DishUtil.Bonus, 0f, DmgKind.Fire);
+            DishUtil.HitCircle(pos, radius, 2 + DishUtil.BonusOf(this), 0f, DmgKind.Fire);
             if (sr != null) sr.color = new Color(1f, 0.55f, 0.15f, 0.4f * (1f - t / 1.5f));
             yield return new WaitForSeconds(0.3f);
         }
@@ -193,8 +235,8 @@ public class SoupTrail : MonoBehaviour
     {
         if (!DishUtil.Active || Time.time < next) return;
         next = Time.time + Mathf.Max(1.8f, 4f - 0.5f * (level - 1));
-        bool evo = Evo.Has(EvoId.EscudellaNadal);
-        float radius = (1.2f + 0.2f * (level - 1)) * DishArea.Mul * (evo ? 1.6f : 1f);
+        bool evo = Evo.Has(EvoId.EscudellaNadal, this);
+        float radius = (1.2f + 0.2f * (level - 1)) * DishArea.Of(this) * (evo ? 1.6f : 1f);
         StartCoroutine(Puddle(transform.position, radius, evo ? 5f : 3f));
     }
 
@@ -207,8 +249,8 @@ public class SoupTrail : MonoBehaviour
             sr.sprite = soup; // el toll de sopa de galets (1 unitat de diàmetre, com el cercle)
             sr.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         }
-        int dmg = 1 + (level >= 3 ? 1 : 0) + DishUtil.Bonus / 2;
-        bool slow = SetBonuses.Has(SetId.SopaPedra); // conjunt Sopa de pedra: els tolls frenen
+        int dmg = 1 + (level >= 3 ? 1 : 0) + DishUtil.BonusOf(this) / 2;
+        bool slow = SetBonuses.Has(SetId.SopaPedra, this); // conjunt Sopa de pedra: els tolls frenen
         for (float t = 0f; t < life; t += 0.5f)
         {
             DishUtil.HitCircle(pos, radius, dmg, 0f, DmgKind.Fire);
@@ -245,7 +287,7 @@ public class PieRain : MonoBehaviour
     {
         if (!DishUtil.Active || Time.time < next) return;
         next = Time.time + Mathf.Max(1.4f, 3.2f - 0.45f * (level - 1));
-        int n = Evo.Has(EvoId.PastisCasament) ? 3 : 1;
+        int n = Evo.Has(EvoId.PastisCasament, this) ? 3 : 1;
         for (int i = 0; i < n; i++)
         {
             Enemy target = DishUtil.RandomEnemyNear(transform.position, 10f);
@@ -258,7 +300,7 @@ public class PieRain : MonoBehaviour
 
     IEnumerator Drop(Vector2 pos)
     {
-        float radius = 1.4f * DishArea.Mul;
+        float radius = 1.4f * DishArea.Of(this);
         if (pie == null) pie = Resources.Load<Sprite>("DishFx/Pastis");
         if (splat == null) splat = Resources.Load<Sprite>("DishFx/Nata");
         SpriteRenderer shadow = HazardFx.MakeCircle(pos, radius, new Color(0f, 0f, 0f, 0.15f), -2);
@@ -268,7 +310,7 @@ public class PieRain : MonoBehaviour
             falling = new GameObject("PastisQueCau").AddComponent<SpriteRenderer>();
             falling.sprite = pie;
             falling.sortingOrder = 20;
-            falling.transform.localScale = Vector3.one * 1.3f * Mathf.Sqrt(DishArea.Mul);
+            falling.transform.localScale = Vector3.one * 1.3f * Mathf.Sqrt(DishArea.Of(this));
             Destroy(falling.gameObject, 1f);
         }
         for (float t = 0f; t < 0.6f; t += Time.deltaTime)
@@ -284,8 +326,8 @@ public class PieRain : MonoBehaviour
         Fx.Shockwave(pos, radius * 0.6f, new Color(1f, 0.97f, 0.9f));
         Fx.Sparkles(pos, new Color(1f, 0.95f, 0.9f), 8, radius);
         AudioManager.Play("table", 0.6f, 1.3f);
-        int dmg = 3 + level + DishUtil.Bonus;
-        if (SetBonuses.Has(SetId.Berenar)) dmg *= 2; // conjunt Berenar: els pastissos fan el doble de mal
+        int dmg = 3 + level + DishUtil.BonusOf(this);
+        if (SetBonuses.Has(SetId.Berenar, this)) dmg *= 2; // conjunt Berenar: els pastissos fan el doble de mal
         DishUtil.HitCircle(pos, radius, dmg);
     }
 
@@ -317,16 +359,16 @@ public class CavaPop : MonoBehaviour
     void Update()
     {
         if (!DishUtil.Active || Time.time < next) return;
-        bool evo = Evo.Has(EvoId.CavaCapDAny);
+        bool evo = Evo.Has(EvoId.CavaCapDAny, this);
         next = Time.time + Mathf.Max(2.5f, 6f - 0.8f * (level - 1)) * (evo ? 0.5f : 1f);
-        float radius = 2.2f * DishArea.Mul * (evo ? 1.5f : 1f);
+        float radius = 2.2f * DishArea.Of(this) * (evo ? 1.5f : 1f);
         Vector2 pos = transform.position;
         Fx.Shockwave(pos, radius * 0.55f, new Color(1f, 0.95f, 0.7f));
         for (int i = 0; i < 6; i++) Fx.Sparkle(pos + Random.insideUnitCircle * radius, new Color(1f, 0.97f, 0.8f));
         Fx.Bubbles(pos, radius, 14); // bombolles de cava de debò
         AudioManager.Play("pickup", 0.5f, 0.8f);
-        int dmg = 2 + level + DishUtil.Bonus;
-        if (SetBonuses.Has(SetId.Brindis)) dmg *= 2; // conjunt Brindis: les bombolles fan el doble de mal
+        int dmg = 2 + level + DishUtil.BonusOf(this);
+        if (SetBonuses.Has(SetId.Brindis, this)) dmg *= 2; // conjunt Brindis: les bombolles fan el doble de mal
         DishUtil.HitCircle(pos, radius, dmg, 9f, DmgKind.Explosion);
     }
 }
@@ -340,20 +382,21 @@ public class Flamethrower : MonoBehaviour
     void Update()
     {
         if (!DishUtil.Active) return;
-        PlayerShooting s = PlayerRef.Shooting;
+        PlayerShooting s = GetComponent<PlayerShooting>();
+        if (s == null) s = PlayerRef.Shooting;
         Vector2 aim = s != null ? s.LastAim : Vector2.right;
         if (aim.sqrMagnitude < 0.01f) aim = Vector2.right;
         aim.Normalize();
-        bool evo = Evo.Has(EvoId.EscalivadaCaliu);
-        float range = (2.4f + 0.35f * (level - 1)) * DishArea.Mul * (evo ? 1.5f : 1f);
+        bool evo = Evo.Has(EvoId.EscalivadaCaliu, this);
+        float range = (2.4f + 0.35f * (level - 1)) * DishArea.Of(this) * (evo ? 1.5f : 1f);
         float half = evo ? 32f : 20f;
         Vector2 pos = transform.position;
         Fx.FlameJet(pos, aim, range, half, 0.8f); // el raig de flames, a cada fotograma
 
         if (Time.time < next) return;
         next = Time.time + 0.35f;
-        int dmg = 1 + (level - 1) / 2 + DishUtil.Bonus / 2;
-        if (SetBonuses.Has(SetId.Barbacoa)) dmg *= 2; // conjunt Barbacoa: les flames fan el doble de mal
+        int dmg = 1 + (level - 1) / 2 + DishUtil.BonusOf(this) / 2;
+        if (SetBonuses.Has(SetId.Barbacoa, this)) dmg *= 2; // conjunt Barbacoa: les flames fan el doble de mal
         List<Collider2D> hits = Phys.Circle(pos, range);
         for (int i = 0; i < hits.Count; i++)
         {
@@ -378,7 +421,7 @@ public class BombDropper : MonoBehaviour
     {
         if (!DishUtil.Active || Time.time < next) return;
         next = Time.time + Mathf.Max(2f, 5f - 0.8f * (level - 1));
-        int n = Evo.Has(EvoId.TracaBombes) ? 3 : 1;
+        int n = Evo.Has(EvoId.TracaBombes, this) ? 3 : 1;
         for (int i = 0; i < n; i++)
         {
             Vector2 pos = (Vector2)transform.position + (n > 1 ? Random.insideUnitCircle.normalized * 1.4f : Vector2.zero);
@@ -399,7 +442,7 @@ public class BombDropper : MonoBehaviour
             sr.sortingOrder = 3;
         }
         else sr = HazardFx.MakeCircle(pos, 0.3f, new Color(0.25f, 0.18f, 0.15f, 1f), 3);
-        float radius = 2f * DishArea.Mul;
+        float radius = 2f * DishArea.Of(this);
         float armedAt = Time.time + 0.6f;
         float dieAt = Time.time + 6f;
         while (Time.time < dieAt)
@@ -417,7 +460,7 @@ public class BombDropper : MonoBehaviour
         if (sr != null) Destroy(sr.gameObject);
         Fx.Explosion(pos, radius, 1.2f);
         AudioManager.Play("explosion", 0.5f);
-        DishUtil.HitCircle(pos, radius, 5 + 2 * level + DishUtil.Bonus, 6f, DmgKind.Explosion);
+        DishUtil.HitCircle(pos, radius, 5 + 2 * level + DishUtil.BonusOf(this), 6f, DmgKind.Explosion);
     }
 }
 
@@ -433,16 +476,16 @@ public class FuetWhip : MonoBehaviour
     {
         if (!DishUtil.Active || Time.time < next) return;
         next = Time.time + Mathf.Max(0.7f, 1.3f - 0.15f * (level - 1));
-        bool evo = Evo.Has(EvoId.FuetVic);
+        bool evo = Evo.Has(EvoId.FuetVic, this);
         if (evo) { Lash(1f); Lash(-1f); }
         else { Lash(side); side = -side; }
     }
 
     void Lash(float dir)
     {
-        bool evo = Evo.Has(EvoId.FuetVic);
-        float w = (3.2f + 0.3f * (level - 1)) * DishArea.Mul * (evo ? 1.4f : 1f);
-        float h = 0.9f * Mathf.Sqrt(DishArea.Mul);
+        bool evo = Evo.Has(EvoId.FuetVic, this);
+        float w = (3.2f + 0.3f * (level - 1)) * DishArea.Of(this) * (evo ? 1.4f : 1f);
+        float h = 0.9f * Mathf.Sqrt(DishArea.Of(this));
         Vector2 center = (Vector2)transform.position + new Vector2(dir * (w * 0.5f + 0.3f), 0.1f);
         StartCoroutine(Show(center, w, h, dir));
         lashed.Clear(); // un client amb més d'un collider només rep un cop per fuetada
@@ -450,8 +493,8 @@ public class FuetWhip : MonoBehaviour
         {
             Enemy e = c.GetComponentInParent<Enemy>();
             if (e == null || e.IsDead || !lashed.Add(e)) continue;
-            bool embotits = SetBonuses.Has(SetId.Embotits); // conjunt Embotits: el fuet fa el doble de mal i empeny
-            e.TakeDamage((2 + level + DishUtil.Bonus) * (embotits ? 2 : 1));
+            bool embotits = SetBonuses.Has(SetId.Embotits, this); // conjunt Embotits: el fuet fa el doble de mal i empeny
+            e.TakeDamage((2 + level + DishUtil.BonusOf(this)) * (embotits ? 2 : 1));
             if (embotits && !e.IsDead) e.Knockback(new Vector2(dir, 0f), 7f, 0.12f);
         }
         AudioManager.Play("dash", 0.35f, 1.6f);
@@ -494,14 +537,15 @@ public class TortillaThrower : MonoBehaviour
     {
         if (!DishUtil.Active || Time.time < next) return;
         next = Time.time + Mathf.Max(1.2f, 2.6f - 0.35f * (level - 1));
-        PlayerShooting s = PlayerRef.Shooting;
+        PlayerShooting s = GetComponent<PlayerShooting>();
+        if (s == null) s = PlayerRef.Shooting;
         if (s == null || s.projectilePrefabs == null || s.projectilePrefabs.Length == 0) return;
         if (tortilla == null) tortilla = Resources.Load<Sprite>("Projectiles/Truita");
 
         Enemy target = DishUtil.NearestEnemy(transform.position, 12f);
         Vector2 dir = target != null ? ((Vector2)target.transform.position - (Vector2)transform.position).normalized : s.LastAim.normalized;
         if (dir.sqrMagnitude < 0.01f) dir = Vector2.right;
-        bool evo = Evo.Has(EvoId.TruitaIaia);
+        bool evo = Evo.Has(EvoId.TruitaIaia, this);
         int n = evo ? 3 : 1;
         for (int i = 0; i < n; i++)
         {
@@ -509,8 +553,9 @@ public class TortillaThrower : MonoBehaviour
             Vector2 d = new Vector2(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad));
             Projectile p = Projectile.Get(s.projectilePrefabs[0], (Vector2)transform.position + d * 0.6f, Quaternion.identity);
             if (p == null) continue;
-            p.damage = 2 + level + DishUtil.Bonus;
+            p.damage = 2 + level + DishUtil.BonusOf(this);
             p.boomerang = true;
+            p.owner = transform; // torna al xef que l'ha llançada (en cooperatiu, no sempre el jugador 1)
             p.SetSprite(tortilla);
             if (evo) p.transform.localScale *= 1.5f;
             p.Launch(d * s.projectileSpeed * 0.9f);

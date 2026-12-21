@@ -75,7 +75,7 @@ public class PlayerHealth : MonoBehaviour
 
     void Start()
     {
-        // el jugador principal posa en marxa el cooperatiu local (unir-se prement Select)
+        // el jugador principal posa en marxa el cooperatiu local (si ve de la sala, fa sortir el J2)
         if (PlayerIndex == 0) CoopLocal.Ensure();
     }
 
