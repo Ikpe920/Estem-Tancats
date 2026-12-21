@@ -121,6 +121,8 @@ public class ChefAbility : MonoBehaviour
             AudioManager.Play("boon", 0.4f, 1.5f);
         }
         if (!Pressed()) return;
+        PlayerHealth hp = GetComponent<PlayerHealth>();
+        if (hp != null && hp.IsDown) return; // caigut: no pot fer servir l'habilitat fins que el revisquin
         if (!Ready)
         {
             AudioManager.Play("ui_back", 0.4f);

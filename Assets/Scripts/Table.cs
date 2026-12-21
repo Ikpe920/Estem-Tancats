@@ -76,7 +76,8 @@ public class Table : MonoBehaviour
             return;
         }
 
-        bool near = Vector2.Distance(player.position, transform.position) < 2.6f;
+        PlayerHealth ph = player.GetComponent<PlayerHealth>();
+        bool near = (ph == null || !ph.IsDown) && Vector2.Distance(player.position, transform.position) < 2.6f; // caigut: no bolca
         prompt.gameObject.SetActive(near);
         if (!near) return;
 
