@@ -27,6 +27,13 @@ public class WalkAnimator : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
     }
 
+    // el sprite dret d'un fotograma de passa (o el mateix sprite): en línia només s'envia el dret
+    public static Sprite StandingOf(Sprite s)
+    {
+        if (s == null) return null;
+        return baseOf.TryGetValue(s, out Sprite b) ? b : s;
+    }
+
     static Sprite[] FramesFor(Sprite standing)
     {
         if (standing == null) return null;

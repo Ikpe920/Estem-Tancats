@@ -51,6 +51,7 @@ public static class Codex
     // quin client és (per al Bestiari)
     public static string ClientKey(Enemy e)
     {
+        if (!string.IsNullOrEmpty(e.NetKey)) return e.NetKey; // en línia: la que ha calculat l'amfitrió
         if (e.isBoss)
         {
             if (e.GetComponent<BossDrunkBrain>() != null) return "Borratxo";

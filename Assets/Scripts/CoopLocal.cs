@@ -212,6 +212,50 @@ public class CoopLocal : MonoBehaviour
         return clone;
     }
 
+    // ---------- INTERMEDIARIS DEL COOPERATIU EN LÍNIA (a l'amfitrió) ----------
+
+    // un jugador remot a l'amfitrió: vida, cops, caure i reviscolar com un company, però sense controls
+    // ni dispars (ho fa el seu ordinador) i mogut per la xarxa (cos cinemàtic: els enemics hi xoquen igual)
+    public static GameObject MakeProxy(GameObject main, Vector2 pos, int slot)
+    {
+        GameObject clone = BeginClone(main, pos, "Intermediari" + PlayerControls.LabelFor(slot));
+        foreach (MonoBehaviour b in clone.GetComponents<MonoBehaviour>())
+            if (b is PlayerShooting) DestroyImmediate(b);
+        foreach (MonoBehaviour b in clone.GetComponents<MonoBehaviour>()) if (b != null) b.enabled = true;
+        PlayerMovement pm = clone.GetComponent<PlayerMovement>();
+        if (pm != null) pm.enabled = false; // el mou la xarxa
+        Rigidbody2D rb = clone.GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            // si no, un cos cinemàtic no toca els activadors quiets (premis, tolls, receptes, pastissos)
+            rb.useFullKinematicContacts = true;
+            rb.simulated = true;
+            rb.interpolation = RigidbodyInterpolation2D.None;
+            rb.linearVelocity = Vector2.zero;
+            rb.rotation = 0f;
+        }
+        Color tint = PlayerControls.TintFor(slot);
+        SpriteRenderer sr = clone.GetComponent<SpriteRenderer>();
+        if (sr != null) sr.color = tint;
+        PlayerHealth h = clone.GetComponent<PlayerHealth>();
+        h.PlayerIndex = slot;
+        h.IsProxy = true;
+        return clone;
+    }
+
+    // després d'afegir-hi els components de xarxa: es desperta i s'hi posen els cors a sobre
+    public static void FinishProxy(GameObject clone, int slot)
+    {
+        FinishClone(clone);
+        PlayerHealth h = clone.GetComponent<PlayerHealth>();
+        h.SetBaseColor(PlayerControls.TintFor(slot));
+        Rigidbody2D rb = clone.GetComponent<Rigidbody2D>();
+        if (rb != null) rb.interpolation = RigidbodyInterpolation2D.None; // el PlayerMovement l'activa a l'Awake
+        clone.AddComponent<CoopPlayerUI>();
+        IgnorePlayerCollisions(h);
+    }
+
     // es treu la còpia de l'objecte apagat (es desperta) i se n'esborra l'objecte
     public static void FinishClone(GameObject clone)
     {

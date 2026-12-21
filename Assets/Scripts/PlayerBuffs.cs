@@ -8,13 +8,25 @@ public class PlayerBuffs : MonoBehaviour
     public float ActiveSpeedBonus { get; private set; }
     public int ActiveDamageBonus { get; private set; }
 
+    // en línia, a l'amfitrió: la bonificació d'un jugador remot va al seu ordinador
+    bool Forward(byte type, float amount, float seconds)
+    {
+        PlayerHealth h = GetComponent<PlayerHealth>();
+        if (h == null || !h.IsProxy || !NetGame.IsHost) return false;
+        NetPlayerSync s = GetComponent<NetPlayerSync>();
+        if (s != null) s.SendBuff(type, amount, seconds);
+        return true;
+    }
+
     public void SpeedBoost(float amount, float seconds)
     {
+        if (Forward(0, amount, seconds)) return;
         StartCoroutine(SpeedRoutine(amount, seconds));
     }
 
     public void DamageBoost(int amount, float seconds)
     {
+        if (Forward(1, amount, seconds)) return;
         StartCoroutine(DamageRoutine(amount, seconds));
     }
 

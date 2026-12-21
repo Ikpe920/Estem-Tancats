@@ -66,6 +66,22 @@ public class HazardManager : MonoBehaviour
 
         Clear();
 
+        if (NetGame.IsPuppetWorld)
+        {
+            // en línia, al client: els perills de debò són a l'amfitrió (els seus objectes arriben per xarxa);
+            // aquí només l'aspecte i el que és de cada pantalla
+            switch (act)
+            {
+                case 3: Add<WindHazard>().visualOnly = true; break;   // les ratlles del vent (l'empenta la posa l'amfitrió)
+                case 4: Add<DarknessHazard>(); break;                  // la foscor al voltant del jugador d'aquí
+                case 6: Add<ColdAirHazard>().visualOnly = true; break; // la neu que cau
+            }
+            int lk = ActManager.LookOf(act);
+            if (ArenaWalls.Instance != null) ArenaWalls.Instance.SetSkin(WallSkin.Get(lk), Color.white);
+            if (DoorManager.Instance != null) DoorManager.Instance.SetAct(lk);
+            return;
+        }
+
         switch (act)
         {
             case 0: Add<TableHazard>(); break;

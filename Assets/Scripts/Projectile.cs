@@ -18,6 +18,14 @@ public class Projectile : MonoBehaviour
     [HideInInspector] public float knockback = 0f;       // Tomàquet de penjar: empeny el client que toca
     static bool chaining;                                // Calçotada: una explosió en cadena no en fa més
 
+    // en línia: la còpia d'un tret d'un altre jugador (només es veu: no fa mal ni trenca res)
+    [HideInInspector] public bool cosmetic;
+    [HideInInspector] public Transform owner;            // a qui torna la pizza (null = el jugador 1)
+    public GameObject SourcePrefab => sourcePrefab;
+    public Vector3 DefaultScale { get { SaveDefaults(); return defaultScale; } }
+    public Sprite CurrentSprite => renderers != null && renderers.Length > 0 && renderers[0] != null ? renderers[0].sprite : null;
+    public Sprite DefaultSprite => defaultSprites != null && defaultSprites.Length > 0 ? defaultSprites[0] : null;
+
     // ---------- PIZZA BUMERANG ----------
     const float BoomerangOut = 0.38f;   // segons que va endavant abans de tornar
     private float launchedAt;
@@ -112,6 +120,8 @@ public class Projectile : MonoBehaviour
         isCrit = false;
         boomerang = false;
         knockback = 0f;
+        cosmetic = false;
+        owner = null;
         returning = false;
         flicker = false;
         alreadyHit.Clear();
@@ -139,6 +149,12 @@ public class Projectile : MonoBehaviour
 
     public void Launch(Vector2 velocity)
     {
+        // en línia, els trets propis s'anuncien als altres (la mida, abans de l'aspecte del llançament)
+        if (!cosmetic && NetGame.Active)
+        {
+            SaveDefaults();
+            NetCombat.AnnounceShot(this, velocity, defaultScale.x != 0f ? transform.localScale.x / defaultScale.x : 1f);
+        }
         launched = true;
         alive = true;
         dieAt = Time.time + lifetime;
@@ -266,12 +282,12 @@ public class Projectile : MonoBehaviour
     // la pizza va endavant, frena, i torna cap al xef (que la recull)
     void UpdateBoomerang()
     {
-        Transform owner = PlayerRef.Transform;
-        if (rb == null || owner == null) return;
+        Transform back = owner != null ? owner : PlayerRef.Transform;
+        if (rb == null || back == null) return;
         if (!returning && Time.time - launchedAt >= BoomerangOut) StartReturn();
         if (!returning) return;
 
-        Vector2 to = (Vector2)owner.position - (Vector2)transform.position;
+        Vector2 to = (Vector2)back.position - (Vector2)transform.position;
         if (to.magnitude < 0.6f) { Despawn(); return; } // l'ha recollida
         Vector2 want = to.normalized * boomerangSpeed * 1.15f;
         rb.linearVelocity = Vector2.MoveTowards(rb.linearVelocity, want, boomerangSpeed * 6f * Time.deltaTime);
@@ -297,7 +313,7 @@ public class Projectile : MonoBehaviour
         Breakable prop = other.GetComponent<Breakable>();
         if (prop != null)
         {
-            prop.Hit(damage);
+            if (!cosmetic) prop.Hit(damage);
             if (boomerang) { StartReturn(); return; }
             if (pierce > 0) pierce--;
             else Despawn();
@@ -307,6 +323,21 @@ public class Projectile : MonoBehaviour
         if (enemy == null) enemy = other.GetComponentInParent<Enemy>();
         if (enemy == null || enemy.IsDead) return; // un client mort no es menja el tret
         if (alreadyHit.Contains(enemy)) return;
+
+        // la còpia d'un altre jugador: l'impacte es veu, però el mal el fa el seu ordinador
+        if (cosmetic)
+        {
+            alreadyHit.Add(enemy);
+            using (NetFx.LocalOnly())
+            {
+                Fx.Hit(enemy.transform.position, rb != null ? rb.linearVelocity : Vector2.zero, isCrit);
+                if (explosionRadius > 0f) SpawnExplosionFx(explosionRadius * DishArea.Mul);
+            }
+            if (boomerang) return;
+            if (pierce > 0) pierce--;
+            else Despawn();
+            return;
+        }
 
         // el de la safata para els trets que li arriben pel davant
         SafataEscut shield = enemy.GetComponent<SafataEscut>();
@@ -342,14 +373,17 @@ public class Projectile : MonoBehaviour
         alreadyHit.Clear(); // de tornada pot tocar els mateixos clients
         dieAt = Mathf.Max(dieAt, Time.time + 0.6f);
         if (SetBonuses.Has(SetId.BounceDamage)) damage += 1; // Mandonguilles amb sípia
-        Fx.Hit(transform.position, -v, false);
-        AudioManager.Play("bounce");
+        using (NetFx.LocalOnly()) // cada ordinador ja ho fa amb la seva còpia
+        {
+            Fx.Hit(transform.position, -v, false);
+            AudioManager.Play("bounce");
+        }
     }
 
     // direct: l'impacte del tret mateix (no passa pel límit d'una explosió cada 0,25 s)
     void HitEnemy(Enemy e, bool direct = false)
     {
-        Fx.Hit(e.transform.position, rb != null ? rb.linearVelocity : Vector2.zero, isCrit);
+        using (NetFx.LocalOnly()) Fx.Hit(e.transform.position, rb != null ? rb.linearVelocity : Vector2.zero, isCrit);
         if (slowDuration > 0f && explosionRadius <= 0f) Fx.Snowflake(e.transform.position); // el gel s'hi queda enganxat
         if (damage > 0) DamageKind.Hit(e, damage, explosionRadius > 0f ? DmgKind.Explosion : slowDuration > 0f ? DmgKind.Ice : DmgKind.None, isCrit, direct);
         else e.Knockback(rb != null ? rb.linearVelocity : Vector2.zero, 3f, 0.06f); // un tret lateral sense mal: només empeny una mica
@@ -387,7 +421,7 @@ public class Projectile : MonoBehaviour
             if (push) Push(e, origin, forward);
         }
         Phys.Release(hits);
-        SpawnExplosionFx(radius);
+        using (NetFx.LocalOnly()) SpawnExplosionFx(radius); // les còpies dels altres ja la fan
 
         // Calçotada (plat estrella): la meitat de les vegades, l'explosió en fa esclatar una altra en un client tocat
         if (Evo.Has(EvoId.Calcotada) && !chaining && alreadyHit.Count > 0 && Random.value < 0.5f)

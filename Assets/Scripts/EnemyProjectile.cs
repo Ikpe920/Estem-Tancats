@@ -27,6 +27,11 @@ public class EnemyProjectile : MonoBehaviour
     // el contorn i el halo: es creen un sol cop per tret i es reaprofiten
     private SpriteRenderer outlineSr, haloSr;
 
+    // en línia: el número del tret (el mateix a l'amfitrió i als clients) i si és una còpia de client
+    // (només es veu: no fa mal ni gasta escuts; el treu l'amfitrió amb EnemyShotKillMsg)
+    [System.NonSerialized] public uint NetShotId;
+    [System.NonSerialized] public bool cosmetic;
+
     // l'estat del prefab, per deixar-lo net cada cop que es reaprofita
     private bool defaultsSaved;
     private int defaultDamage;
@@ -85,6 +90,8 @@ public class EnemyProjectile : MonoBehaviour
         }
 
         p.alive = true;
+        p.cosmetic = false;
+        p.NetShotId = 0;
         p.pendingSetup = true;
         p.dieAt = float.MaxValue;
         return p.gameObject;
@@ -167,15 +174,22 @@ public class EnemyProjectile : MonoBehaviour
             pendingSetup = false;
             dieAt = Time.time + lifetime;
             Highlight();
+            if (!cosmetic && NetGame.IsHost) NetWorld.AnnounceShot(this); // en línia: els clients en fan una còpia
         }
-        if (Time.time >= dieAt) Despawn();
+        if (Time.time >= dieAt) Despawn(false);
     }
 
-    // en lloc de Destroy: torna a la reserva (o es destrueix si no en ve de cap)
-    void Despawn()
+    // en lloc de Destroy: torna a la reserva (o es destrueix si no en ve de cap).
+    // notify: en línia, l'amfitrió avisa els clients (no cal quan s'acaba sol o topa amb la paret: ells també ho veuen)
+    void Despawn(bool notify = true)
     {
         if (!alive) return;
         alive = false;
+        if (NetShotId != 0)
+        {
+            if (cosmetic) NetWorld.ForgetShot(this);
+            else if (notify) NetWorld.ShotKilled(this);
+        }
 
         if (sourcePrefab == null) { Destroy(gameObject); return; }
 
@@ -228,16 +242,17 @@ public class EnemyProjectile : MonoBehaviour
     {
         if (!alive) return; // ja ha tornat a la reserva aquest mateix fotograma
 
-        if (other.GetComponentInParent<ArenaWalls>() != null) { Despawn(); return; }
+        if (other.GetComponentInParent<ArenaWalls>() != null) { Despawn(false); return; }
 
         BlocksShots shield = other.GetComponent<BlocksShots>();
         if (shield != null)
         {
-            shield.OnShotBlocked();
+            if (!cosmetic) shield.OnShotBlocked(); // la còpia del client no gasta la taula: ho fa l'amfitrió
             Despawn();
             return;
         }
 
+        if (cosmetic) return; // en línia, qui decideix si toca un jugador és l'amfitrió
         PlayerHealth ph = PlayerRef.Of(other.gameObject); // el jugador que ha tocat (en cooperatiu, qualsevol)
         if (ph != null)
         {

@@ -353,16 +353,10 @@ public class ActManager : MonoBehaviour
         return null;
     }
 
-    public IEnumerator TransitionToNextAct()
+    // forcedNext: en línia, als clients, la sala que ha triat l'amfitrió
+    public IEnumerator TransitionToNextAct(int forcedNext = -1)
     {
         if (acts == null || acts.Length == 0) yield break;
-
-        bool wasPaused = Time.timeScale == 0f;
-        if (pauseForTitle) Time.timeScale = 0f;
-
-        yield return StartCoroutine(FadeTo(0f, Color.black));
-
-        transitioning = true;
 
         // quina sala ve ara (fent hores extres, una a l'atzar i mai la mateixa)
         int next = currentAct + 1;
@@ -373,6 +367,15 @@ public class ActManager : MonoBehaviour
             next = Random.Range(0, acts.Length - 1);
             if (next >= currentAct) next++;
         }
+        if (forcedNext >= 0) next = forcedNext;
+        else NetGameState.Flow(FlowKind.ActTransition, next); // en línia: els clients fan el mateix canvi
+
+        bool wasPaused = Time.timeScale == 0f;
+        if (pauseForTitle) Time.timeScale = 0f;
+
+        yield return StartCoroutine(FadeTo(0f, Color.black));
+
+        transitioning = true;
         int nextIndex = ((next % acts.Length) + acts.Length) % acts.Length;
 
         // el cartell de pel·lícula muda: "Mentrestant, a la cuina..."

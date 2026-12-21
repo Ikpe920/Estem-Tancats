@@ -141,6 +141,8 @@ public class BossShotFx : MonoBehaviour
     private Rigidbody2D rb;
     private float born, nextTrail;
     private GameObject prefab;
+    // en línia, la còpia d'un client: es mou i fa rastre, però no esclata (l'esclat i els trets fills els envia l'amfitrió)
+    [System.NonSerialized] public bool cosmetic;
 
     public void Init(GameObject shotPrefab) { prefab = shotPrefab; }
 
@@ -152,11 +154,19 @@ public class BossShotFx : MonoBehaviour
     {
         spin = 0f; bounces = 0; fuse = 0f; burstShots = 0; burstRadius = 0f; burstSprite = null;
         slowOnHit = 0f; trail = null; trailColor = Color.white; accel = 0f; curve = 0f;
-        born = Time.time; nextTrail = 0f; prefab = null;
+        born = Time.time; nextTrail = 0f; prefab = null; cosmetic = false;
         enabled = false;
     }
 
     void Update()
+    {
+        // tots els ordinadors el simulen: els efectes (rastre, rebots) no s'envien
+        bool burst;
+        using (NetFx.LocalOnly()) burst = Simulate();
+        if (burst) Burst(); // l'esclat sí que s'envia (el fa només l'amfitrió)
+    }
+
+    bool Simulate()
     {
         if (spin != 0f) transform.Rotate(0f, 0f, spin * Time.deltaTime);
         if (rb != null)
@@ -195,12 +205,13 @@ public class BossShotFx : MonoBehaviour
             }
         }
 
-        if (fuse > 0f && Time.time - born >= fuse) Burst();
+        return fuse > 0f && Time.time - born >= fuse;
     }
 
     void Burst()
     {
         fuse = 0f;
+        if (cosmetic) return; // l'esclat el fa l'amfitrió (i ens treu el tret)
         Vector2 pos = transform.position;
         if (burstRadius > 0f)
         {
@@ -256,6 +267,7 @@ public class BossPuddle : MonoBehaviour
         p.sr.sprite = sprite != null ? sprite : HazardFx.Circle();
         p.sr.color = color;
         p.sr.sortingOrder = -3;
+        NetWorld.TrackVisual(go); // en línia: els clients veuen el toll (el mal el fa l'amfitrió)
         return p;
     }
 
@@ -719,7 +731,7 @@ public abstract class BossBrain : MonoBehaviour
     protected IEnumerator Telegraph(List<Vector2> spots, float radius, Color color, float time, System.Action<Vector2> onBlast)
     {
         var rings = new List<SpriteRenderer>();
-        foreach (Vector2 p in spots) rings.Add(HazardFx.MakeCircle(p, radius, new Color(color.r, color.g, color.b, 0.1f), -2));
+        foreach (Vector2 p in spots) rings.Add(NetWorld.Track(HazardFx.MakeCircle(p, radius, new Color(color.r, color.g, color.b, 0.1f), -2)));
         foreach (SpriteRenderer r in rings) Destroy(r.gameObject, time + 0.3f); // si el cap mor a mig atac
         for (float t = 0f; t < time; t += Time.deltaTime)
         {
@@ -755,7 +767,8 @@ public abstract class BossBrain : MonoBehaviour
         sr.sprite = sprite;
         sr.sortingOrder = 20;
         go.transform.localScale = Vector3.one * 0.9f;
-        SpriteRenderer shadow = HazardFx.MakeCircle(to, radius, new Color(warn.r, warn.g, warn.b, WarnA(0.1f)), -2);
+        SpriteRenderer shadow = NetWorld.Track(HazardFx.MakeCircle(to, radius, new Color(warn.r, warn.g, warn.b, WarnA(0.1f)), -2));
+        NetWorld.TrackVisual(go);
         Destroy(go, time + 0.2f); Destroy(shadow.gameObject, time + 0.2f); // si el cap mor a mig atac
         float spin = Random.Range(-720f, 720f);
         for (float t = 0f; t < time; t += Time.deltaTime)
@@ -899,7 +912,7 @@ public class BossCriticBrain : BossBrain
         hold = true;
         Squash.Kick(gameObject, 0.3f, -0.3f);
         Vector2 target = ClampArena(PlayerPos, 2f);
-        SpriteRenderer mark = HazardFx.MakeCircle(target, 2.4f, new Color(1f, 0.4f, 0.2f, 0.25f), -2);
+        SpriteRenderer mark = NetWorld.Track(HazardFx.MakeCircle(target, 2.4f, new Color(1f, 0.4f, 0.2f, 0.25f), -2));
         Destroy(mark.gameObject, 1.5f);
         yield return Wait(0.6f);
         yield return StartCoroutine(Leap(target, 0.45f, p =>
@@ -1412,7 +1425,7 @@ public class BossTvBrain : BossBrain
         {
             Fx.Shockwave(p, 1f, new Color(1f, 0.97f, 0.7f));
             Fx.Sparkles(p, Spot, 5, 1.6f);
-            if (HurtPlayerIn(p, 1.6f)) ScreenFlash.Blind(0.6f);
+            HurtPlayersIn(p, 1.6f, ph => NetCombat.Blind(ph, 0.6f)); // només s'enlluerna qui ha tocat
         }));
         AudioManager.Play("crit", 0.7f, 0.8f);
         yield return Wait(0.8f);
@@ -1427,7 +1440,7 @@ public class BossTvBrain : BossBrain
         for (int k = 0; k < 8; k++) Fx.Sparkle(Pos + aim * Random.Range(1f, 7f) + Random.insideUnitCircle, Color.white);
         AudioManager.Play("crit", 0.9f, 1.6f);
         // la pantalla és una per a tots: s'enlluerna si el flaix enxampa algú
-        if (HitPlayersInCone(Pos, aim, 7.5f, 20f, (ph, pm) => ph.TakeDamage())) ScreenFlash.Blind(0.9f);
+        HitPlayersInCone(Pos, aim, 7.5f, 20f, (ph, pm) => { ph.TakeDamage(); NetCombat.Blind(ph, 0.9f); });
         yield return Wait(0.6f);
 
         // confeti de colors
@@ -1455,7 +1468,7 @@ public class BossTvBrain : BossBrain
         if (phase2 && Alive)
         {
             Say("PRIMER PLA!", Spot);
-            SpriteRenderer follow = HazardFx.MakeCircle(PlayerPos, 1.5f, new Color(Spot.r, Spot.g, Spot.b, 0.2f), -2);
+            SpriteRenderer follow = NetWorld.Track(HazardFx.MakeCircle(PlayerPos, 1.5f, new Color(Spot.r, Spot.g, Spot.b, 0.2f), -2));
             Destroy(follow.gameObject, 2.8f);
             Vector2 p = PlayerPos;
             lockTarget = true; // el focus persegueix sempre el mateix jugador
@@ -1472,7 +1485,7 @@ public class BossTvBrain : BossBrain
             lockTarget = false;
             if (follow != null) Destroy(follow.gameObject);
             Fx.Shockwave(p, 1.5f, Spot);
-            if (HurtPlayerIn(p, 1.5f)) ScreenFlash.Blind(0.6f);
+            HurtPlayersIn(p, 1.5f, ph => NetCombat.Blind(ph, 0.6f));
         }
         yield return Wait(1f);
         if (Random.value < 0.35f) FlipStrafe();
@@ -1528,6 +1541,7 @@ public class BossGhostBrain : BossBrain
     {
         GameObject go = new GameObject("CopiaFantasma");
         decoys.Add(go);
+        NetWorld.TrackVisual(go);
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = body != null ? body.sprite : null;
         sr.sortingOrder = body != null ? body.sortingOrder : 0;

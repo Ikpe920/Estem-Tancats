@@ -65,6 +65,11 @@ public class Enemy : MonoBehaviour
 
     public static event System.Action<Enemy> OnKilled;
 
+    // en línia, al client: és una marioneta (la mou l'amfitrió; el mal que rep s'envia a l'amfitrió)
+    [System.NonSerialized] public bool IsPuppet;
+    // la clau del Bestiari que ha calculat l'amfitrió (la marioneta no té els components per saber-la)
+    [System.NonSerialized] public string NetKey;
+
     private float slowUntil;
     private float slowFactor = 1f;
     private Color baseColor = Color.white;
@@ -124,6 +129,8 @@ public class Enemy : MonoBehaviour
 
     void Start()
     {
+        if (IsPuppet) { Squash.Pop(gameObject); return; }
+        if (NetGame.IsHost) NetWorld.RegisterEnemy(this); // en línia: els clients en veuran una marioneta
         RefreshTarget(true);
         if (rb != null) lastProgressPos = rb.position;
         lastProgressTime = Time.time;
@@ -165,11 +172,13 @@ public class Enemy : MonoBehaviour
 
     public void Freeze(float duration)
     {
+        if (IsPuppet) { NetWorld.SendEffect(this, NetWorld.EffFreeze, Vector2.zero, duration, 0f); return; }
         frozenUntil = Mathf.Max(frozenUntil, Time.time + duration);
     }
 
     public void Slow(float factor, float duration)
     {
+        if (IsPuppet) { NetWorld.SendEffect(this, NetWorld.EffSlow, Vector2.zero, factor, duration); return; }
         // si ja està frenat, es queda el frenat més fort i el que dura més (així una zona gelada
         // no afluixa el frenat d'un projectil de Sorbet, ni al revés)
         if (Time.time < slowUntil)
@@ -225,7 +234,7 @@ public class Enemy : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (dead) return; // ja surt volant (CartoonDeath): no cal moure'l més
+        if (dead || IsPuppet) return; // ja surt volant (CartoonDeath): no cal moure'l més
         if (Time.time < knockbackUntil)
         {
             rb.linearVelocity = knockbackVelocity;
@@ -376,6 +385,7 @@ public class Enemy : MonoBehaviour
 
     void Update()
     {
+        if (IsPuppet) return; // la marioneta: el dibuix i el color arriben de l'amfitrió
         if (!renderersCached || spriteRenderers.Count == 0)
             CacheRenderers();
 
@@ -477,6 +487,7 @@ public class Enemy : MonoBehaviour
     public void TakeDamage(int amount, bool crit = false)
     {
         if (dead) return;
+        if (IsPuppet) { NetWorld.SendHit(this, amount, crit); return; } // el mal el posa l'amfitrió
         int dealt = Mathf.RoundToInt(amount * damageMultiplier);
         // punt feble dels caps: el tipus de mal que no suporten fa el doble
         if (weakness != DmgKind.None && (DamageKind.Current == weakness || (weakness == DmgKind.Crit && crit)))
@@ -505,7 +516,9 @@ public class Enemy : MonoBehaviour
             if (isBoss) Fx.Explosion(transform.position, 2.2f, 2f);
             // dibuix animat: surt volant girant i fa "puf" a dalt de tot
             Transform from = PlayerRef.Nearest(transform.position); // surt volant lluny del jugador més proper
-            CartoonDeath.Launch(this, from != null ? (Vector2)from.position : (Vector2)transform.position + Vector2.down);
+            Vector2 fromPos = from != null ? (Vector2)from.position : (Vector2)transform.position + Vector2.down;
+            NetWorld.EnemyDied(this, fromPos); // en línia: els clients en fan la mateixa mort
+            CartoonDeath.Launch(this, fromPos);
             if (isBoss) GamepadInput.Rumble(0.8f, 0.8f, 0.45f);
             if (ScoreManager.Instance != null)
                 ScoreManager.Instance.AddKill(points, transform.position);
@@ -573,6 +586,7 @@ public class Enemy : MonoBehaviour
 
     public void Knockback(Vector2 direction, float force, float duration)
     {
+        if (IsPuppet) { NetWorld.SendEffect(this, NetWorld.EffKnock, direction, force, duration); return; }
         if (!canBeKnockedBack) return;
         if (!isBoss)
         {
@@ -596,12 +610,52 @@ public class Enemy : MonoBehaviour
     void OnCollisionStay2D(Collision2D collision)
     {
         // primer les comprovacions barates: aquest mètode es crida a cada pas de física per cada contacte
-        if (dead || Time.time < nextDamageTime) return;
+        if (dead || IsPuppet || Time.time < nextDamageTime) return;
         PlayerHealth ph = PlayerOfBody(collision); // el jugador que ha tocat (en cooperatiu, pot ser qualsevol)
         if (ph != null && !ph.IsDown)
         {
             ph.TakeDamage();
             nextDamageTime = Time.time + damageCooldown;
         }
+    }
+
+    // ---------- EN LÍNIA: LA MARIONETA (client) ----------
+
+    // la vida i si és mort, tal com els té l'amfitrió (la barra del cap, els trets que ja no el toquen)
+    public void NetApply(int hp, int max, bool isDead)
+    {
+        health = hp;
+        maxHealth = Mathf.Max(1, max);
+        if (isDead) dead = true;
+    }
+
+    // el dibuix de la marioneta s'ha refet: tornar a buscar els SpriteRenderers
+    public void ResetRenderCache()
+    {
+        renderersCached = false;
+        spriteRenderers.Clear();
+        baseColors.Clear();
+        spriteRenderer = null;
+        hasBaseColor = false;
+        CacheRenderers();
+    }
+
+    // l'amfitrió diu que ha mort: la mateixa sortida volant i els subscriptors d'aquest ordinador
+    // (monedes d'experiència, estadístiques, Bestiari, plats...)
+    public void PuppetKilled(Vector2 from, DmgKind kind)
+    {
+        if (!IsPuppet) return;
+        dead = true;
+        DmgKind prev = DamageKind.Current;
+        DamageKind.Current = kind;
+        try
+        {
+            CartoonDeath.Launch(this, from);
+            OnKilled?.Invoke(this);
+        }
+        catch (System.Exception ex) { Debug.LogException(ex); }
+        finally { DamageKind.Current = prev; }
+        NetEnemy ne = GetComponent<NetEnemy>();
+        if (ne != null) ne.HidePuppet(); // ara ja vola la còpia; la marioneta desapareix tot seguit
     }
 }

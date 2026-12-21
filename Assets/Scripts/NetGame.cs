@@ -18,6 +18,13 @@ public static class NetGame
     public static bool IsHost => NetworkServer.active;
     // aquest ordinador s'hi ha unit (no és l'amfitrió)
     public static bool IsClientOnly => NetworkClient.active && !NetworkServer.active;
+    // aquest ordinador fa córrer el món (sense xarxa, o l'amfitrió)
+    public static bool IsAuthority => !Active || NetworkServer.active;
+    // aquest ordinador només mostra marionetes del món de l'amfitrió (= IsClientOnly)
+    public static bool IsPuppetWorld => NetworkClient.active && !NetworkServer.active;
+    // l'amfitrió ha anunciat el final de la partida (game over o victòria): una desconnexió després és normal
+    public static bool RunEnded;
+
     // el client ja està connectat (no només intentant-ho)
     public static bool Connected => NetworkClient.isConnected;
 
@@ -41,6 +48,7 @@ public static class NetGame
     static void ResetStatics()
     {
         StatusMessage = null;
+        RunEnded = false;
         OnLobbyChanged = null;
     }
 

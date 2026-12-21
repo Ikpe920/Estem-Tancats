@@ -33,6 +33,7 @@ public class Squash : MonoBehaviour
     public static void Kick(GameObject go, float x, float y)
     {
         if (go == null) return;
+        if (NetFx.Relaying) { uint id = NetFx.IdOf(go); if (id != 0) NetFx.Send(NetFxKind.Squash, Vector2.zero, new Vector2(x, y), netId: id); }
         Squash s = go.GetComponent<Squash>();
         if (s == null) s = go.AddComponent<Squash>();
         s.offset += new Vector2(x, y);
@@ -170,7 +171,13 @@ public class CartoonDeath : MonoBehaviour
     }
 
 
+    // en línia cada ordinador fa la seva còpia volant: els efectes no s'envien (si no, als clients sortirien dos cops)
     void Update()
+    {
+        using (NetFx.LocalOnly()) Tick();
+    }
+
+    void Tick()
     {
         float dt = Time.deltaTime; // la pausa d'impacte el congela a l'aire, com un fotograma clau
         age += dt;

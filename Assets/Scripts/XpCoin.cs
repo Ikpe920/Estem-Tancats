@@ -108,6 +108,11 @@ public class XpCoin : MonoBehaviour
 
     void Collect()
     {
+        using (NetFx.LocalOnly()) CollectLocal(); // cada ordinador té les seves monedes: el so no s'envia
+    }
+
+    void CollectLocal()
+    {
         all.Remove(this);
         if (BoonManager.Instance != null) BoonManager.Instance.AddXp(value);
         AudioManager.Play("coin", 0.35f, 1f + Mathf.Min(0.5f, value * 0.08f));

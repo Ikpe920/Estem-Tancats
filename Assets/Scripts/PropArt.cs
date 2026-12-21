@@ -79,6 +79,14 @@ public static class PropArt
 
     // ---------- CAIXES DE CADA ACTE ----------
 
+    // en línia: de quin acte és aquesta caixa (-1 si no és cap caixa)
+    public static int PropActOf(Sprite s)
+    {
+        if (s == null) return -1;
+        for (int i = 0; i < props.Length; i++) if (props[i] == s) return i;
+        return -1;
+    }
+
     // 0 cadira · 1 bóta · 2 caixa de verdura · 3 test amb flors · 4 caixa de fusta
     public static Sprite Prop(int act, Vector2 size)
     {

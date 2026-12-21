@@ -49,7 +49,11 @@ public class PlayerMovement : MonoBehaviour
 
     public bool IsDashing => isDashing;
     // invulnerable mentre fa el dash i 0,3 s després d'arribar (si no, el cop just a l'arribada et tocava)
-    public bool DashInvulnerable => isDashing || Time.time < dashEndTime + 0.3f;
+    public bool DashInvulnerable => isDashing || Time.time < dashEndTime + 0.3f || Time.time < remoteDashUntil;
+
+    // en línia, a l'amfitrió: el jugador remot ha fet un dash al seu ordinador (NetPlayerSync.CmdDash)
+    private float remoteDashUntil;
+    public void RemoteDash(float seconds) { remoteDashUntil = Time.time + seconds + 0.3f; }
     public bool CanDash => Time.time >= nextDashTime;
     public float DashCooldownRemaining => Mathf.Max(0f, nextDashTime - Time.time);
 
@@ -82,6 +86,8 @@ public class PlayerMovement : MonoBehaviour
         }
 
         input = ReadMoveInput().normalized; // perquè en diagonal no vagi més ràpid
+        // en línia el joc no s'atura: amb la pausa o una pantalla pròpia oberta, el xef es queda quiet
+        if (NetGame.Active && (PauseMenu.IsOpen || GamepadInput.CustomScreens > 0)) input = Vector2.zero;
 
         if (input != Vector2.zero && input != facing)
         {
@@ -100,6 +106,13 @@ public class PlayerMovement : MonoBehaviour
 
     public void Knockback(Vector2 direction, float force, float duration)
     {
+        // en línia, a l'amfitrió: l'empenta d'un jugador remot la fa el seu ordinador
+        if (health != null && health.IsProxy && NetGame.IsHost)
+        {
+            NetPlayerSync s = GetComponent<NetPlayerSync>();
+            if (s != null) s.SendKnockback(direction, force, duration);
+            return;
+        }
         knockbackVelocity = direction.normalized * force;
         knockbackUntil = Time.time + duration;
     }
@@ -167,6 +180,8 @@ public class PlayerMovement : MonoBehaviour
         dashEndTime = Time.time + dashDuration;
         nextDashTime = Time.time + dashCooldown;
         knockbackUntil = 0f;                  // el dash cancel·la el knockback
+        // en línia: l'amfitrió ha de saber que ara esquivo (els cops els decideix ell)
+        if (NetGame.IsClientOnly && NetPlayerSync.Local != null) NetPlayerSync.Local.CmdDash(dashDuration);
         afterImageTimer = 0f;
         SpawnAfterImage();
     }
