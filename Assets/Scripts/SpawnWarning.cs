@@ -21,6 +21,7 @@ public class SpawnWarning : MonoBehaviour
 
     public static void Show(Vector2 pos, float seconds)
     {
+        NetFx.Send(NetFxKind.SpawnWarning, pos, a: seconds); // en línia: els clients també veuen on sortirà
         SpawnWarning w = null;
         while (pool.Count > 0 && w == null) w = pool.Pop(); // els de l'escena anterior ja no existeixen
         if (w == null) w = Create();

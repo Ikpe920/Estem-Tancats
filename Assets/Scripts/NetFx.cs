@@ -7,7 +7,8 @@ using Mirror;
 public enum NetFxKind : byte
 {
     Explosion, FrostBurst, Hit, Poof, Shockwave, Scorch, FlameJet,
-    IceShatter, Glass, Dust, Sparkles, Popup, Shake, Sound, DamageNumber, Squash
+    IceShatter, Glass, Dust, Sparkles, Popup, Shake, Sound, DamageNumber, Squash,
+    SpawnWarning // a = segons
 }
 
 // un efecte (què és cada camp depèn del tipus: mira Apply)
@@ -38,6 +39,11 @@ public static class NetFx
     static bool applying;    // el client està reproduint un efecte que li ha arribat
     static bool inGame;      // som a l'escena del joc
     static int frame = -1, sentThisFrame;
+    // client -> amfitrió: els efectes propis del client (habilitats, plats, explosions dels seus trets)
+    const int MaxClientPerFrame = 32;
+    static int clientFrame = -1, clientSentThisFrame;
+    static int serverFrame = -1, serverGotThisFrame;
+    static NetworkConnectionToClient skipConn; // l'amfitrió reenvia l'efecte d'un client a tothom menys a ell
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -46,6 +52,11 @@ public static class NetFx
         applying = false;
         frame = -1;
         sentThisFrame = 0;
+        clientFrame = -1;
+        clientSentThisFrame = 0;
+        serverFrame = -1;
+        serverGotThisFrame = 0;
+        skipConn = null;
         inGame = false;
         SceneManager.activeSceneChanged -= OnSceneChanged;
         SceneManager.activeSceneChanged += OnSceneChanged;
@@ -80,7 +91,11 @@ public static class NetFx
     public static void Send(NetFxKind kind, Vector2 pos, Vector2 vec = default, float a = 0f,
         float b = 0f, Color32 color = default, string text = null, uint netId = 0)
     {
-        if (!Relaying) return;
+        if (!Relaying)
+        {
+            SendFromClient(kind, pos, vec, a, b, color, netId);
+            return;
+        }
 
         // pressupost per frame
         if (Time.frameCount != frame) { frame = Time.frameCount; sentThisFrame = 0; }
@@ -90,7 +105,52 @@ public static class NetFx
 
         NetFxMsg msg = new NetFxMsg { kind = kind, pos = pos, vec = vec, a = a, b = b, color = color, text = text, netId = netId };
         foreach (NetworkConnectionToClient c in NetworkServer.connections.Values)
-            if (c != null && !(c is LocalConnectionToClient) && c.isReady) c.Send(msg);
+            if (c != null && c != skipConn && !(c is LocalConnectionToClient) && c.isReady) c.Send(msg);
+    }
+
+    // només els efectes visuals: ni sons, ni sacsejos, ni textos (són de la pantalla de cadascú)
+    static bool ClientRelayable(NetFxKind k)
+    {
+        switch (k)
+        {
+            case NetFxKind.Explosion: case NetFxKind.FrostBurst: case NetFxKind.Hit: case NetFxKind.Poof:
+            case NetFxKind.Shockwave: case NetFxKind.Scorch: case NetFxKind.FlameJet: case NetFxKind.IceShatter:
+            case NetFxKind.Glass: case NetFxKind.Dust: case NetFxKind.Sparkles:
+                return true;
+        }
+        return false;
+    }
+
+    // client: un efecte fet aquí (no un que ens ha arribat) s'envia a l'amfitrió perquè el vegin els altres
+    static void SendFromClient(NetFxKind kind, Vector2 pos, Vector2 vec, float a, float b, Color32 color, uint netId)
+    {
+        if (applying || localOnlyDepth > 0 || !inGame || !ClientRelayable(kind)) return;
+        if (NetworkServer.active || !NetworkClient.isConnected || !NetworkClient.ready) return;
+        if (Time.frameCount != clientFrame) { clientFrame = Time.frameCount; clientSentThisFrame = 0; }
+        if (clientSentThisFrame >= MaxClientPerFrame) return;
+        clientSentThisFrame++;
+        NetworkClient.Send(new NetFxMsg { kind = kind, pos = pos, vec = vec, a = a, b = b, color = color, netId = netId });
+    }
+
+    // amfitrió: des de l'OnStartServer
+    public static void RegisterServerHandlers()
+    {
+        NetworkServer.RegisterHandler<NetFxMsg>(OnClientFx, false);
+    }
+
+    static void OnClientFx(NetworkConnectionToClient conn, NetFxMsg m)
+    {
+        if (!inGame || !ClientRelayable(m.kind)) return;
+        if (Time.frameCount != serverFrame) { serverFrame = Time.frameCount; serverGotThisFrame = 0; }
+        if (++serverGotThisFrame > MaxClientPerFrame * 3) return;
+        // valors raonables (un client no pot omplir la pantalla de l'amfitrió)
+        m.a = Mathf.Clamp(m.a, 0f, 30f);
+        m.b = Mathf.Clamp(m.b, 0f, 30f);
+        if (m.vec.sqrMagnitude > 900f) m.vec = m.vec.normalized * 30f;
+        skipConn = conn;
+        try { Apply(m); }
+        catch (Exception e) { Debug.LogException(e); }
+        finally { skipConn = null; }
     }
 
     // el netId de l'objecte de xarxa (0 si no n'és cap)
@@ -144,6 +204,7 @@ public static class NetFx
             case NetFxKind.Shake: CameraFX.Shake(m.a, m.b); break;
             case NetFxKind.Sound: if (!string.IsNullOrEmpty(m.text)) AudioManager.Play(m.text, m.a, m.b); break;
             case NetFxKind.DamageNumber: DamageNumber.Spawn(m.pos, Mathf.RoundToInt(m.a), m.b > 0f); break;
+            case NetFxKind.SpawnWarning: global::SpawnWarning.Show(m.pos, m.a); break;
             case NetFxKind.Squash:
                 if (NetworkClient.spawned.TryGetValue(m.netId, out NetworkIdentity ni) && ni != null)
                     Squash.Kick(ni.gameObject, m.vec.x, m.vec.y);
