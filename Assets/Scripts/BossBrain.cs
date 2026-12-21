@@ -110,7 +110,13 @@ public class EnemyBurn : MonoBehaviour
     {
         EnemyBurn b = e.GetComponent<EnemyBurn>();
         if (b == null) b = e.gameObject.AddComponent<EnemyBurn>();
+        bool extends = Time.time + seconds > b.until + 0.3f; // només s'avisa si allarga de debò (el foc toca molt sovint)
         b.until = Mathf.Max(b.until, Time.time + seconds);
+        if (!extends) return;
+
+        // en línia les flametes es veuen a tots els ordinadors (són d'aquí: no es reenvien soles)
+        if (e.IsPuppet) { if (!NetFx.IsApplying) NetWorld.SendEffect(e, NetWorld.EffBurn, Vector2.zero, seconds, 0f); }
+        else NetFx.Send(NetFxKind.Burn, e.transform.position, default, seconds, 0f, default, null, NetFx.IdOf(e.gameObject));
     }
 
     void Update()

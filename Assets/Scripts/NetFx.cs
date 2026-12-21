@@ -8,7 +8,8 @@ public enum NetFxKind : byte
 {
     Explosion, FrostBurst, Hit, Poof, Shockwave, Scorch, FlameJet,
     IceShatter, Glass, Dust, Sparkles, Popup, Shake, Sound, DamageNumber, Squash,
-    SpawnWarning // a = segons
+    SpawnWarning, // a = segons
+    Burn          // netId = l'enemic que crema, a = segons
 }
 
 // un efecte (què és cada camp depèn del tipus: mira Apply)
@@ -63,6 +64,9 @@ public static class NetFx
     }
 
     static void OnSceneChanged(Scene from, Scene to) { inGame = to.name == SceneNames.Game; }
+
+    // el client està reproduint un efecte que li ha arribat de l'amfitrió
+    public static bool IsApplying => applying;
 
     // l'amfitrió té clients, som al joc i no estem dins d'un LocalOnly
     public static bool Relaying
@@ -204,6 +208,10 @@ public static class NetFx
             case NetFxKind.Shake: CameraFX.Shake(m.a, m.b); break;
             case NetFxKind.Sound: if (!string.IsNullOrEmpty(m.text)) AudioManager.Play(m.text, m.a, m.b); break;
             case NetFxKind.DamageNumber: DamageNumber.Spawn(m.pos, Mathf.RoundToInt(m.a), m.b > 0f); break;
+            case NetFxKind.Burn:
+                if (NetworkClient.spawned.TryGetValue(m.netId, out NetworkIdentity bi) && bi != null && bi.TryGetComponent(out Enemy be))
+                    EnemyBurn.Apply(be, Mathf.Min(m.a, 30f));
+                break;
             case NetFxKind.SpawnWarning: global::SpawnWarning.Show(m.pos, m.a); break;
             case NetFxKind.Squash:
                 if (NetworkClient.spawned.TryGetValue(m.netId, out NetworkIdentity ni) && ni != null)
