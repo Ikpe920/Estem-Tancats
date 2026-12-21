@@ -26,6 +26,9 @@ public enum FlowKind : byte
     HostDeciding,   // a = 1: l'amfitrió tria si continuen en mode infinit (els clients esperen); a = 0: ja ha triat
 }
 
+// client -> amfitrió: punts guanyats al client (plats, objectes)
+public struct ScoreAddMsg : NetworkMessage { public int gained; }
+
 // un moment de la partida que l'amfitrió anuncia (els clients el reprodueixen)
 public struct FlowMsg : NetworkMessage
 {
@@ -96,6 +99,23 @@ public static class NetGameState
         tx.color = Color.white;
         RectTransform trt = tx.rectTransform;
         trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
+    }
+
+    // amfitrió: des de l'OnStartServer
+    public static void RegisterServerHandlers()
+    {
+        NetworkServer.RegisterHandler<ScoreAddMsg>(OnScoreAdd, false);
+    }
+
+    public static void SendScore(int gained)
+    {
+        if (gained <= 0 || !NetworkClient.isConnected) return;
+        NetworkClient.Send(new ScoreAddMsg { gained = gained });
+    }
+
+    static void OnScoreAdd(NetworkConnectionToClient conn, ScoreAddMsg m)
+    {
+        if (ScoreManager.Instance != null) ScoreManager.Instance.AddNetScore(Mathf.Clamp(m.gained, 0, 100000));
     }
 
     public static void RegisterHandlers()
