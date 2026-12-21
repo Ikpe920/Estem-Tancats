@@ -341,7 +341,8 @@ public class Projectile : MonoBehaviour
 
         // el de la safata para els trets que li arriben pel davant
         SafataEscut shield = enemy.GetComponent<SafataEscut>();
-        if (shield != null && rb != null && shield.TryBlock(rb.linearVelocity, transform.position))
+        if (rb != null && (shield != null ? shield.TryBlock(rb.linearVelocity, transform.position)
+                                          : SafataEscut.PuppetBlocks(enemy, rb.linearVelocity, transform.position)))
         {
             Despawn();
             return;
