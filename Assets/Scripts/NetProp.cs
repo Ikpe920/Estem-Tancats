@@ -84,6 +84,7 @@ public class NetProp : NetworkBehaviour
         }
         Vector2 size = r.ReadVector2();
         bool blocks = r.ReadBool();
+        if (isServer) { rig.Read(r); return; } // mode amfitrió: Mirror també hi passa l'aparició, però l'objecte és el de debò
         if (box != null) box.size = size;
         BlocksShots b = GetComponent<BlocksShots>();
         if (blocks && b == null) gameObject.AddComponent<BlocksShots>(); // al client, indestructible: ho decideix l'amfitrió

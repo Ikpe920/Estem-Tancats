@@ -120,7 +120,8 @@ public class RecipePickup : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.GetComponent<PlayerHealth>() == null) return;
+        PlayerHealth ph = other.GetComponent<PlayerHealth>();
+        if (ph == null || ph.IsDown) return; // un xef caigut no la recull (un company sí)
         LostRecipes.OnFound(room);
         NetWorld.SendEvent(NetWorld.EvRecipeFound, room); // en línia: tothom la troba
         Fx.Sparkles(transform.position, new Color(1f, 0.85f, 0.4f), 14, 1.2f);
