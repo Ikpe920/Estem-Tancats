@@ -76,25 +76,36 @@ public class Table : MonoBehaviour
             return;
         }
 
-        PlayerHealth ph = player.GetComponent<PlayerHealth>();
-        bool near = (ph == null || !ph.IsDown) && Vector2.Distance(player.position, transform.position) < 2.6f; // caigut: no bolca
+        // el més proper dels jugadors drets (en cooperatiu local cadascú bolca amb els seus controls)
+        PlayerHealth who = null;
+        float best = 2.6f;
+        foreach (PlayerHealth ph in PlayerRef.All)
+        {
+            if (ph == null || ph.IsDown || ph.IsProxy) continue; // caigut no bolca; en línia, els altres ja bolquen des del seu ordinador
+            float d = Vector2.Distance(ph.transform.position, transform.position);
+            if (d < best) { best = d; who = ph; }
+        }
+        bool near = who != null;
         prompt.gameObject.SetActive(near);
         if (!near) return;
 
+        PlayerControls pc = who.GetComponent<PlayerControls>();
+        bool main = pc == null || pc.IsMain;
+        Gamepad pad = main ? GamepadInput.ActivePad : pc.Pad;
+
         // l'avís diu la tecla o el botó, segons amb què es jugui
-        string text = (GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
+        string text = (!main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
         if (prompt.text != text) prompt.text = text; // només si canvia (refer el text cada fotograma el feia tremolar)
 
-        Keyboard kb = Keyboard.current;
-        Gamepad pad = Gamepad.current;
+        Keyboard kb = main ? Keyboard.current : null; // el teclat és del jugador 1
         if ((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame))
         {
             if (IsPuppet)
             {
-                NetWorld.SendTableFlip(gameObject, player.position);
+                NetWorld.SendTableFlip(gameObject, who.transform.position);
                 MarkFlipped();
             }
-            else StartCoroutine(Flip(player.position));
+            else StartCoroutine(Flip(who.transform.position));
         }
     }
 
