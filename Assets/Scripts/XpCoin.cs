@@ -10,7 +10,11 @@ using UnityEngine.SceneManagement;
 // puges de nivell i tries un plat. En acabar cada onada, les que queden a terra venen totes soles.
 public class XpCoin : MonoBehaviour
 {
-    public static float MagnetMul = 1f;          // Coca de llardons i el Rebost
+    // l'imant de cada jugador (Coca de llardons i el Rebost); MagnetMul és el del jugador 1
+    static readonly float[] magnet = { 1f, 1f, 1f, 1f };
+    public static float MagnetMul { get { return magnet[0]; } set { magnet[0] = value; } }
+    public static void AddMagnet(int player, float v) { magnet[DishOwner.Clamp(player)] += v; }
+    static void ResetMagnets(float v) { for (int i = 0; i < magnet.Length; i++) magnet[i] = v; }
     const float BaseMagnet = 1.8f;
     const int MaxCoins = 250;                    // si n'hi ha massa a terra, les més velles se sumen soles
 
@@ -27,7 +31,7 @@ public class XpCoin : MonoBehaviour
     static void Init()
     {
         all.Clear();
-        MagnetMul = 1f;
+        ResetMagnets(1f);
         Enemy.OnKilled -= OnKilled;
         Enemy.OnKilled += OnKilled;
         ScoreManager.OnWaveEnded -= OnWaveEnded;
@@ -36,7 +40,7 @@ public class XpCoin : MonoBehaviour
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    static void OnSceneLoaded(Scene s, LoadSceneMode m) { all.Clear(); MagnetMul = 1f + 0.15f * PowerUps.Level("imant"); }
+    static void OnSceneLoaded(Scene s, LoadSceneMode m) { all.Clear(); ResetMagnets(1f + 0.15f * PowerUps.Level("imant")); }
 
     // quanta experiència dona cada client
     static void OnKilled(Enemy e)
@@ -87,11 +91,19 @@ public class XpCoin : MonoBehaviour
     void Update()
     {
         Transform player = PlayerRef.Transform;
+        float reach = BaseMagnet * MagnetMul;
+        // cooperatiu local: va cap al jugador dret més proper (l'imant de cadascú); l'experiència és de tots
+        if (PlayerRef.IsCoop && !NetGame.Active)
+        {
+            PlayerHealth h = PlayerRef.NearestHealth(transform.position);
+            if (h != null && !h.IsDown) { player = h.transform; reach = BaseMagnet * magnet[DishOwner.Clamp(h.PlayerIndex)]; }
+            else if (h != null) return; // tots a terra: es queden quietes
+        }
         if (player == null) return;
         Vector2 to = (Vector2)player.position - (Vector2)transform.position;
         float d = to.magnitude;
 
-        if (!attracted && d < BaseMagnet * MagnetMul) attracted = true;
+        if (!attracted && d < reach) attracted = true;
         if (attracted)
         {
             speed = Mathf.Min(speed + 30f * Time.deltaTime, 18f);

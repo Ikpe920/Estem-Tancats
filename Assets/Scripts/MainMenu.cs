@@ -8,8 +8,9 @@ public class MainMenu : MonoBehaviour
 {
     void Start()
     {
-        // al menú no hi ha d'haver cap partida en línia oberta
+        // al menú no hi ha d'haver cap partida en línia oberta (ni el cooperatiu local de l'última partida)
         if (NetGame.Active) NetGame.Leave();
+        CoopLocal.ClearLobby();
         // un avís de la xarxa (p. ex. "L'amfitrió ha tancat la partida")
         if (!string.IsNullOrEmpty(NetGame.StatusMessage))
         {
@@ -56,7 +57,7 @@ public class MainMenu : MonoBehaviour
     {
         Time.timeScale = 1f;
         // ni tampoc si hi ha Opcions, Rebost o Receptari oberts a sobre
-        if (ChefSelectScreen.IsOpen || ModeSelectScreen.IsOpen || NetLobbyScreen.IsOpen
+        if (ChefSelectScreen.IsOpen || ModeSelectScreen.IsOpen || NetLobbyScreen.IsOpen || CoopLobbyScreen.IsOpen
             || OptionsScreen.IsOpen || RebostScreen.IsOpen || CodexScreen.IsOpen) return;
         ModeSelectScreen.Open(this);
     }
@@ -68,7 +69,23 @@ public class MainMenu : MonoBehaviour
         if (ChefSelectScreen.IsOpen) return;
         BossRush.Active = false;
         DailyChallenge.Active = false;
+        CoopLocal.ClearLobby(); // un sol jugador
         ChefSelectScreen.Open(() => Iris.LoadScene(SceneNames.Story), BackToModes);
+    }
+
+    // cooperatiu local: primer es tria el xef (els dos xefs són el mateix), i després la sala on s'uneix el J2
+    // amb un comandament; des d'allà comença El Servei (la història i la partida)
+    public void PlayLocalCoop()
+    {
+        Time.timeScale = 1f;
+        if (ChefSelectScreen.IsOpen || CoopLobbyScreen.IsOpen) return;
+        BossRush.Active = false;
+        DailyChallenge.Active = false;
+        CoopLocal.ClearLobby();
+        ChefSelectScreen.Open(() =>
+        {
+            if (this != null) CoopLobbyScreen.Open(this);
+        }, BackToModes);
     }
 
     // en línia: primer es tria el xef, i després la sala d'espera (crear o unir-se a una partida)
@@ -78,6 +95,7 @@ public class MainMenu : MonoBehaviour
         if (ChefSelectScreen.IsOpen || NetLobbyScreen.IsOpen) return;
         BossRush.Active = false;
         DailyChallenge.Active = false;
+        CoopLocal.ClearLobby();
         ChefSelectScreen.Open(() =>
         {
             RunStats.Reset();
@@ -91,6 +109,7 @@ public class MainMenu : MonoBehaviour
         Time.timeScale = 1f;
         if (ChefSelectScreen.IsOpen) return;
         BossRush.Active = false;
+        CoopLocal.ClearLobby();
         ChefSelectScreen.Open(() =>
         {
             RunStats.Reset();
@@ -106,6 +125,7 @@ public class MainMenu : MonoBehaviour
     {
         Time.timeScale = 1f;
         if (ChefSelectScreen.IsOpen) return;
+        CoopLocal.ClearLobby();
         ChefSelectScreen.Open(() =>
         {
             RunStats.Reset();

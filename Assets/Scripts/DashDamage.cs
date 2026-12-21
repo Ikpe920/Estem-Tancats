@@ -40,7 +40,7 @@ public class DashDamage : MonoBehaviour
             if (e == null || e.IsDead || hitThisDash.Contains(e)) continue;
             hitThisDash.Add(e);
             DamageKind.Hit(e, damage, DmgKind.None); // com els altres cops (experiència del xef inclosa)
-            if (SetBonuses.Has(SetId.DashRefund)) movement.ReduceDashCooldown(0.4f); // Dash picant
+            if (SetBonuses.Has(SetId.DashRefund, this)) movement.ReduceDashCooldown(0.4f); // Dash picant
         }
         Phys.Release(hits);
     }

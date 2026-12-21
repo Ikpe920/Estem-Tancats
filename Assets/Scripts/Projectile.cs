@@ -331,7 +331,7 @@ public class Projectile : MonoBehaviour
             using (NetFx.LocalOnly())
             {
                 Fx.Hit(enemy.transform.position, rb != null ? rb.linearVelocity : Vector2.zero, isCrit);
-                if (explosionRadius > 0f) SpawnExplosionFx(explosionRadius * DishArea.Mul);
+                if (explosionRadius > 0f) SpawnExplosionFx(explosionRadius * DishArea.Of(owner));
             }
             if (boomerang) return;
             if (pierce > 0) pierce--;
@@ -372,7 +372,7 @@ public class Projectile : MonoBehaviour
         transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg);
         alreadyHit.Clear(); // de tornada pot tocar els mateixos clients
         dieAt = Mathf.Max(dieAt, Time.time + 0.6f);
-        if (SetBonuses.Has(SetId.BounceDamage)) damage += 1; // Mandonguilles amb sípia
+        if (SetBonuses.Has(SetId.BounceDamage, owner)) damage += 1; // Mandonguilles amb sípia
         using (NetFx.LocalOnly()) // cada ordinador ja ho fa amb la seva còpia
         {
             Fx.Hit(transform.position, -v, false);
@@ -388,7 +388,7 @@ public class Projectile : MonoBehaviour
         if (damage > 0) DamageKind.Hit(e, damage, explosionRadius > 0f ? DmgKind.Explosion : slowDuration > 0f ? DmgKind.Ice : DmgKind.None, isCrit, direct);
         else e.Knockback(rb != null ? rb.linearVelocity : Vector2.zero, 3f, 0.06f); // un tret lateral sense mal: només empeny una mica
         if (knockback > 0f && damage > 0 && e != null && !e.IsDead) e.Knockback(rb != null ? rb.linearVelocity : Vector2.zero, knockback, 0.1f);
-        if (slowDuration > 0f && Evo.Has(EvoId.Granissat) && e != null && !e.IsDead) e.Freeze(0.8f); // Granissat: el glaça del tot
+        if (slowDuration > 0f && Evo.Has(EvoId.Granissat, owner) && e != null && !e.IsDead) e.Freeze(0.8f); // Granissat: el glaça del tot
         if (slowDuration > 0f) e.Slow(slowFactor, slowDuration);
         if (e != null)
         {
@@ -399,10 +399,10 @@ public class Projectile : MonoBehaviour
     void Explode(Enemy center)
     {
         // plats de conjunt: una explosió crítica és més gran (Calçotada crítica)
-        float radius = explosionRadius * DishArea.Mul; // Vermut: explosions més grans
-        if (isCrit && SetBonuses.Has(SetId.CritBlast)) radius *= 1.6f;
+        float radius = explosionRadius * DishArea.Of(owner); // Vermut: explosions més grans
+        if (isCrit && SetBonuses.Has(SetId.CritBlast, owner)) radius *= 1.6f;
 
-        bool push = SetBonuses.Has(SetId.Shockwave); // Traca: l'explosió empeny els clients
+        bool push = SetBonuses.Has(SetId.Shockwave, owner); // Traca: l'explosió empeny els clients
         Vector2 origin = transform.position;
         Vector2 forward = rb != null && rb.linearVelocity.sqrMagnitude > 0.01f ? rb.linearVelocity.normalized : Vector2.right;
 
@@ -424,7 +424,7 @@ public class Projectile : MonoBehaviour
         using (NetFx.LocalOnly()) SpawnExplosionFx(radius); // les còpies dels altres ja la fan
 
         // Calçotada (plat estrella): la meitat de les vegades, l'explosió en fa esclatar una altra en un client tocat
-        if (Evo.Has(EvoId.Calcotada) && !chaining && alreadyHit.Count > 0 && Random.value < 0.5f)
+        if (Evo.Has(EvoId.Calcotada, owner) && !chaining && alreadyHit.Count > 0 && Random.value < 0.5f)
         {
             Enemy next = null;
             foreach (Enemy e in alreadyHit) if (e != null && e != center) { next = e; break; }
@@ -439,7 +439,7 @@ public class Projectile : MonoBehaviour
         }
 
         // plats de conjunt: Calçots gelats deixen una zona gelada on ha explotat
-        if (slowDuration > 0f && SetBonuses.Has(SetId.FrostBlast))
+        if (slowDuration > 0f && SetBonuses.Has(SetId.FrostBlast, owner))
             FrostZone.Spawn(origin, radius, Mathf.Clamp(slowFactor, 0.3f, 0.7f), 3f);
     }
 

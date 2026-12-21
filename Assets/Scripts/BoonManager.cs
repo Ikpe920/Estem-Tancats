@@ -151,29 +151,89 @@ public class BoonManager : MonoBehaviour
     private Button rerollButton;
     private TextMeshProUGUI rerollLabel;
 
+    // el del jugador 1 (el de l'escena, a l'objecte del WaveSpawner): els menús, el mode de prova, l'experiència...
     public static BoonManager Instance { get; private set; }
+
+    // ---------- COOPERATIU LOCAL: ELS PLATS DE CADA JUGADOR ----------
+    // L'experiència i el nivell són de tots (els porta el del jugador 1), però cada jugador tria i té els seus plats:
+    // a cada nivell, primer tria el J1 i després el J2 (amb el seu comandament). Els companys tenen un BoonManager
+    // propi (CreateFor) que apunta al seu xef; els efectes dels plats van al seu objecte i els conjunts, els plats
+    // estrella i la mida de les àrees es guarden per jugador (SetBonuses, Evo, DishArea).
+    static readonly List<BoonManager> all = new List<BoonManager>();
+    static bool creatingSecondary;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { all.Clear(); Instance = null; creatingSecondary = false; }
+
+    public static IReadOnlyList<BoonManager> All { get { all.RemoveAll(b => b == null); return all; } }
+
+    // els plats d'un company (no del jugador 1)
+    public bool IsSecondary { get; private set; }
+    public int OwnerIndex => IsSecondary && health != null ? health.PlayerIndex : 0;
+
+    public static BoonManager For(PlayerHealth p)
+    {
+        if (p == null) return Instance;
+        foreach (BoonManager b in All) if (b.health == p) return b;
+        return p.PlayerIndex == 0 ? Instance : null;
+    }
+
+    // algú està triant un plat (o en té un de pendent): el WaveSpawner s'espera
+    public static bool AnyBusy
+    {
+        get { foreach (BoonManager b in All) if (b.Busy) return true; return false; }
+    }
+
+    // els plats d'un company nou: s'hi apunta abans de despertar-lo (l'Awake ja ho troba tot posat)
+    public static BoonManager CreateFor(PlayerHealth p)
+    {
+        if (p == null) return null;
+        BoonManager existing = For(p);
+        if (existing != null && existing.health == p) return existing;
+        GameObject go = new GameObject("Plats " + PlayerControls.LabelFor(p.PlayerIndex));
+        go.SetActive(false);
+        BoonManager b = go.AddComponent<BoonManager>();
+        b.health = p;
+        b.movement = p.GetComponent<PlayerMovement>();
+        b.shooting = p.GetComponent<PlayerShooting>();
+        b.IsSecondary = true;
+        if (Instance != null) b.xpMode = Instance.xpMode;
+        creatingSecondary = true;
+        try { go.SetActive(true); }
+        finally { creatingSecondary = false; }
+        return b;
+    }
 
     void Awake()
     {
-        Instance = this;
-        DamageKind.FireMul = 1f; // el safrà es torna a guanyar a cada partida
+        if (creatingSecondary) IsSecondary = true;
+        if (!all.Contains(this)) all.Add(this);
+        if (!IsSecondary)
+        {
+            Instance = this;
+            DamageKind.FireMul = 1f; // el safrà es torna a guanyar a cada partida
+        }
         if (shooting == null) shooting = PlayerRef.Shooting;
         if (movement == null) movement = PlayerRef.Movement;
         if (health == null) health = PlayerRef.Health;
 
         if (useCodeDishes || boons == null || boons.Length == 0) BuildDefaultBoons();
 
-        Enemy.speedMultiplier = 1f; // els boons de lentitud no acumulen entre partides
-        SetBonuses.ResetAll();      // els conjunts tampoc
-        Evo.ResetAll();             // ni els plats estrella
-        DishArea.Mul = 1f;
+        // el que és de tota la partida només es reinicia una vegada (no quan arriba un company)
+        if (!IsSecondary)
+        {
+            Enemy.speedMultiplier = 1f; // els boons de lentitud no acumulen entre partides
+            SetBonuses.ResetAll();      // els conjunts tampoc
+            Evo.ResetAll();             // ni els plats estrella
+            DishArea.ResetAll();
+        }
         if (panel != null) panel.SetActive(false);
         // les millores del Rebost
         maxSpecialties += PowerUps.Level("esp");
         maxSides += PowerUps.Level("compl");
         rerollsPerOffer += PowerUps.Level("canvis");
         optionsPerOffer = Mathf.Min(5, optionsPerOffer + PowerUps.Level("cartes"));
-        if (takenText == null) BuildTakenText();
+        if (takenText == null && !IsSecondary) BuildTakenText(); // el comptador i la barra d'experiència: només el J1
         Enemy.OnKilled += HandleKill;
         ScoreManager.OnWaveEnded += HandleWaveEnded;
         
@@ -182,6 +242,8 @@ public class BoonManager : MonoBehaviour
         void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        all.Remove(this);
+        if (uiCanvas != null && IsSecondary) Destroy(uiCanvas.gameObject);
         Enemy.OnKilled -= HandleKill;
         ScoreManager.OnWaveEnded -= HandleWaveEnded;
         GamepadInput.OnModeChanged -= RefreshPadTexts; // per si es destrueix amb la pantalla oberta
@@ -210,15 +272,15 @@ public class BoonManager : MonoBehaviour
             killCounter = 0;
             healedThisWave++;
             health.Heal(1);
-            if (Evo.Has(EvoId.BotifarraFestaMajor)) // plat estrella: una traca al voltant
+            if (Evo.Has(EvoId.BotifarraFestaMajor, OwnerIndex)) // plat estrella: una traca al voltant
             {
-                Fx.Explosion(health.transform.position, 3f * DishArea.Mul, 1f);
-                DishUtil.HitCircle(health.transform.position, 3f * DishArea.Mul, 6 + DishUtil.Bonus, 8f, DmgKind.Explosion);
+                Fx.Explosion(health.transform.position, 3f * DishArea.Of(OwnerIndex), 1f);
+                DishUtil.HitCircle(health.transform.position, 3f * DishArea.Of(OwnerIndex), 6 + DishUtil.BonusOf(health), 8f, DmgKind.Explosion);
             }
             HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 1.6f, "BOTIFARRA! +1 cor", new Color(0.85f, 0.6f, 0.45f), 1.2f);
 
             // Sobretaula (conjunt): en curar-te per clients, uns segons de tret més ràpid
-            if (SetBonuses.Has(SetId.Aftermeal) && shooting != null)
+            if (SetBonuses.Has(SetId.Aftermeal, OwnerIndex) && shooting != null)
             {
                 shooting.GrantHaste(4f);
                 HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 2f, "SOBRETAULA! Tret ràpid", new Color(1f, 0.7f, 0.3f), 1.4f);
@@ -357,15 +419,20 @@ public class BoonManager : MonoBehaviour
         }
         RollShiny(picked);
 
-        // si el menú de pausa és obert, la pantalla de plats s'espera (no s'obre per sota de la pausa)
-        while (PauseMenu.IsOpen) yield return null;
+        // si el menú de pausa és obert, la pantalla de plats s'espera (no s'obre per sota de la pausa);
+        // en cooperatiu, també la d'un altre jugador (només n'hi ha una d'oberta alhora)
+        while (PauseMenu.IsOpen || OtherPanelOpen()) yield return null;
 
         currentOffer = picked;
         offerUnlockAt = Time.unscaledTime + 0.55f;
 
         BuildCards(picked);
         BuildTitle();
-        if (titleText != null) titleText.text = offerTitle ?? "Tria un plat";
+        if (titleText != null)
+        {
+            titleText.text = offerTitle ?? (IsSecondary ? PlayerControls.LabelFor(OwnerIndex) + " · Tria un plat" : "Tria un plat");
+            titleText.color = IsSecondary ? PlayerControls.LabelColorFor(OwnerIndex) : Paper;
+        }
         BuildHealButton();
         RefreshHealButton();
         rerollsLeft = rerollsPerOffer;
@@ -382,7 +449,7 @@ public class BoonManager : MonoBehaviour
         // amb comandament, la primera carta ja surt marcada; i la pantalla es controla sola (no amb l'EventSystem)
         GamepadInput.CustomScreens++;
         if (UnityEngine.EventSystems.EventSystem.current != null) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
-        SetPadFocus(GamepadInput.UsingGamepad ? 0 : -1);
+        SetPadFocus(PadUI ? 0 : -1);
         GamepadInput.OnModeChanged += RefreshPadTexts;
         RefreshPadTexts();
 
@@ -394,7 +461,7 @@ public class BoonManager : MonoBehaviour
                 health.GrantInvulnerability(1f);
             }
             // es pot triar amb el ratolí o amb les tecles 1-5 (també el teclat numèric); H per curar-se
-            Keyboard kb = Keyboard.current;
+            Keyboard kb = IsSecondary ? null : Keyboard.current; // el company tria només amb el seu comandament
             if (kb != null && !picking)
             {
                 // currentOffer, no "picked": si es canvien les cartes (reroll), les tecles han de triar les noves
@@ -413,7 +480,7 @@ public class BoonManager : MonoBehaviour
             }
 
             // comandament: creu o joystick per moure's per les cartes, A per agafar, X per curar, Y per canviar
-            Gamepad pad = Gamepad.current;
+            Gamepad pad = OfferPad();
             if (pad != null && !picking)
             {
                 Boon[] offer = currentOffer != null ? currentOffer : picked;
@@ -448,6 +515,20 @@ public class BoonManager : MonoBehaviour
         if (!wasPaused && !online) Time.timeScale = 1f;
     }
 
+    // amb quin comandament es tria: el company, el seu; el J1, el de sempre (en cooperatiu, mai el d'un company)
+    Gamepad OfferPad()
+    {
+        if (IsSecondary)
+        {
+            PlayerControls c = health != null ? health.GetComponent<PlayerControls>() : null;
+            return c != null ? c.Pad : null;
+        }
+        return PlayerRef.IsCoop && !NetGame.Active ? GamepadInput.ActivePad : Gamepad.current;
+    }
+
+    // els textos d'ajuda diuen els botons del comandament (el company només en té)
+    bool PadUI => IsSecondary || GamepadInput.UsingGamepad;
+
     void SetPadFocus(int i)
     {
         padFocus = i;
@@ -459,13 +540,13 @@ public class BoonManager : MonoBehaviour
     void RefreshPadTexts()
     {
         if (subtitleText != null)
-            subtitleText.text = GamepadInput.UsingGamepad
+            subtitleText.text = PadUI
                 ? "Creueta: triar · " + GamepadInput.South() + ": agafar · " + GamepadInput.West() + ": curar · " + GamepadInput.North() + ": canviar"
                 : "Clica un plat o prem la seva tecla";
         if (subtitleText != null) subtitleText.text = TablesText() + "  ·  " + subtitleText.text;
         RefreshHealButton();
         RefreshRerollButton();
-        if (GamepadInput.UsingGamepad && padFocus < 0 && panel != null && panel.activeSelf) SetPadFocus(0);
+        if (PadUI && padFocus < 0 && panel != null && panel.activeSelf) SetPadFocus(0);
     }
 
     // plats que canvien com es juga (no només números)
@@ -492,8 +573,11 @@ public class BoonManager : MonoBehaviour
 
     // ---------- EXPERIÈNCIA I NIVELLS DEL XEF ----------
     // Cada nivell demana una mica més: 5, 7, 9, 11... (uns 40 nivells en una partida de 40 onades)
-    public int ChefLevel { get; private set; }
-    public float Xp { get; private set; }
+    // compartits: els d'un company són els del jugador 1
+    private int chefLevel;
+    private float xp;
+    public int ChefLevel { get { return IsSecondary && Instance != null ? Instance.ChefLevel : chefLevel; } private set { chefLevel = value; } }
+    public float Xp { get { return IsSecondary && Instance != null ? Instance.Xp : xp; } private set { xp = value; } }
     public float XpToNext => 6f + 2.6f * ChefLevel; // abans 5 + 2·nivell: pujaves massa de pressa
     private int pendingLevels;
     private bool offering;
@@ -511,17 +595,45 @@ public class BoonManager : MonoBehaviour
 
     public void AddXp(float v)
     {
+        if (IsSecondary && Instance != null) { Instance.AddXp(v); return; } // l'experiència és de tots
         Xp += v * (1f + 0.1f * PowerUps.Level("experiencia"));
         while (Xp >= XpToNext)
         {
             Xp -= XpToNext;
             ChefLevel++;
             pendingLevels++;
+            // cooperatiu local: cada company també tria el seu plat d'aquest nivell
+            foreach (BoonManager b in All) if (b != this && b.IsSecondary) b.pendingLevels++;
             Stats.Max("best_level", ChefLevel + 1);
             if (health != null)
                 HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 1.8f, "NIVELL " + (ChefLevel + 1) + "!", new Color(1f, 0.85f, 0.35f), 1.2f);
             AudioManager.Play("boon", 0.6f, 1.2f);
         }
+    }
+
+    // cooperatiu local: per torns, nivell a nivell (primer el J1, després el J2...)
+    bool MyTurn()
+    {
+        if (IsSecondary)
+        {
+            // el J1 primer; i els companys per ordre
+            if (Instance != null && (Instance.offering || Instance.pendingLevels >= pendingLevels)) return false;
+            foreach (BoonManager b in All)
+                if (b != this && b.IsSecondary && (b.offering || (b.OwnerIndex < OwnerIndex && b.pendingLevels >= pendingLevels))) return false;
+            return true;
+        }
+        // el J1 s'espera si un company encara no ha triat el plat d'un nivell anterior
+        foreach (BoonManager b in All)
+            if (b != this && b.IsSecondary && (b.offering || b.pendingLevels > pendingLevels)) return false;
+        return true;
+    }
+
+    // hi ha la pantalla de triar plat d'un altre jugador oberta?
+    bool OtherPanelOpen()
+    {
+        foreach (BoonManager b in All)
+            if (b != this && b.panel != null && b.panel.activeSelf) return true;
+        return false;
     }
 
     // es pot obrir la pantalla de triar plat ara mateix? (no amb la pausa, ni mentre mors, ni enmig d'una altra pantalla)
@@ -544,7 +656,8 @@ public class BoonManager : MonoBehaviour
             yield break;
         }
         pendingLevels--;
-        offerTitle = "NIVELL " + (ChefLevel + 1 - pendingLevels) + "!  Tria un plat";
+        offerTitle = IsSecondary ? PlayerControls.LabelFor(OwnerIndex) + " · Tria un plat"
+                                 : "NIVELL " + (ChefLevel + 1 - pendingLevels) + "!  Tria un plat";
         yield return LevelUpWarning(ChefLevel + 1 - pendingLevels);
         if (PlayerHealth.IsDying) { offering = false; yield break; }
         yield return OfferBoons();
@@ -570,8 +683,11 @@ public class BoonManager : MonoBehaviour
         cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         cs.referenceResolution = new Vector2(1920f, 1080f);
         cs.matchWidthOrHeight = 0.5f;
-        TextMeshProUGUI t = MenuScreens.Text(go.transform, "PUJA DE NIVELL!\n<size=60%>NIVELL " + level + " · ARA TRIARÀS UN PLAT</size>", 90f,
-            new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(1600f, 220f), Gold, true);
+        string warn = IsSecondary
+            ? PlayerControls.LabelFor(OwnerIndex) + " · NIVELL " + level + "\n<size=60%>ARA TRIA EL TEU PLAT</size>"
+            : "PUJA DE NIVELL!\n<size=60%>NIVELL " + level + " · ARA TRIARÀS UN PLAT</size>";
+        TextMeshProUGUI t = MenuScreens.Text(go.transform, warn, 90f,
+            new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(1600f, 220f), IsSecondary ? PlayerControls.LabelColorFor(OwnerIndex) : Gold, true);
         UIStyle.Outline(t, 0.25f);
         const float dur = 1.1f;
         // el temps de l'avís només corre sense la pausa (amb un 'for', el 'continue' també el feia córrer)
@@ -613,15 +729,23 @@ public class BoonManager : MonoBehaviour
         if (xpMode) StartCoroutine(OpenChest(title));
     }
 
-    // el cofre dels caps: dos plats de regal
+    // el cofre dels caps: dos plats de regal (en cooperatiu local, cada jugador el seu, l'un darrere l'altre)
     public IEnumerator OpenChest(string title = null)
+    {
+        yield return OpenOwnChest(title);
+        if (IsSecondary) yield break;
+        foreach (BoonManager b in new List<BoonManager>(All))
+            if (b != null && b != this && b.IsSecondary && b.xpMode) yield return b.OpenOwnChest(title);
+    }
+
+    IEnumerator OpenOwnChest(string title)
     {
         while (offering) yield return null;
         offering = true;
         AudioManager.Play("coin_big");
         for (int i = 0; i < 2; i++)
         {
-            offerTitle = (title ?? "COFRE DEL CAP!") + "  Plat " + (i + 1) + " de 2";
+            offerTitle = (IsSecondary ? PlayerControls.LabelFor(OwnerIndex) + " · " : "") + (title ?? "COFRE DEL CAP!") + "  Plat " + (i + 1) + " de 2";
             yield return OfferBoons();
         }
         offerTitle = null;
@@ -736,7 +860,7 @@ public class BoonManager : MonoBehaviour
 
     bool FuetVicNeedsEscudella()
     {
-        return TypeStacks(BoonType.MaxLives) == 0 && TypeStacks(BoonType.Whip) > 0 && !Evo.Has(EvoId.FuetVic);
+        return TypeStacks(BoonType.MaxLives) == 0 && TypeStacks(BoonType.Whip) > 0 && !Evo.Has(EvoId.FuetVic, OwnerIndex);
     }
 
     // ---------- PLATS CONTRARIS ----------
@@ -807,7 +931,7 @@ public class BoonManager : MonoBehaviour
         // el complement que fa evolucionar una especialitat que ja tens surt una mica més (com a Vampire Survivors)
         if (!IsSpecialty(b) && !taken.ContainsKey(b))
             foreach (Evo.Def d in Evo.All)
-                if (d.partner == b.type && !Evo.Has(d.id) && TypeStacks(d.baseType) > 0) { w *= 1.5f; break; }
+                if (d.partner == b.type && !Evo.Has(d.id, OwnerIndex) && TypeStacks(d.baseType) > 0) { w *= 1.5f; break; }
 
         float syn = 1f;
         foreach (BoonType[] pair in Synergies)
@@ -873,6 +997,8 @@ public class BoonManager : MonoBehaviour
     // després que s'hagi posat el xef triat (es fa en carregar l'escena, després de l'Awake)
     void Start()
     {
+        // cooperatiu local triat a la sala: el J2 surt ara, abans que el J1 tingui cap plat (és una còpia del J1)
+        if (!IsSecondary) CoopLocal.SpawnLobbyPlayers();
         if (PowerUps.Level("esmorzar") > 0) GiveStartingSide();
     }
 
@@ -899,7 +1025,7 @@ public class BoonManager : MonoBehaviour
     {
         foreach (Evo.Def d in Evo.All)
         {
-            if (Evo.Has(d.id)) continue;
+            if (Evo.Has(d.id, OwnerIndex)) continue;
             Boon baseDish = null;
             foreach (KeyValuePair<Boon, int> kv in taken)
                 if (kv.Key != null && kv.Key.type == d.baseType && kv.Value >= MaxLevel(kv.Key)) { baseDish = kv.Key; break; }
@@ -929,7 +1055,7 @@ public class BoonManager : MonoBehaviour
         // el plat estrella ocupa el lloc del plat del qual ve (els seus efectes es queden)
         if (star.evolvesFrom != null) taken.Remove(star.evolvesFrom);
         taken[star] = 1;
-        Evo.Activate(star.evo);
+        Evo.Activate(star.evo, OwnerIndex);
         Codex.DiscoverEvo(star.evo);
         AudioManager.Play("challenge");
 
@@ -997,11 +1123,11 @@ public class BoonManager : MonoBehaviour
     {
         foreach (SetBonus s in SetBonuses.All)
         {
-            if (SetBonuses.Has(s.id)) continue;
+            if (SetBonuses.Has(s.id, OwnerIndex)) continue;
             if (TypeStacks(s.a) > 0 && TypeStacks(s.b) > 0)
             {
                 // un conjunt contrari ja actiu (gel contra foc): aquest no s'activa
-                SetBonus blocker = SetBonuses.BlockedBy(s.id);
+                SetBonus blocker = SetBonuses.BlockedBy(s.id, OwnerIndex);
                 if (blocker != null)
                 {
                     if (!blockedWarned.Contains(s.id) && health != null)
@@ -1021,7 +1147,7 @@ public class BoonManager : MonoBehaviour
 
     void ActivateSet(SetBonus s)
     {
-        SetBonuses.Activate(s.id);
+        SetBonuses.Activate(s.id, OwnerIndex);
         Codex.DiscoverSet(s.id);
         AudioManager.Play("set");
         Progression.OnSetCompleted();
@@ -1045,7 +1171,7 @@ public class BoonManager : MonoBehaviour
         if (b == null) return null;
         foreach (SetBonus s in SetBonuses.All)
         {
-            if (SetBonuses.Has(s.id)) continue;
+            if (SetBonuses.Has(s.id, OwnerIndex)) continue;
 
             BoonType other;
             if (s.a == b.type) other = s.b;
@@ -1363,7 +1489,7 @@ public class BoonManager : MonoBehaviour
                 if (health != null) health.dodgeChance = Mathf.Min(0.4f, health.dodgeChance + amount);
                 break;
             case BoonType.Area:
-                DishArea.Mul += amount;
+                DishArea.Add(OwnerIndex, amount);
                 break;
             case BoonType.ProjectileSize:
                 if (shooting != null) shooting.projectileScale += amount;
@@ -1375,7 +1501,7 @@ public class BoonManager : MonoBehaviour
                 rerollsPerOffer += Mathf.RoundToInt(amount);
                 break;
             case BoonType.Magnet:
-                XpCoin.MagnetMul += amount;
+                XpCoin.AddMagnet(OwnerIndex, amount);
                 break;
 
             case BoonType.BackKnives:
@@ -1719,7 +1845,7 @@ public class BoonManager : MonoBehaviour
                 if (health == null) return null;
                 return "Esquivar " + Mathf.RoundToInt(health.dodgeChance * 100f) + "% → " + Mathf.RoundToInt(Mathf.Min(0.4f, health.dodgeChance + amount) * 100f) + "%";
             case BoonType.Area:
-                return "Mida de les àrees ×" + F(DishArea.Mul, 2) + " → ×" + F(DishArea.Mul + amount, 2);
+                return "Mida de les àrees ×" + F(DishArea.Of(OwnerIndex), 2) + " → ×" + F(DishArea.Of(OwnerIndex) + amount, 2);
             case BoonType.ProjectileSize:
                 if (shooting == null) return null;
                 return "Mida dels projectils ×" + F(shooting.projectileScale, 1) + " → ×" + F(shooting.projectileScale + amount, 1);
@@ -2043,6 +2169,8 @@ public class BoonManager : MonoBehaviour
         CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
         scaler.scaleFactor = 1f;
+        // les cartes d'un company no es poden clicar amb el ratolí (el ratolí és del J1)
+        if (IsSecondary) canvasGo.GetComponent<GraphicRaycaster>().enabled = false;
         return uiCanvas;
     }
 
@@ -2179,7 +2307,7 @@ public class BoonManager : MonoBehaviour
         healButton.interactable = !full;
         healLabel.text = full
             ? "Cors plens"
-            : "Curar " + healAmount + (healAmount > 1 ? " cors" : " cor") + " en lloc d'un plat (" + (GamepadInput.UsingGamepad ? GamepadInput.West() : "H") + ")";
+            : "Curar " + healAmount + (healAmount > 1 ? " cors" : " cor") + " en lloc d'un plat (" + (PadUI ? GamepadInput.West() : "H") + ")";
         healLabel.color = full ? new Color(0.62f, 0.62f, 0.62f, 1f) : Color.white;
     }
 
@@ -2244,7 +2372,7 @@ public class BoonManager : MonoBehaviour
         bool can = rerollsLeft > 0 && CanReroll();
         rerollButton.interactable = can;
         rerollLabel.text = rerollsLeft > 0
-            ? "Canviar les cartes (" + (GamepadInput.UsingGamepad ? GamepadInput.North() : "R") + ") · " + rerollsLeft + (rerollsLeft > 1 ? " canvis" : " canvi")
+            ? "Canviar les cartes (" + (PadUI ? GamepadInput.North() : "R") + ") · " + rerollsLeft + (rerollsLeft > 1 ? " canvis" : " canvi")
             : "Cap canvi restant";
         rerollLabel.color = can ? Color.white : new Color(0.62f, 0.62f, 0.62f, 1f);
     }
@@ -2343,7 +2471,7 @@ public class BoonManager : MonoBehaviour
         int dishes = 0;
         foreach (KeyValuePair<Boon, int> kv in taken) dishes += kv.Value;
         int sets = 0;
-        foreach (SetBonus set in SetBonuses.All) if (SetBonuses.Has(set.id)) sets++;
+        foreach (SetBonus set in SetBonuses.All) if (SetBonuses.Has(set.id, OwnerIndex)) sets++;
         string key = GamepadInput.UsingGamepad ? GamepadInput.SelectButton() : "Tab";
         collectionCounter.text = dishes == 0 ? "" :
             "Esp. " + SpecialtiesUsed + "/" + maxSpecialties + " · Compl. " + SidesUsed + "/" + maxSides + (sets > 0 ? "  ·  " + sets + (sets == 1 ? " conjunt" : " conjunts") : "")
@@ -2355,7 +2483,7 @@ public class BoonManager : MonoBehaviour
     void Update()
     {
         // pujar de nivell: la pantalla de triar plat surt enmig de l'onada (com Vampire Survivors)
-        if (xpMode && pendingLevels > 0 && !offering && CanOfferNow()) StartCoroutine(LevelUpRoutine());
+        if (xpMode && pendingLevels > 0 && !offering && CanOfferNow() && MyTurn()) StartCoroutine(LevelUpRoutine());
         UpdateXpBar();
 
         if (collectionRoot == null) return;
@@ -2433,7 +2561,7 @@ public class BoonManager : MonoBehaviour
         int k = 0;
         foreach (SetBonus set in SetBonuses.All)
         {
-            if (!SetBonuses.Has(set.id)) continue;
+            if (!SetBonuses.Has(set.id, OwnerIndex)) continue;
             int col = k % 2;
             float yy = y - (k / 2) * (lh + u);
             RectTransform chip = MakeFixed(takenStrip, "Conjunt_" + set.id, tl, tl, new Vector2(col * (colW + u * 2f), yy), new Vector2(colW, lh));

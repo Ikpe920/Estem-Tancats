@@ -19,11 +19,12 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
 
 ### Cooperatiu
 
-**Al mateix ordinador (fins a 4 jugadors):** durant una partida, prem **Share** (Create al PS5 · Select · View a l'Xbox) en un comandament lliure i s'hi afegeix un xef nou al costat del J1, amb el seu color i l'etiqueta J2, J3 o J4. El J1 juga amb teclat i ratolí o amb el seu comandament; els altres, cadascun amb el seu comandament.
+**Al mateix ordinador (2 jugadors):** a la tria de mode, **Jugar cooperatiu** → tries el xef → la sala del cooperatiu. El J1 juga amb **teclat i ratolí**; el J2 s'uneix prement **Start · Select (Share) · A (Creu)** al seu comandament (i en surt amb **B / Cercle**). Amb el J2 a punt, **Començar** (o Enter, o Start al comandament del J2) i comença El Servei. A la partida, el J2 surt al costat del J1: el mateix xef, amb un tint de color i l'etiqueta J2. Ja no es pot entrar enmig d'una partida.
 - Els clients i els caps van a pel xef que tenen més a prop, i els atacs d'àrea toquen tothom.
 - La càmera segueix el grup i s'allunya una mica perquè hi càpiguen tots.
 - Si un xef perd tots els cors, **cau a terra**. Un company el reviu quedant-s'hi a prop uns segons (s'omple un anell). En acabar l'onada, els caiguts tornen amb un cor. La partida s'acaba quan cauen tots.
-- De moment, els plats i l'experiència són només del J1, i els altres xefs no tenen habilitat.
+- Tots dos tenen l'**habilitat del xef** (el J2, amb LB / L1). Els cors del J2 i la recàrrega de la seva habilitat es veuen a sobre del seu cap.
+- L'**experiència i el nivell són de tots dos** (una sola barra; les monedes van cap al xef dret que tingui més a prop). A cada nivell **cadascú tria el seu plat**: primer el J1 (teclat i ratolí) i després el J2 (només amb el seu comandament, "J2 · Tria un plat"). Els cofres dels caps també: un per a cadascú. Els plats, els conjunts i els plats estrella de cadascú només li fan efecte a ell; el Safrà (el foc fa més mal) i els plats que alenteixen o acceleren els clients sí que valen per a tothom.
 
 **En línia (en construcció):** a la tria de mode, **Jugar en línia** → tries el xef → la sala d'espera. Un jugador per ordinador, fins a 4.
 - L'amfitrió prem **Crear partida**: la pantalla li mostra la seva IP. Els altres l'escriuen i premen **Unir-se**. Quan hi són tots, l'amfitrió prem **Començar**.
@@ -147,7 +148,7 @@ Cada sala té els seus perills: taules a la Sala (es poden bolcar amb E i paren 
 | Triar plat | Clic o 1–5 · H cura · R canvia les opcions | Creu o joystick per triar · A · Creu per agafar · X · Quadrat cura · Y · Triangle canvia |
 | Triar xef | Fletxes esquerra/dreta (o A/D) o 1–5 · Fletxes amunt/avall o V vestit · Tab dificultat · R reptes · Enter o Espai per jugar · Esc enrere | Creu (amunt/avall vestit) · LB/RB dificultat · Y reptes · A o Start per jugar · B enrere |
 | Hores extres, després de l'onada 40 | Enter continuar · Esc acabar | A o Start continuar · B acabar |
-| Afegir un jugador (cooperatiu local) | — | Share · Select al comandament lliure |
+| Unir-se a la sala del cooperatiu local (J2) | — | Start · Select (Share) · A (Creu) al comandament del J2 |
 | Pausa | Esc | Start · Options (B · Cercle per tornar) |
 | Menús | Ratolí · Esc per tornar (al Receptari, Q/E canvia de pestanya) | Creu o joystick i A · Creu · B · Cercle per tornar (al Receptari, LB/RB canvia de pestanya) |
 
@@ -215,7 +216,7 @@ Scripts principals:
 - `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats) i la pantalla de triar-los. `NewDishes`: les especialitats noves i els plats estrella (`Evo`). `XpCoin`: les monedes d'experiència que deixen els clients.
 - `SetBonuses`: els conjunts de plats.
 - `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador.
-- `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (afegir jugadors amb Select, i els cors i l'etiqueta de cada company).
+- `CoopLobbyScreen`, `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (la sala on s'uneix el J2, fer-lo sortir en començar la partida, i els cors, l'etiqueta i la recàrrega de l'habilitat del company). Els plats del J2 els porta un segon `BoonManager` (`BoonManager.CreateFor`).
 - `NetGame`, `EstemNetworkManager`, `NetPlayer` i `NetLobbyScreen`: el cooperatiu en línia (la porta d'entrada que fan servir els menús, el gestor de xarxa de Mirror, el xef de cada jugador a la xarxa i la sala d'espera).
 - `Enemy`: els clients. `EnemyVariants` en fa els clients especials.
 - `BossBrain`: el comportament de cada cap (atacs, 2a fase i punt feble), una classe per cap (`BossCriticBrain`, `BossDrunkBrain`...). `BossIntroScreen` és el cartell de presentació i `BossManager`, la barra de vida. Els scripts antics `BossMelee`, `BossCharger`, `BossSummoner`, `BossTeleporter` i `BossPhases` ja no es fan servir.
