@@ -13,6 +13,13 @@ public class Table : MonoBehaviour
     private SpriteRenderer sr;
     private TextMeshPro prompt;
 
+    // el jugador 1 té una taula a prop per bolcar (el botó tàctil només surt llavors)
+    static int j1Frame = -10;
+    public static bool J1PotBolcar => Time.frameCount - j1Frame <= 1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { j1Frame = -10; }
+
     public static readonly Vector2 UprightSize = new Vector2(2.4f, 1.2f);
     public static readonly Vector2 FlippedSize = new Vector2(1.2f, 2.6f); // bolcada cap al costat fa de paret (cap amunt o avall, girada: 2,6 x 1,2)
 
@@ -91,13 +98,18 @@ public class Table : MonoBehaviour
 
         PlayerControls pc = who.GetComponent<PlayerControls>();
         bool main = pc == null || pc.IsMain;
+        if (main) j1Frame = Time.frameCount;
 
         // l'avís diu la tecla o el botó, segons amb què es jugui
-        string text = (!main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
+        string text = main && GamepadInput.Mode == GamepadInput.ControlMode.Tactil ? "Bolcar"
+            : (!main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
         if (prompt.text != text) prompt.text = text; // només si canvia (refer el text cada fotograma el feia tremolar)
 
         if (PlayerControls.InteractPressed(pc))
         {
+            // vibra el de qui la bolca
+            if (pc != null) pc.Rumble(0.35f, 0.15f, 0.12f);
+            else GamepadInput.Rumble(0.35f, 0.15f, 0.12f);
             if (IsPuppet)
             {
                 NetWorld.SendTableFlip(gameObject, who.transform.position);
@@ -125,7 +137,6 @@ public class Table : MonoBehaviour
     {
         flipped = true;
         if (prompt != null) prompt.gameObject.SetActive(false);
-        GamepadInput.Rumble(0.35f, 0.15f, 0.12f);
         AudioManager.Play("table");
 
         HazardFx.Shake(0.1f, 0.08f);

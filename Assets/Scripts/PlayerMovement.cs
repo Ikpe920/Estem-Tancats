@@ -14,6 +14,7 @@ public class PlayerMovement : MonoBehaviour
     private SpriteRenderer spriteRenderer;
     private Camera cam;
     private Vector2 input;
+    private float pas = 1f; // la part de la velocitat: 1, o menys si el joystick tàctil és a mig camí
     private Vector2 knockbackVelocity;
     private float knockbackUntil;
 
@@ -84,7 +85,9 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        input = ReadMoveInput().normalized; // perquè en diagonal no vagi més ràpid
+        Vector2 raw = ReadMoveInput();
+        input = raw.normalized; // perquè en diagonal no vagi més ràpid
+        pas = controls != null && controls.UsingTouch ? Mathf.Min(1f, raw.magnitude) : 1f;
         // en línia el joc no s'atura: amb la pausa o una pantalla pròpia oberta, el xef es queda quiet
         if (NetGame.Active && (PauseMenu.IsOpen || GamepadInput.CustomScreens > 0)) input = Vector2.zero;
 
@@ -135,7 +138,7 @@ public class PlayerMovement : MonoBehaviour
             rb.linearVelocity = knockbackVelocity;
             return;
         }
-        Vector2 target = input * speed + externalPush;
+        Vector2 target = input * (speed * pas) + externalPush;
 
         if (Time.time < slipUntil)
         {

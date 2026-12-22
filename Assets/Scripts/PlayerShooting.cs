@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerShooting : MonoBehaviour
@@ -77,6 +78,7 @@ public class PlayerShooting : MonoBehaviour
     public float Heat { get; private set; }
     public bool Overheated => Time.time < overheatedUntil;
     private float overheatedUntil, lastShotTime;
+    private bool autoRefreda; // apuntat automàtic: deixa refredar l'arma
     private SpriteRenderer heatBg, heatFill;
 
     void Update()
@@ -160,6 +162,17 @@ public class PlayerShooting : MonoBehaviour
     {
         dir = Vector2.zero;
 
+        // mòbil, amb l'apuntat automàtic: dispara sol, i només si hi ha algú a l'abast
+        if (ControlsTactils.ApuntaSol && IsMain)
+        {
+            // no es pot deixar anar el gallet: para sol abans d'encallar-se i torna quan s'ha refredat
+            if (Heat + heatPerSecond * CurrentFireRate >= 1f) autoRefreda = true;
+            else if (Heat < 0.3f) autoRefreda = false;
+            if (autoRefreda || !NearestTarget(out dir)) return false;
+            lastPadAim = dir;
+            return true;
+        }
+
         // el jugador 1: el mateix comandament que la resta del joc; els companys, el seu
         if (PlayerControls.AimStick(controls, aimDeadZone, out Vector2 stick)) lastPadAim = stick;
         if (PlayerControls.FireStickHeld(controls, aimDeadZone))
@@ -203,10 +216,51 @@ public class PlayerShooting : MonoBehaviour
         return best;
     }
 
-    // la mira: una fletxeta davant del xef, cap on apunta el joystick dret (només amb comandament)
+    static readonly List<RaycastHit2D> lineHits = new List<RaycastHit2D>(8);
+
+    // apuntat automàtic: la direcció del client més proper que es pot tocar (dins de la sala i a l'abast);
+    // si tots els que hi ha són darrere d'una caixa, el més proper igualment (el tret la trenca)
+    bool NearestTarget(out Vector2 dir)
+    {
+        Vector2 me = transform.position, covered = Vector2.zero;
+        float best = aimAssistRange, bestCovered = aimAssistRange;
+        dir = Vector2.zero;
+        ArenaWalls walls = ArenaWalls.Instance;
+        foreach (Enemy e in Enemy.All)
+        {
+            if (e == null || e.IsDead) continue;
+            Vector2 at = e.transform.position;
+            float d = Vector2.Distance(at, me);
+            if (d < 0.01f || d >= best) continue;
+            if (walls != null)
+            {
+                // encara entra per una porta: la paret atura els trets
+                Vector2 off = at - (Vector2)walls.transform.position;
+                if (Mathf.Abs(off.x) > walls.size.x * 0.5f + 0.5f || Mathf.Abs(off.y) > walls.size.y * 0.5f + 0.5f) continue;
+            }
+            if (!BoxBetween(me, at)) { best = d; dir = (at - me) / d; }
+            else if (d < bestCovered) { bestCovered = d; covered = (at - me) / d; }
+        }
+        if (dir == Vector2.zero) dir = covered;
+        return dir != Vector2.zero;
+    }
+
+    static bool BoxBetween(Vector2 a, Vector2 b)
+    {
+        ContactFilter2D filter = new ContactFilter2D();
+        filter.NoFilter();
+        Physics2D.Linecast(a, b, filter, lineHits);
+        bool box = false;
+        for (int i = 0; i < lineHits.Count && !box; i++)
+            box = lineHits[i].collider != null && lineHits[i].collider.TryGetComponent(out Breakable _);
+        lineHits.Clear();
+        return box;
+    }
+
+    // la mira: una fletxeta davant del xef, cap on apunta el joystick dret (només amb comandament o al mòbil)
     void LateUpdate()
     {
-        bool usingPad = controls != null ? controls.UsingGamepad : GamepadInput.UsingGamepad;
+        bool usingPad = controls != null ? controls.UsingGamepad || controls.UsingTouch : GamepadInput.UsingGamepad;
         bool show = usingPad && Time.timeScale > 0f && !PlayerHealth.IsDying && !Down;
         if (reticle == null)
         {

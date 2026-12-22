@@ -17,6 +17,7 @@ using UnityEngine.SceneManagement;
 //   F9  la propera onada tindrà un esdeveniment (cada cop que el prems, en tria un altre)
 //   F10 +500 propines (per provar els desbloquejos)
 //   F11 puja un nivell de xef (amb Maj, cinc)
+//   Maj+F12 controls tàctils a l'ordinador sí / no (també als menús: ho mira GamepadInput)
 public class DebugMode : MonoBehaviour
 {
     // el ratolí és a sobre del quadre? PlayerShooting ho mira perquè no disparis en clicar els botons
@@ -57,6 +58,7 @@ public class DebugMode : MonoBehaviour
         spawner = FindAnyObjectByType<WaveSpawner>();
         boonManager = FindAnyObjectByType<BoonManager>();
         health = PlayerRef.Health;
+        if (Plataforma.Tactil) open = false; // taparia els botons del polze
     }
 
     void OnDestroy()
@@ -192,7 +194,7 @@ public class DebugMode : MonoBehaviour
 
         if (!open)
         {
-            GUI.Label(new Rect(vw - 96f, vh - 22f, 92f, 20f), "F1: mode de prova"); // a baix, que no tapi els punts
+            if (!Plataforma.Mobil) GUI.Label(new Rect(vw - 96f, vh - 22f, 92f, 20f), "F1: mode de prova"); // a baix, que no tapi els punts
             return;
         }
 
@@ -268,6 +270,11 @@ public class DebugMode : MonoBehaviour
         if (GUILayout.Button("Puja de nivell (F11)")) LevelUp(1);
         if (GUILayout.Button("+5 nivells (Maj+F11)")) LevelUp(5);
         GUILayout.EndHorizontal();
+        if (GUILayout.Button(Plataforma.Prova ? "Controls tàctils: SÍ (Maj+F12)" : "Controls tàctils: no (Maj+F12)"))
+        {
+            Plataforma.CanviaProva();
+            if (Plataforma.Prova) open = false; // el quadre taparia els botons
+        }
         GUILayout.Space(4f);
     }
 

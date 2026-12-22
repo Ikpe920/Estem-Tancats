@@ -227,7 +227,7 @@ public class PauseMenu : MonoBehaviour
         TextMeshProUGUI t = vibrationButton.GetComponentInChildren<TextMeshProUGUI>();
         if (t != null) t.text = GamepadInput.UsingGamepad && !GamepadInput.CanRumble
             ? "Vibració: no disponible en aquest comandament"
-            : "Vibració del comandament: " + (GamepadInput.Vibration ? "Sí" : "No");
+            : (Plataforma.Tactil ? "Vibració: " : "Vibració del comandament: ") + (GamepadInput.Vibration ? "Sí" : "No");
         if (helpText != null)
             helpText.text = GamepadInput.UsingGamepad
                 ? GamepadInput.StartButton() + " o " + GamepadInput.East() + " per continuar"

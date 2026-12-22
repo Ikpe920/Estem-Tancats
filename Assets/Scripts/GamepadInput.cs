@@ -9,7 +9,7 @@ using UnityEngine.UI;
 //  COMANDAMENTS
 // =====================================================================
 // Es crea sol i viu entre escenes. S'encarrega de:
-//  - saber si ara s'està jugant amb comandament o amb teclat i ratolí (UsingGamepad)
+//  - saber si ara s'està jugant amb comandament, amb teclat i ratolí o amb la pantalla tàctil (Mode, UsingGamepad)
 //  - els noms dels botons segons el comandament (Xbox: A B X Y · PlayStation: Creu Cercle Quadrat Triangle
 //    · Switch: B A Y X), perquè els textos d'ajuda diguin el botó que toca
 //  - la vibració (Rumble), que es pot treure al menú de pausa
@@ -40,12 +40,13 @@ public class GamepadInput : MonoBehaviour
     static void Create()
     {
         if (Instance != null) return;
-        Mode = ControlMode.Teclat;
+        Mode = ModeInicial;
         CustomScreens = 0;
         GameObject go = new GameObject("GamepadInput");
         DontDestroyOnLoad(go);
         go.AddComponent<GamepadInput>();
         go.AddComponent<MenuHighlight>(); // el marc que indica el botó seleccionat als menús
+        ControlsTactils.Sincronitza(); // al mòbil, els controls a la pantalla
     }
 
     void Awake()
@@ -74,7 +75,11 @@ public class GamepadInput : MonoBehaviour
         DetectMode();
         AutoSelectInMenus();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        if (Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame) showDiagnostics = !showDiagnostics;
+        if (Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame)
+        {
+            if (Keyboard.current.shiftKey.isPressed) Plataforma.CanviaProva(); // controls tàctils a l'ordinador, per provar-los
+            else showDiagnostics = !showDiagnostics;
+        }
 #endif
     }
 
@@ -126,7 +131,7 @@ public class GamepadInput : MonoBehaviour
         foreach (InputDevice d in InputSystem.devices)
             if (!(d is Gamepad) && !(d is Joystick) && !(d is Keyboard) && !(d is Mouse))
                 GUILayout.Label("   " + d.displayName + "  [" + d.layout + "]", Rich());
-        GUILayout.Label("Mode actual: " + (UsingGamepad ? "comandament" : "teclat i ratolí"), Rich());
+        GUILayout.Label("Mode actual: " + (UsingGamepad ? "comandament" : Mode == ControlMode.Tactil ? "tàctil" : "teclat i ratolí"), Rich());
         GUILayout.EndArea();
     }
 
@@ -249,6 +254,14 @@ public class GamepadInput : MonoBehaviour
     {
         bool pad = TrackActivePad(), kbm = false;
 
+        // al mòbil només es passa del comandament a la pantalla (i ho diu ControlsTactils quan la toquen):
+        // l'Android pot tenir un teclat i un ratolí virtuals que no són de ningú
+        if (Plataforma.Tactil)
+        {
+            if (pad && !UsingGamepad) SetMode(ControlMode.Comandament);
+            return;
+        }
+
         Keyboard k = Keyboard.current;
         if (k != null && k.anyKey.wasPressedThisFrame) kbm = true;
         Mouse ms = Mouse.current;
@@ -256,6 +269,20 @@ public class GamepadInput : MonoBehaviour
 
         if (pad && !UsingGamepad) SetMode(ControlMode.Comandament);
         else if (kbm && !pad && UsingGamepad) SetMode(ControlMode.Teclat);
+    }
+
+    static ControlMode ModeInicial => Plataforma.Tactil ? ControlMode.Tactil : ControlMode.Teclat;
+
+    // han tocat la pantalla
+    public static void PassaATactil()
+    {
+        if (Instance != null && Mode != ControlMode.Tactil) Instance.SetMode(ControlMode.Tactil);
+    }
+
+    // s'ha engegat o s'ha tret el mode de prova tàctil
+    public static void TornaAlModeInicial()
+    {
+        if (Instance != null) Instance.SetMode(ModeInicial);
     }
 
     void SetMode(ControlMode mode)
@@ -354,6 +381,11 @@ public class GamepadInput : MonoBehaviour
     // low = motor gros (cops sords), high = motor petit (vibració fina), seconds = durada
     public static void Rumble(float low, float high, float seconds)
     {
+        if (Mode == ControlMode.Tactil) // el telèfon
+        {
+            if (Vibration) Vibracio.Toc(Mathf.Clamp01(Mathf.Max(low, high)));
+            return;
+        }
         if (Instance == null || !Vibration || !UsingGamepad || !CanRumble) return;
         Gamepad g = ActivePad;
         rumbling = true;

@@ -5,7 +5,8 @@ using UnityEngine.InputSystem;
 // =====================================================================
 //  ELS CONTROLS DE CADA JUGADOR (cooperatiu local)
 // =====================================================================
-// Jugador 1: teclat i ratolí, i el comandament de sempre (GamepadInput.ActivePad; mai el d'un company).
+// Jugador 1: teclat i ratolí, i el comandament de sempre (GamepadInput.ActivePad; mai el d'un company);
+// al mòbil, primer de tot la pantalla tàctil.
 // Jugadors 2-4: només el comandament que han agafat en unir-se (a la sala del cooperatiu), sense teclat ni ratolí.
 // Viu a l'objecte del jugador (no és estàtic): més endavant cada jugador podrà ser un objecte de xarxa.
 // PlayerMovement i PlayerShooting l'afegeixen sols si no hi és.
@@ -50,23 +51,31 @@ public class PlayerControls : MonoBehaviour
     static readonly IFontControls[] fontsJ1 = { teclat, new FontComandament(() => GamepadInput.ActivePad) };
     // la pausa: el teclat o qualsevol comandament (també el d'un company)
     static readonly IFontControls[] fontsPausa = { teclat, new FontComandament(() => Gamepad.current) };
+    // al mòbil, primer la pantalla
+    static readonly FontTactil tactil = new FontTactil();
+    static readonly IFontControls[] fontsJ1Tactil = { tactil, fontsJ1[0], fontsJ1[1] };
+    static readonly IFontControls[] fontsPausaTactil = { tactil, fontsPausa[0], fontsPausa[1] };
+    static IFontControls[] FontsJ1 => Plataforma.Tactil ? fontsJ1Tactil : fontsJ1;
+    static IFontControls[] FontsPausa => Plataforma.Tactil ? fontsPausaTactil : fontsPausa;
     private IFontControls[] fontsCompany; // jugadors 2-4
 
     IFontControls[] Fonts
     {
         get
         {
-            if (IsMain) return fontsJ1;
+            if (IsMain) return FontsJ1;
             if (fontsCompany == null) fontsCompany = new IFontControls[] { new FontComandament(() => Pad) };
             return fontsCompany;
         }
     }
 
     // sense PlayerControls: els controls del jugador 1
-    static IFontControls[] FontsOf(PlayerControls c) { return c != null ? c.Fonts : fontsJ1; }
+    static IFontControls[] FontsOf(PlayerControls c) { return c != null ? c.Fonts : FontsJ1; }
 
     // juga amb comandament? (el jugador 1 segons el que hagi tocat l'últim; els altres, sempre)
     public bool UsingGamepad => IsMain ? GamepadInput.UsingGamepad : pad != null;
+    // juga amb la pantalla tàctil? (només el jugador 1)
+    public bool UsingTouch => IsMain && GamepadInput.Mode == GamepadInput.ControlMode.Tactil;
 
     // ---------- COMANDAMENT ASSIGNAT (jugadors 2-4) ----------
 
@@ -177,18 +186,18 @@ public class PlayerControls : MonoBehaviour
     // veure els teus plats: Tab o Select (sempre els controls del jugador 1)
     public static bool DishListHeld()
     {
-        foreach (IFontControls f in fontsJ1) if (f.DishListHeld()) return true;
+        foreach (IFontControls f in FontsJ1) if (f.DishListHeld()) return true;
         return false;
     }
 
     // pausa: Esc o Start de qualsevol comandament; amb el menú obert, també B / cercle
     public static bool PausePressed(bool menuOpen)
     {
-        foreach (IFontControls f in fontsPausa) if (f.PausePressed(menuOpen)) return true;
+        foreach (IFontControls f in FontsPausa) if (f.PausePressed(menuOpen)) return true;
         return false;
     }
 
-    // vibració: el jugador 1 com sempre; els companys, el seu comandament
+    // vibració: el jugador 1 com sempre (al mòbil, el telèfon); els companys, el seu comandament
     public void Rumble(float low, float high, float seconds)
     {
         if (IsMain) GamepadInput.Rumble(low, high, seconds);

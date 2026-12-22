@@ -30,9 +30,44 @@ internal interface IFontControls
     bool PausePressed(bool menuOpen); // obrir la pausa o, si ja és oberta, tancar-la
 }
 
+// la pantalla tàctil (ControlsTactils); només és del jugador 1
+internal sealed class FontTactil : IFontControls
+{
+    public Vector2 Move() { return ControlsTactils.Moviment; }
+
+    public bool ByStick => true;
+
+    public bool Aim(Vector2 from, Camera cam, float deadZone, out Vector2 aim)
+    {
+        aim = ControlsTactils.Punteria;
+        return aim.magnitude > deadZone;
+    }
+
+    // movent el joystick d'apuntar
+    public bool FireHeld(float deadZone) { return ControlsTactils.Punteria.magnitude > deadZone; }
+
+    public bool DashPressed() { return ControlsTactils.Premut(ControlsTactils.Boto.Dash); }
+
+    public bool DashDirection(Vector2 from, Camera cam, out Vector2 dir) { dir = Vector2.zero; return false; }
+
+    public bool AbilityPressed() { return ControlsTactils.Premut(ControlsTactils.Boto.Habilitat); }
+
+    // cap on s'apunta, si hi ha un dit apuntant
+    public bool AbilityAim(Vector2 from, Camera cam, out Vector2 aim) { return Aim(from, cam, 0.3f, out aim); }
+
+    public bool InteractPressed() { return ControlsTactils.Premut(ControlsTactils.Boto.Bolcar); }
+
+    public bool DishListHeld() { return ControlsTactils.PlatsMantingut; }
+
+    public bool PausePressed(bool menuOpen) { return ControlsTactils.PausaPremuda(menuOpen); }
+}
+
 // teclat i ratolí
 internal sealed class FontTeclat : IFontControls
 {
+    // amb la pantalla tàctil no hi ha ratolí: l'Android en pot tenir un de virtual, i en mode de prova fa de dit
+    static Mouse Ratoli => Plataforma.Tactil ? null : Mouse.current;
+
     // WASD i fletxes
     public Vector2 Move()
     {
@@ -52,7 +87,7 @@ internal sealed class FontTeclat : IFontControls
     public bool Aim(Vector2 from, Camera cam, float deadZone, out Vector2 aim)
     {
         aim = Vector2.zero;
-        Mouse ms = Mouse.current;
+        Mouse ms = Ratoli;
         if (ms == null || cam == null) return false;
         aim = (Vector2)cam.ScreenToWorldPoint(ms.position.ReadValue()) - from;
         return true;
@@ -60,7 +95,7 @@ internal sealed class FontTeclat : IFontControls
 
     public bool FireHeld(float deadZone)
     {
-        Mouse ms = Mouse.current;
+        Mouse ms = Ratoli;
         return ms != null && ms.leftButton.isPressed;
     }
 
@@ -81,7 +116,7 @@ internal sealed class FontTeclat : IFontControls
     public bool AbilityPressed()
     {
         Keyboard kb = Keyboard.current;
-        Mouse ms = Mouse.current;
+        Mouse ms = Ratoli;
         return (kb != null && kb.qKey.wasPressedThisFrame)
             || (ms != null && ms.rightButton.wasPressedThisFrame);
     }

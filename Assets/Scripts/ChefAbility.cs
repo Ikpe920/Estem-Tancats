@@ -6,7 +6,7 @@ using TMPro;
 using Mirror;
 
 // =====================================================================
-//  L'HABILITAT DE CADA XEF (tecla Q o clic dret; al comandament, el botó superior esquerre)
+//  L'HABILITAT DE CADA XEF (tecla Q o clic dret; al comandament, el botó superior esquerre; al mòbil, el seu botó)
 // =====================================================================
 //   EL XEF        ONA DE CALOR     esclat de foc al teu voltant: fa mal, empeny i esborra els trets dels clients
 //   EL CARNISSER  GANIVETADA       un cop de ganivet a terra davant teu: mal crític enorme i deixa els clients glaçats
@@ -52,6 +52,8 @@ public class ChefAbility : MonoBehaviour
     public int Chef => chef;
     // la recàrrega: 0 = acabada de fer servir, 1 = a punt (per al HUD dels companys)
     public float CooldownFraction => def == null || def.cooldown <= 0f ? 1f : 1f - Mathf.Clamp01((readyAt - Time.time) / def.cooldown);
+    // els segons que falten (0 = a punt)
+    public float CooldownLeft => Mathf.Max(0f, readyAt - Time.time);
     bool IsMain => controls == null || controls.IsMain;
     public Color AbilityColor => def != null ? def.color : Color.white;
 
@@ -743,7 +745,8 @@ public class ChefAbility : MonoBehaviour
         pop = Mathf.MoveTowards(pop, 0f, Time.unscaledDeltaTime * 2f);
         float pulse = Ready ? 1f + 0.04f * Mathf.Sin(Time.unscaledTime * 5f) : 1f;
         hudRoot.localScale = Vector3.one * (pulse + 0.35f * pop);
-        bool show = !PlayerHealth.IsDying;
+        // al mòbil la recàrrega es veu al botó de l'habilitat (el rellotge quedaria sota el polze)
+        bool show = !PlayerHealth.IsDying && GamepadInput.Mode != GamepadInput.ControlMode.Tactil;
         if (hudRoot.gameObject.activeSelf != show) hudRoot.gameObject.SetActive(show);
     }
 

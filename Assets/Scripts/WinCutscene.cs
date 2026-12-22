@@ -52,7 +52,7 @@ public class WinCutscene : MonoBehaviour
         Keyboard kb = Keyboard.current;
         Mouse ms = Mouse.current;
         Gamepad pad = Gamepad.current;
-        if ((kb != null && kb.anyKey.wasPressedThisFrame) || (ms != null && ms.leftButton.wasPressedThisFrame) ||
+        if ((kb != null && kb.anyKey.wasPressedThisFrame) || (ms != null && ms.leftButton.wasPressedThisFrame) || ControlsTactils.Toc ||
             (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)))
             skip = true;
     }
