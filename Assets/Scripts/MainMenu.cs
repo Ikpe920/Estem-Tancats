@@ -89,7 +89,7 @@ public class MainMenu : MonoBehaviour
         }, BackToModes);
     }
 
-    // en línia: primer es tria el xef, i després la sala d'espera (crear o unir-se a una partida)
+    // en línia: primer la llista de sales de la xarxa (crear-ne una o entrar-hi); el xef es tria a la sala
     public void PlayOnline()
     {
         Time.timeScale = 1f;
@@ -97,11 +97,8 @@ public class MainMenu : MonoBehaviour
         BossRush.Active = false;
         DailyChallenge.Active = false;
         CoopLocal.ClearLobby();
-        ChefSelectScreen.Open(() =>
-        {
-            RunStats.Reset();
-            if (this != null) NetLobbyScreen.Open(this);
-        }, BackToModes);
+        RunStats.Reset();
+        NetLobbyScreen.Open(this);
     }
 
     // el repte del dia: 15 onades amb la regla d'avui (sense la història)

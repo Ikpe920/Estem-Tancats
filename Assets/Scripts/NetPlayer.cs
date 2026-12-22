@@ -197,6 +197,11 @@ public class NetPlayer : NetworkBehaviour
 
     // només el servidor, abans d'afegir-lo a la partida
     public void SetSlot(int s) { slot = s; }
+    public void ServerSetChef(int c, int o)
+    {
+        chef = c >= 0 && c < ChefRoster.All.Length ? c : 0;
+        outfit = o >= 0 && o < ChefRoster.Outfits.Length ? o : 0;
+    }
 
     [Command]
     void CmdSetChef(int c, int o)

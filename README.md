@@ -26,9 +26,12 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
 - Tots dos tenen l'**habilitat del xef** (el J2, amb LB / L1). Els cors del J2 i la recàrrega de la seva habilitat es veuen a sobre del seu cap.
 - L'**experiència i el nivell són de tots dos** (una sola barra; les monedes van cap al xef dret que tingui més a prop). A cada nivell **cadascú tria el seu plat**: primer el J1 (teclat i ratolí) i després el J2 (només amb el seu comandament, "J2 · Tria un plat"). Els cofres dels caps també: un per a cadascú. Els plats, els conjunts i els plats estrella de cadascú només li fan efecte a ell; el Safrà (el foc fa més mal) i els plats que alenteixen o acceleren els clients sí que valen per a tothom.
 
-**En línia (en construcció):** a la tria de mode, **Jugar en línia** → tries el xef → la sala d'espera. Un jugador per ordinador, fins a 4.
-- L'amfitrió prem **Crear partida**: la pantalla li mostra la seva IP. Els altres l'escriuen i premen **Unir-se**. Quan hi són tots, l'amfitrió prem **Començar**.
-- Funciona a la mateixa xarxa (wifi de casa o de l'institut). Per internet, l'amfitrió ha d'obrir el port **7777 (UDP)** del router, o bé podeu fer servir una VPN de xarxa local virtual.
+**En línia (en construcció):** a la tria de mode, **Jugar en línia** → la llista de sales de la teva xarxa. Un jugador per ordinador, fins a 4.
+- L'amfitrió prem **Crear sala** i li posa un nom (fins a 20 lletres). La sala surt sola a la llista dels altres, amb els jugadors que hi ha (p. ex. *Sala de cuina 42 · 2/4 jugadors*); la llista es refresca cada segon. Les sales que ja han començat (o plenes) surten en gris i no s'hi pot entrar.
+- Els altres trien la sala (clic o A al comandament) i entren a la **sala d'espera**. Allà cada jugador tria **el seu xef** (*Canviar de xef*) i tothom veu el xef de cadascú. La dificultat la tria l'amfitrió. Quan hi són tots, l'amfitrió prem **Començar**.
+- Les sales es troben per la xarxa local (difusió UDP): cal ser a la mateixa xarxa (wifi de casa o de l'institut) o en una VPN que passi la difusió, com **ZeroTier** o **Radmin VPN**.
+- Si la sala no surt a la llista (una VPN que no passa la difusió, una xarxa que la bloqueja...), **Per IP...** permet escriure la IP de l'amfitrió, que surt a la seva sala d'espera.
+- Tallafocs: cal deixar passar els ports **UDP 7777** (la partida) i **UDP 47777** (per trobar les sales). Per internet sense VPN, l'amfitrió ha d'obrir el 7777 (UDP) del router i els altres s'hi uneixen per IP.
 - Ara mateix només es veuen els xefs dels altres movent-se: els clients, els caps i la vida només funcionen a l'ordinador de l'amfitrió. Que tothom jugui la mateixa partida és la feina de les fases següents.
 - Per provar-ho sol: fes un build, obre'l alhora que l'Editor i connecta't a `localhost`.
 - La xarxa la fa **Mirror** (llicència MIT), que ja ve dins del projecte a `Assets/Mirror`: no cal instal·lar res.
