@@ -10,6 +10,7 @@ public class MainMenu : MonoBehaviour
     {
         // al menú no hi ha d'haver cap partida en línia oberta (ni el cooperatiu local de l'última partida)
         if (NetGame.Active) NetGame.Leave();
+        NetGame.RunEnded = false; // les pantalles finals de la partida següent ja no són en línia (si no se n'obre una altra)
         CoopLocal.ClearLobby();
         // un avís de la xarxa (p. ex. "L'amfitrió ha tancat la partida")
         if (!string.IsNullOrEmpty(NetGame.StatusMessage))
