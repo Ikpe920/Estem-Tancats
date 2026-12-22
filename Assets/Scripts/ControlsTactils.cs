@@ -36,6 +36,14 @@ public class ControlsTactils : MonoBehaviour
     public static bool PlatsMantingut { get; private set; }
     public static bool Premut(Boto b) { return instancia != null && premutFrame[(int)b] == Time.frameCount; }
 
+    // la pausa no s'obre durant una pausa d'impacte: el toc s'espera una mica perquè no es perdi
+    static float pausaFins;
+    public static bool PausaPremuda(bool menuObert)
+    {
+        if (menuObert) pausaFins = 0f;
+        return Time.unscaledTime < pausaFins;
+    }
+
     // un dit acaba de tocar la pantalla: a les pantalles que passen amb un clic (sempre fals si no és tàctil)
     public static bool Toc => tocFrame == Time.frameCount;
 
@@ -47,6 +55,7 @@ public class ControlsTactils : MonoBehaviour
     {
         instancia = null;
         tocFrame = -1;
+        pausaFins = 0f;
         for (int i = 0; i < NumBotons; i++) premutFrame[i] = -1;
         Moviment = Punteria = Vector2.zero;
         PlatsMantingut = false;
@@ -158,6 +167,7 @@ public class ControlsTactils : MonoBehaviour
     void Allibera()
     {
         ditMou = ditApunta = ditPlats = -1;
+        pausaFins = 0f;
         for (int i = 0; i < NumBotons; i++) premutFrame[i] = -1;
         Moviment = Punteria = Vector2.zero;
         PlatsMantingut = false;
@@ -235,6 +245,7 @@ public class ControlsTactils : MonoBehaviour
             premutFrame[b] = Time.frameCount;
             botons[b].salt = 1f;
             if (b == (int)Boto.Plats) ditPlats = i;
+            else if (b == (int)Boto.Pausa) pausaFins = Time.unscaledTime + 0.4f;
             return;
         }
         if (!jugant) return;

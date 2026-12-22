@@ -59,7 +59,7 @@ internal sealed class FontTactil : IFontControls
 
     public bool DishListHeld() { return ControlsTactils.PlatsMantingut; }
 
-    public bool PausePressed(bool menuOpen) { return ControlsTactils.Premut(ControlsTactils.Boto.Pausa); }
+    public bool PausePressed(bool menuOpen) { return ControlsTactils.PausaPremuda(menuOpen); }
 }
 
 // teclat i ratolí

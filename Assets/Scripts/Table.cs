@@ -101,23 +101,21 @@ public class Table : MonoBehaviour
         if (main) j1Frame = Time.frameCount;
 
         // l'avís diu la tecla o el botó, segons amb què es jugui
-        string text = (!main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
+        string text = main && GamepadInput.Mode == GamepadInput.ControlMode.Tactil ? "Bolcar"
+            : (!main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
         if (prompt.text != text) prompt.text = text; // només si canvia (refer el text cada fotograma el feia tremolar)
 
         if (PlayerControls.InteractPressed(pc))
         {
+            // vibra el de qui la bolca
+            if (pc != null) pc.Rumble(0.35f, 0.15f, 0.12f);
+            else GamepadInput.Rumble(0.35f, 0.15f, 0.12f);
             if (IsPuppet)
             {
                 NetWorld.SendTableFlip(gameObject, who.transform.position);
                 MarkFlipped();
             }
-            else
-            {
-                // vibra el de qui la bolca
-                if (pc != null) pc.Rumble(0.35f, 0.15f, 0.12f);
-                else GamepadInput.Rumble(0.35f, 0.15f, 0.12f);
-                StartCoroutine(Flip(who.transform.position));
-            }
+            else StartCoroutine(Flip(who.transform.position));
         }
     }
 

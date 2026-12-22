@@ -78,6 +78,7 @@ public class PlayerShooting : MonoBehaviour
     public float Heat { get; private set; }
     public bool Overheated => Time.time < overheatedUntil;
     private float overheatedUntil, lastShotTime;
+    private bool autoRefreda; // apuntat automàtic: deixa refredar l'arma
     private SpriteRenderer heatBg, heatFill;
 
     void Update()
@@ -164,7 +165,10 @@ public class PlayerShooting : MonoBehaviour
         // mòbil, amb l'apuntat automàtic: dispara sol, i només si hi ha algú a l'abast
         if (ControlsTactils.ApuntaSol && IsMain)
         {
-            if (!NearestTarget(out dir)) return false;
+            // no es pot deixar anar el gallet: para sol abans d'encallar-se i torna quan s'ha refredat
+            if (Heat + heatPerSecond * CurrentFireRate >= 1f) autoRefreda = true;
+            else if (Heat < 0.3f) autoRefreda = false;
+            if (autoRefreda || !NearestTarget(out dir)) return false;
             lastPadAim = dir;
             return true;
         }

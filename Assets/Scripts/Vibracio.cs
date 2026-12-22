@@ -14,6 +14,7 @@ public static class Vibracio
     static AndroidJavaObject vibrador;
     static bool preparat, falla;
     static float seguent;
+    static int ultim; // com de fort ha estat l'últim toc
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -21,20 +22,23 @@ public static class Vibracio
         vibrador = null;
         preparat = falla = false;
         seguent = 0f;
+        ultim = 0;
     }
 
     // força: de 0 a 1
     public static void Toc(float forca)
     {
-        if (falla || Time.unscaledTime < seguent) return;
+        int toc = forca < 0.3f ? 0 : forca < 0.65f ? 1 : 2;
+        if (falla || (Time.unscaledTime < seguent && toc <= ultim)) return; // un de més fort sí que passa
         // mai no es crida (la força no és mai negativa), però ha de sortir al codi: és el que mira Unity en fer el
         // build per posar el permís VIBRATE al manifest
         if (forca < 0f) { Handheld.Vibrate(); return; }
         seguent = Time.unscaledTime + Separacio;
+        ultim = toc;
         try
         {
             if (!preparat) Prepara();
-            if (vibrador != null) vibrador.Call("vibrate", tocs[forca < 0.3f ? 0 : forca < 0.65f ? 1 : 2]);
+            if (vibrador != null) vibrador.Call("vibrate", tocs[toc]);
         }
         catch (System.Exception e)
         {
