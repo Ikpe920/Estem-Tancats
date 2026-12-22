@@ -372,7 +372,29 @@ public class WaveSpawner : MonoBehaviour
     IEnumerator WaitForDishes()
     {
         while (boonManager != null && BoonManager.AnyBusy) yield return null; // en cooperatiu, també els plats dels companys
+        if (!NetGame.IsHost || !NetPause.HasRemotePlayers) yield break;
+
+        // en línia: també els plats (i el menú de pausa) dels altres jugadors. Un client avisa una mica després
+        // que li arribi el cofre, per això s'espera un moment abans de creure que ningú no tria res.
+        // Si un client es queda triant massa estona (o s'ha penjat), la partida continua igualment.
+        float grace = Time.unscaledTime + RemoteDishGrace;
+        float choosingFor = 0f;
+        while (true)
+        {
+            bool remote = NetPause.RemoteBusy(out bool choosing);
+            bool local = (boonManager != null && BoonManager.AnyBusy) || PauseMenu.IsOpen;
+            if (!remote && !local && Time.unscaledTime >= grace) yield break;
+            if (choosing || (boonManager != null && BoonManager.AnyBusy))
+            {
+                choosingFor += Time.unscaledDeltaTime;
+                if (choosingFor >= RemoteDishTimeout) yield break;
+            }
+            yield return null;
+        }
     }
+
+    const float RemoteDishGrace = 0.5f;    // el temps que pot trigar a arribar "estic triant" d'un client
+    const float RemoteDishTimeout = 60f;   // com a molt, tanta estona esperant els plats dels altres
 
     // espera que no quedi cap client. Si algun surt de l'arena el tornem a dins, i si l'onada
     // porta massa estona sense cap baixa (algun client encallat en un moble) traiem els que queden

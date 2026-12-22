@@ -10,6 +10,8 @@ using TMPro;
 //
 // Només s'obre si el joc no està ja pausat per una altra pantalla (triar plat, presentació del cap,
 // canvi d'acte), perquè aquestes miren "timeScale == 0" i tornen el temps a 1 quan acaben.
+// En línia, obrir-lo atura la partida de tothom (NetPause: els altres veuen "J2 ha posat pausa"); es pot
+// obrir encara que la partida ja estigui aturada per un altre jugador, i en tancar-lo es deixa d'aturar.
 public class PauseMenu : MonoBehaviour
 {
     const string VolumeKey = "volume";
@@ -117,14 +119,15 @@ public class PauseMenu : MonoBehaviour
     {
         if (IsOpen || root == null) return;
         if (PlayerHealth.IsDying) return;
-        if (Time.timeScale < 0.5f) return; // una altra pantalla ja ha pausat el joc (o una pausa d'impacte)
+        // una altra pantalla ja ha pausat el joc (o una pausa d'impacte); en línia, sí sobre la pausa d'un altre jugador
+        if (Time.timeScale < 0.5f && !NetPause.PausedByNetOnly) return;
         // ni sobre una pantalla pròpia (triar plat, presentació del cap, canvi d'acte...), ni el mateix
         // fotograma que es tanca: l'Esc / Start que la tanca no ha d'obrir la pausa
         if (GamepadInput.CustomScreens > 0 || Time.frameCount - lastCustomScreenFrame <= 1) return;
 
         Disarm();
         IsOpen = true;
-        if (!NetGame.Active) Time.timeScale = 0f; // en línia és només un menú a sobre: la partida segueix
+        if (!NetGame.Active) Time.timeScale = 0f; // en línia l'atura la pausa en línia (NetPause), per a tothom
         RefreshVolume();
         RefreshTutorialButton();
         RefreshVibration();
@@ -149,7 +152,7 @@ public class PauseMenu : MonoBehaviour
         IsOpen = false;
         root.SetActive(false);
         AudioManager.Play("ui_back");
-        if (!NetGame.Active) Time.timeScale = 1f;
+        if (!NetGame.Active) Time.timeScale = 1f; // en línia, la pausa en línia el torna a 1 quan ningú més l'aturi
         SuppressMouseFire = true;
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
     }

@@ -184,6 +184,12 @@ public class BoonManager : MonoBehaviour
         get { foreach (BoonManager b in All) if (b.Busy) return true; return false; }
     }
 
+    // algú d'aquest ordinador té la pantalla de triar plat oberta (o l'avís just abans): en línia, la partida s'atura
+    public static bool AnyOffering
+    {
+        get { foreach (BoonManager b in All) if (b.offering) return true; return false; }
+    }
+
     // els plats d'un company nou: s'hi apunta abans de despertar-lo (l'Awake ja ho troba tot posat)
     public static BoonManager CreateFor(PlayerHealth p)
     {
@@ -441,9 +447,8 @@ public class BoonManager : MonoBehaviour
 
         panel.SetActive(true);
         bool wasPaused = Time.timeScale == 0f;
-        // en línia el joc no s'atura (els altres segueixen jugant): mentre tries, no et poden fer mal
+        // en línia el temps no el toca aquesta pantalla: l'atura la pausa en línia (NetPause), per a tothom
         bool online = NetGame.Active;
-        float nextShield = 0f;
         if (!online) Time.timeScale = 0f; // el joc s'atura per triar
 
         // amb comandament, la primera carta ja surt marcada; i la pantalla es controla sola (no amb l'EventSystem)
@@ -455,11 +460,6 @@ public class BoonManager : MonoBehaviour
 
         while (!picking) // espera que el jugador trii un boó
         {
-            if (online && health != null && Time.unscaledTime >= nextShield)
-            {
-                nextShield = Time.unscaledTime + 0.5f;
-                health.GrantInvulnerability(1f);
-            }
             // es pot triar amb el ratolí o amb les tecles 1-5 (també el teclat numèric); H per curar-se
             Keyboard kb = IsSecondary ? null : Keyboard.current; // el company tria només amb el seu comandament
             if (kb != null && !picking)
@@ -637,9 +637,10 @@ public class BoonManager : MonoBehaviour
     }
 
     // es pot obrir la pantalla de triar plat ara mateix? (no amb la pausa, ni mentre mors, ni enmig d'una altra pantalla)
+    // en línia, si la partida només està aturada perquè un altre jugador tria plats, també es pot triar alhora
     bool CanOfferNow()
     {
-        return Time.timeScale > 0.95f && !PlayerHealth.IsDying && !PauseMenu.IsOpen && GamepadInput.CustomScreens == 0
+        return (Time.timeScale > 0.95f || NetPause.OnlyChoosing) && !PlayerHealth.IsDying && !PauseMenu.IsOpen && GamepadInput.CustomScreens == 0
                && (panel == null || !panel.activeSelf);
     }
 
@@ -697,7 +698,7 @@ public class BoonManager : MonoBehaviour
             if (PlayerHealth.IsDying) { Destroy(go); yield break; } // la càmera lenta de la mort mana
             if (PauseMenu.IsOpen) { yield return null; continue; }
             float p = k / dur;
-            // el joc es va alentint fins gairebé aturar-se (en línia no: el temps és de tothom)
+            // el joc es va alentint fins gairebé aturar-se (en línia no: ja l'atura la pausa en línia, per a tothom)
             if (!NetGame.Active) Time.timeScale = Mathf.Lerp(1f, 0.15f, Mathf.Clamp01(p * 2f));
             float pop = p < 0.15f ? Mathf.Lerp(1.8f, 1f, p / 0.15f) : 1f;
             t.transform.localScale = Vector3.one * pop;
