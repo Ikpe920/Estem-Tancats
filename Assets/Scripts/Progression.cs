@@ -71,10 +71,47 @@ public static class Progression
 
     // ---------- DIFICULTAT ----------
 
+    // la dificultat d'aquesta partida: la triada (guardada), però en línia als clients mana la de l'amfitrió
     public static Difficulty Difficulty
+    {
+        get { return HostDifficultyApplies ? (Difficulty)hostDifficulty : SavedDifficulty; }
+        set { SavedDifficulty = value; }
+    }
+
+    // la que ha triat aquest jugador (la preferència guardada; en línia no la toquem)
+    public static Difficulty SavedDifficulty
     {
         get { return (Difficulty)Mathf.Clamp(PlayerPrefs.GetInt(DifficultyKey, 1), 0, 2); }
         set { PlayerPrefs.SetInt(DifficultyKey, (int)value); PlayerPrefs.Save(); }
+    }
+
+    // en línia, la dificultat de la partida la decideix l'amfitrió: els clients la reben amb l'estat de la partida
+    static int hostDifficulty = -1;
+    // quants cors de més (per FÀCIL) s'han posat al jugador d'aquest ordinador en començar la partida
+    public static int AppliedExtraHearts;
+
+    // aquest ordinador és un client en línia: la dificultat no la pot triar (la tria l'amfitrió)
+    public static bool DifficultyLockedByHost => NetGame.IsClientOnly;
+    static bool HostDifficultyApplies => hostDifficulty >= 0 && NetGame.IsClientOnly;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetDifficultyStatics() { hostDifficulty = -1; AppliedExtraHearts = 0; }
+
+    // client: ha arribat la dificultat de l'amfitrió (o -1 en sortir de la partida en línia)
+    public static void SetHostDifficulty(int d)
+    {
+        int clamped = d < 0 ? -1 : Mathf.Clamp(d, 0, 2);
+        if (clamped == hostDifficulty) return;
+        hostDifficulty = clamped;
+        if (clamped < 0) return;
+        // els cors de FÀCIL ja s'havien posat amb la dificultat d'aquí: es corregeixen
+        int delta = ExtraHearts - AppliedExtraHearts;
+        PlayerHealth h = PlayerRef.Health;
+        if (delta != 0 && h != null && SceneManager.GetActiveScene().name == SceneNames.Game)
+        {
+            h.SetMaxLives(h.maxLives + delta);
+            AppliedExtraHearts += delta;
+        }
     }
 
     public static string DifficultyName(Difficulty d)

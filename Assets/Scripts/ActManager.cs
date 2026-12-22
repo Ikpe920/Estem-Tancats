@@ -198,13 +198,38 @@ public class ActManager : MonoBehaviour
             StartCoroutine(StartWithTitle());
     }
 
+    // ---------- EN LÍNIA: els cartells es tanquen alhora a tots els ordinadors ----------
+    // Cada seqüència de cartells (la del principi = 0, i cada canvi de sala, la següent) té un número.
+    // L'amfitrió avisa quan salta el cartell mut i quan acaba la seqüència; els clients tanquen la seva
+    // en aquell moment (encara que hagin carregat més tard). Els clients no aturen el joc pels cartells.
+    int titleSeq;
+    static int remoteTitleEnd = -1, remoteIntertitleSkip = -1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    public static void ClearRemoteTitles() { remoteTitleEnd = remoteIntertitleSkip = -1; }
+    public static void RemoteTitleEnd(int seq) { remoteTitleEnd = Mathf.Max(remoteTitleEnd, seq); }
+    public static void RemoteIntertitleSkip(int seq) { remoteIntertitleSkip = Mathf.Max(remoteIntertitleSkip, seq); }
+
+    static bool TitleCut(int seq) { return NetGame.IsPuppetWorld && remoteTitleEnd >= seq; }
+    static bool IntertitleCut(int seq) { return NetGame.IsPuppetWorld && (remoteTitleEnd >= seq || remoteIntertitleSkip >= seq); }
+    // aquest ordinador atura el joc pels cartells (en línia, només l'amfitrió: el món és seu)
+    bool PausesForTitle => pauseForTitle && !NetGame.IsClientOnly;
+
+    IEnumerator SyncedIntertitle(string text, float hold, int seq)
+    {
+        return Intertitle.Show(text, false, hold, () => IntertitleCut(seq),
+            () => { if (NetGame.IsHost) NetGameState.Flow(FlowKind.IntertitleSkip, seq); });
+    }
+
     IEnumerator StartWithTitle()
     {
+        int seq = titleSeq = 0;
+        bool pauses = PausesForTitle;
         bool wasPaused = Time.timeScale == 0f;
-        if (pauseForTitle) Time.timeScale = 0f;
+        if (pauses) Time.timeScale = 0f;
 
         // el cartell de pel·lícula muda del principi
-        yield return Intertitle.Show(Intertitle.Opening(), false, 2.6f);
+        yield return SyncedIntertitle(Intertitle.Opening(), 2.6f, seq);
 
         // el terra apareix des de la foscor
         ActData act = Current;
@@ -213,9 +238,10 @@ public class ActManager : MonoBehaviour
         if (cam != null) cam.backgroundColor = Color.black;
 
         yield return StartCoroutine(FadeTo(1f, tint * 0.4f));
-        yield return StartCoroutine(ShowTitle());
+        yield return StartCoroutine(ShowTitle(seq));
 
-        if (pauseForTitle && !wasPaused) Time.timeScale = 1f;
+        if (pauses && !wasPaused) Time.timeScale = 1f;
+        NetGameState.Flow(FlowKind.TitleEnd, seq); // en línia: els clients tanquen els seus cartells
     }
 
     void Reset()
@@ -354,7 +380,8 @@ public class ActManager : MonoBehaviour
     }
 
     // forcedNext: en línia, als clients, la sala que ha triat l'amfitrió
-    public IEnumerator TransitionToNextAct(int forcedNext = -1)
+    // seq: en línia, als clients, el número de la seqüència de cartells de l'amfitrió
+    public IEnumerator TransitionToNextAct(int forcedNext = -1, int seq = -1)
     {
         if (acts == null || acts.Length == 0) yield break;
 
@@ -368,10 +395,13 @@ public class ActManager : MonoBehaviour
             if (next >= currentAct) next++;
         }
         if (forcedNext >= 0) next = forcedNext;
-        else NetGameState.Flow(FlowKind.ActTransition, next); // en línia: els clients fan el mateix canvi
+        titleSeq = seq >= 0 ? seq : titleSeq + 1;
+        seq = titleSeq;
+        if (forcedNext < 0) NetGameState.Flow(FlowKind.ActTransition, next, seq); // en línia: els clients fan el mateix canvi
 
+        bool pauses = PausesForTitle;
         bool wasPaused = Time.timeScale == 0f;
-        if (pauseForTitle) Time.timeScale = 0f;
+        if (pauses) Time.timeScale = 0f;
 
         yield return StartCoroutine(FadeTo(0f, Color.black));
 
@@ -381,7 +411,7 @@ public class ActManager : MonoBehaviour
         // el cartell de pel·lícula muda: "Mentrestant, a la cuina..."
         ActData upcoming = acts[nextIndex];
         int nextHour = Overtime ? HourForWave(waveNow + 1) : 0;
-        yield return Intertitle.Show(Intertitle.ActIntro(nextIndex, upcoming != null ? upcoming.name : "", night, firstNight, nextHour));
+        yield return SyncedIntertitle(Intertitle.ActIntro(nextIndex, upcoming != null ? upcoming.name : "", night, firstNight, nextHour), 2.4f, seq);
 
         if (night) OvertimeRooms++;
         if (Overtime) skyNow = skyTarget = SkyTint(nextHour); // la sala nova ja surt amb la llum de la seva hora
@@ -394,10 +424,11 @@ public class ActManager : MonoBehaviour
 
         yield return StartCoroutine(FadeTo(1f, tint * 0.4f));
 
-        yield return StartCoroutine(ShowTitle());
+        yield return StartCoroutine(ShowTitle(seq));
 
         transitioning = false;
-        if (pauseForTitle && !wasPaused) Time.timeScale = 1f;
+        if (pauses && !wasPaused) Time.timeScale = 1f;
+        if (forcedNext < 0) NetGameState.Flow(FlowKind.TitleEnd, seq); // en línia: els clients tanquen els seus cartells
     }
 
     IEnumerator FadeTo(float targetAlpha, Color targetCamColor)
@@ -420,17 +451,19 @@ public class ActManager : MonoBehaviour
     }
 
     // el cartell de l'acte nou (ActBanner: franja fosca, "ACTE N", el nom que cau de cop i la frase)
-    IEnumerator ShowTitle()
+    IEnumerator ShowTitle(int seq)
     {
         ActData act = Current;
         if (act == null) yield break;
         if (actPanel != null) actPanel.SetActive(false);
+        if (TitleCut(seq)) yield break; // en línia: l'amfitrió ja ha acabat els cartells
+        System.Func<bool> cut = () => TitleCut(seq);
         if (Overtime)
         {
             int h = HourForWave(waveNow + 1);
-            yield return ActBanner.ActTitle("—  HORES EXTRES · " + Clock(h) + "  —", act.name, act.subtitle, titleDuration, TintOf(act), act.resourceName);
+            yield return ActBanner.ActTitle("—  HORES EXTRES · " + Clock(h) + "  —", act.name, act.subtitle, titleDuration, TintOf(act), act.resourceName, cut);
         }
-        else yield return ActBanner.ActTitle(currentAct + 1, act.name, act.subtitle, titleDuration, act.tint, act.resourceName);
+        else yield return ActBanner.ActTitle(currentAct + 1, act.name, act.subtitle, titleDuration, act.tint, act.resourceName, cut);
     }
 
     // el segell d'onada completada (o "SERVEI PERFECTE!" si no t'han tocat)

@@ -791,13 +791,13 @@ public class WaveSpawner : MonoBehaviour
     const string GhostTag = "— CAP SECRET · LES RECEPTES L'HAN DESPERTAT —";
 
     // en línia, als clients: la mateixa presentació del cap que veu l'amfitrió (-1 = el Fantasma)
-    public IEnumerator PlayBossIntroNet(int index, bool furious, string tag)
+    public IEnumerator PlayBossIntroNet(int index, bool furious, string tag, int introIndex = 0)
     {
         BossInfo info = index < 0 ? GhostInfo() : bosses != null && index < bosses.Length ? bosses[index] : null;
         if (info == null) yield break;
         if (furious) info = info.Furious();
         int actNumber = (actManager != null ? actManager.currentAct : 0) + 1;
-        yield return StartCoroutine(BossIntroScreen.Play(info, index < 0 ? info.sprite : PortraitOf(info), actNumber, currentWave, tag));
+        yield return StartCoroutine(BossIntroScreen.Play(info, index < 0 ? info.sprite : PortraitOf(info), actNumber, currentWave, tag, introIndex));
     }
 
     // en línia: la barra de vida del cap als clients, quan el cap ja té número de xarxa

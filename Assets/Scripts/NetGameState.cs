@@ -10,6 +10,7 @@ public struct GameStateMsg : NetworkMessage
     public int score, combo, maxCombo;
     public float comboLeft, scoreMul;
     public bool noShooting, bossMusic;
+    public byte difficulty; // la dificultat de la partida (la de l'amfitrió, per a tothom)
 }
 
 public enum FlowKind : byte
@@ -24,6 +25,9 @@ public enum FlowKind : byte
     Chest,          // s = títol
     BossIntroSkip,  // l'amfitrió ha saltat (una part de) la presentació del cap
     HostDeciding,   // a = 1: l'amfitrió tria si continuen en mode infinit (els clients esperen); a = 0: ja ha triat
+    IntertitleSkip, // a = seqüència de cartells: l'amfitrió ha saltat el cartell mut
+    TitleEnd,       // a = seqüència de cartells: l'amfitrió ja ha acabat els cartells (els clients tanquen els seus)
+    BossIntroEnd,   // l'amfitrió ha acabat la presentació del cap (els clients tanquen la seva, si encara hi és)
 }
 
 // client -> amfitrió: punts guanyats al client (plats, objectes)
@@ -66,6 +70,8 @@ public static class NetGameState
         HostBossMusic = false;
         boons = null;
         BossIntroScreen.ClearRemoteSkips();
+        ActManager.ClearRemoteTitles();
+        Progression.SetHostDifficulty(-1); // la de l'amfitrió torna a arribar amb el primer estat de la partida
         if (waitBanner != null) Object.Destroy(waitBanner);
         waitBanner = null;
     }
@@ -141,6 +147,7 @@ public static class NetGameState
             scoreMul = sm != null ? sm.scoreMultiplier : 1f,
             noShooting = WaveEvents.NoShooting,
             bossMusic = HostBossMusic,
+            difficulty = (byte)Progression.Difficulty,
         };
     }
 
@@ -152,7 +159,8 @@ public static class NetGameState
         GameStateMsg m = Build();
         bool same = m.wave == last.wave && m.inWave == last.inWave && m.score == last.score && m.combo == last.combo
                     && m.maxCombo == last.maxCombo && Mathf.Abs(m.scoreMul - last.scoreMul) < 0.001f
-                    && m.noShooting == last.noShooting && m.bossMusic == last.bossMusic;
+                    && m.noShooting == last.noShooting && m.bossMusic == last.bossMusic
+                    && m.difficulty == last.difficulty;
         if (same && Time.unscaledTime - lastFullSend < Keepalive) return;
         last = m;
         lastFullSend = Time.unscaledTime;
@@ -181,6 +189,7 @@ public static class NetGameState
     static void OnState(GameStateMsg m)
     {
         if (NetworkServer.active) return;
+        Progression.SetHostDifficulty(m.difficulty);
         if (ScoreManager.Instance != null) ScoreManager.Instance.ApplyNet(m.score, m.combo, m.maxCombo, m.comboLeft, m.scoreMul);
         if (WaveSpawner.Instance != null) WaveSpawner.Instance.currentWave = m.wave;
         WaveEvents.NoShooting = m.noShooting;
@@ -221,7 +230,7 @@ public static class NetGameState
                 if (act != null) act.StartCoroutine(act.ShowRoundComplete(m.a));
                 break;
             case FlowKind.ActTransition:
-                if (act != null) act.StartCoroutine(act.TransitionToNextAct(m.a));
+                if (act != null) act.StartCoroutine(act.TransitionToNextAct(m.a, m.b > 0 ? m.b : -1));
                 break;
             case FlowKind.Overtime:
                 if (ws != null) ws.endless = true;
@@ -229,7 +238,10 @@ public static class NetGameState
                 if (act != null) act.StartOvertime(m.a);
                 break;
             case FlowKind.BossIntro:
-                if (ws != null) ws.StartCoroutine(ws.PlayBossIntroNet(m.a, m.b != 0, m.s));
+                {
+                    int introIndex = BossIntroScreen.AnnounceRemote(); // per tancar-la quan l'amfitrió acabi la seva
+                    if (ws != null) ws.StartCoroutine(ws.PlayBossIntroNet(m.a, m.b != 0, m.s, introIndex));
+                }
                 break;
             case FlowKind.TrackBoss:
                 NetCombat.Run(TrackBossSoon(m.netId, m.s, (uint)m.a));
@@ -242,6 +254,15 @@ public static class NetGameState
                 break;
             case FlowKind.HostDeciding:
                 ShowWaitBanner(m.a != 0);
+                break;
+            case FlowKind.IntertitleSkip:
+                ActManager.RemoteIntertitleSkip(m.a);
+                break;
+            case FlowKind.TitleEnd:
+                ActManager.RemoteTitleEnd(m.a);
+                break;
+            case FlowKind.BossIntroEnd:
+                BossIntroScreen.EndRemote();
                 break;
         }
     }
