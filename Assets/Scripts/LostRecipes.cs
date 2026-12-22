@@ -86,6 +86,7 @@ public class RecipePickup : MonoBehaviour
     private int room;
     private float born;
     private SpriteRenderer sr;
+    private bool taken; // el jugador pot tocar-la amb més d'un col·lisionador el mateix fotograma: només un cop
 
     public static void Spawn(Vector2 pos, int room)
     {
@@ -121,7 +122,8 @@ public class RecipePickup : MonoBehaviour
     void OnTriggerEnter2D(Collider2D other)
     {
         PlayerHealth ph = other.GetComponent<PlayerHealth>();
-        if (ph == null || ph.IsDown) return; // un xef caigut no la recull (un company sí)
+        if (taken || ph == null || ph.IsDown) return; // un xef caigut no la recull (un company sí)
+        taken = true;
         LostRecipes.OnFound(room);
         NetWorld.SendEvent(NetWorld.EvRecipeFound, room); // en línia: tothom la troba
         Fx.Sparkles(transform.position, new Color(1f, 0.85f, 0.4f), 14, 1.2f);
@@ -129,7 +131,8 @@ public class RecipePickup : MonoBehaviour
         HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.4f,
             LostRecipes.All[room].name.ToUpper() + "  (" + LostRecipes.RunFound + ")", new Color(1f, 0.9f, 0.5f), 2.2f);
         if (BoonManager.Instance != null && BoonManager.Instance.xpMode)
-            BoonManager.Instance.StartCoroutine(BoonManager.Instance.OpenChest("RECEPTA PERDUDA!"));
+            BoonManager.Instance.StartCoroutine(BoonManager.Instance.OpenChest("RECEPTA PERDUDA!")); // en cooperatiu local, cada jugador el seu
+        NetGameState.Flow(FlowKind.Chest, 0, 0, "RECEPTA PERDUDA!"); // en línia, cada jugador obre el seu (dos plats)
         Destroy(gameObject);
     }
 }
