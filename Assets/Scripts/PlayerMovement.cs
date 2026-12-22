@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
@@ -193,13 +192,8 @@ public class PlayerMovement : MonoBehaviour
 
     Vector2 GetDashDirection()
     {
-        Mouse mouse = controls != null ? controls.MouseDevice : null; // el ratolí només és del jugador 1
-        if (dashTowardsMouse && cam != null && mouse != null)
-        {
-            Vector2 mouseWorld = cam.ScreenToWorldPoint(mouse.position.ReadValue());
-            Vector2 toMouse = (mouseWorld - (Vector2)transform.position).normalized;
-            if (toMouse != Vector2.zero) return toMouse;
-        }
+        // el ratolí només és del jugador 1
+        if (dashTowardsMouse && controls != null && controls.DashDirection(transform.position, cam, out Vector2 toMouse)) return toMouse;
 
         if (input != Vector2.zero) return input; // cap on es mou el jugador
         return facing;                            // si esta parat, cap on mira

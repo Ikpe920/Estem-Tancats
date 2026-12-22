@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class PlayerShooting : MonoBehaviour
 {
@@ -162,33 +161,23 @@ public class PlayerShooting : MonoBehaviour
         dir = Vector2.zero;
 
         // el jugador 1: el mateix comandament que la resta del joc; els companys, el seu
-        Gamepad pad = controls != null ? controls.Pad : GamepadInput.ActivePad;
-        if (pad != null)
+        if (PlayerControls.AimStick(controls, aimDeadZone, out Vector2 stick)) lastPadAim = stick;
+        if (PlayerControls.FireStickHeld(controls, aimDeadZone))
         {
-            Vector2 stick = pad.rightStick.ReadValue();
-            if (stick.magnitude > aimDeadZone) lastPadAim = stick.normalized;
-
-            bool trigger = pad.rightTrigger.isPressed;
-            if (stick.magnitude > aimDeadZone || trigger)
-            {
-                dir = AimAssist(lastPadAim);
-                return true;
-            }
+            dir = AimAssist(lastPadAim);
+            return true;
         }
 
         if (!IsMain) return false; // el ratolí només és del jugador 1
-        Mouse mouse = Mouse.current;
         if (DebugMode.MouseOverPanel) return false; // no disparar en clicar el quadre del mode de prova
         if (PauseMenu.SuppressMouseFire)
         {
             // el clic de "Continuar" encara està premut: esperem que el deixi anar
-            if (mouse == null || !mouse.leftButton.isPressed) PauseMenu.SuppressMouseFire = false;
+            if (!PlayerControls.FireCursorHeld(controls)) PauseMenu.SuppressMouseFire = false;
             return false;
         }
-        if (mouse != null && mouse.leftButton.isPressed && cam != null)
+        if (PlayerControls.FireCursorHeld(controls) && PlayerControls.AimCursor(controls, transform.position, cam, out dir))
         {
-            Vector2 mouseWorld = cam.ScreenToWorldPoint(mouse.position.ReadValue());
-            dir = (mouseWorld - (Vector2)transform.position).normalized;
             if (dir == Vector2.zero) dir = lastPadAim;
             return true;
         }

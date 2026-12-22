@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 using Mirror;
@@ -107,17 +106,6 @@ public class ChefAbility : MonoBehaviour
     }
     bool Ready => Time.time >= readyAt;
 
-    bool Pressed()
-    {
-        if (controls != null) return controls.AbilityPressed();
-        Keyboard kb = Keyboard.current;
-        Mouse ms = Mouse.current;
-        Gamepad pad = GamepadInput.ActivePad;
-        return (kb != null && kb.qKey.wasPressedThisFrame)
-            || (ms != null && ms.rightButton.wasPressedThisFrame)
-            || (pad != null && pad.leftShoulder.wasPressedThisFrame);
-    }
-
     void Update()
     {
         UpdateHud();
@@ -130,7 +118,7 @@ public class ChefAbility : MonoBehaviour
             pop = 1f;
             if (IsMain) AudioManager.Play("boon", 0.4f, 1.5f);
         }
-        if (!Pressed()) return;
+        if (!PlayerControls.AbilityPressed(controls)) return;
         PlayerHealth hp = GetComponent<PlayerHealth>();
         if (hp != null && hp.IsDown) return; // caigut: no pot fer servir l'habilitat fins que el revisquin
         if (!Ready)
@@ -164,14 +152,7 @@ public class ChefAbility : MonoBehaviour
         PlayerShooting s = GetComponent<PlayerShooting>();
         if (s == null) s = PlayerRef.Shooting;
         if (s != null && s.LastAim.sqrMagnitude > 0.01f) aim = s.LastAim;
-        Mouse ms = Mouse.current;
-        Camera cam = Camera.main;
-        if (IsMain && !GamepadInput.UsingGamepad && ms != null && cam != null)
-        {
-            Vector2 w = cam.ScreenToWorldPoint(ms.position.ReadValue());
-            Vector2 d = w - (Vector2)transform.position;
-            if (d.sqrMagnitude > 0.01f) aim = d;
-        }
+        if (PlayerControls.AbilityAim(controls, transform.position, Camera.main, out Vector2 d)) aim = d;
         return aim.normalized;
     }
 

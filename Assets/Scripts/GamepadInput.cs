@@ -20,7 +20,9 @@ public class GamepadInput : MonoBehaviour
     const string VibrationKey = "vibration";
 
     public static GamepadInput Instance { get; private set; }
-    public static bool UsingGamepad { get; private set; }
+    public enum ControlMode { Teclat, Comandament, Tactil }
+    public static ControlMode Mode { get; private set; } // l'últim que ha tocat el jugador 1
+    public static bool UsingGamepad => Mode == ControlMode.Comandament;
     public static event System.Action OnModeChanged; // per refrescar els textos d'ajuda
 
     // pantalles que es controlen soles amb el comandament (no hi seleccionem botons)
@@ -38,7 +40,7 @@ public class GamepadInput : MonoBehaviour
     static void Create()
     {
         if (Instance != null) return;
-        UsingGamepad = false;
+        Mode = ControlMode.Teclat;
         CustomScreens = 0;
         GameObject go = new GameObject("GamepadInput");
         DontDestroyOnLoad(go);
@@ -152,6 +154,7 @@ public class GamepadInput : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
+        Mode = ControlMode.Teclat;
         activePad = null;
         activePadLastInput = 0f;
         playStationCache.Clear();
@@ -251,13 +254,14 @@ public class GamepadInput : MonoBehaviour
         Mouse ms = Mouse.current;
         if (ms != null && (ms.delta.ReadValue().sqrMagnitude > 4f || ms.leftButton.wasPressedThisFrame || ms.rightButton.wasPressedThisFrame)) kbm = true;
 
-        if (pad && !UsingGamepad) SetMode(true);
-        else if (kbm && !pad && UsingGamepad) SetMode(false);
+        if (pad && !UsingGamepad) SetMode(ControlMode.Comandament);
+        else if (kbm && !pad && UsingGamepad) SetMode(ControlMode.Teclat);
     }
 
-    void SetMode(bool gamepad)
+    void SetMode(ControlMode mode)
     {
-        UsingGamepad = gamepad;
+        Mode = mode;
+        bool gamepad = UsingGamepad;
         Cursor.visible = !gamepad; // amb comandament, el cursor només fa nosa
         if (!gamepad && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         OnModeChanged?.Invoke();

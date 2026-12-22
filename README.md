@@ -218,7 +218,7 @@ Scripts principals:
 - `ActManager`: el canvi d'acte (fons, dificultat i clients de cada sala).
 - `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats) i la pantalla de triar-los. `NewDishes`: les especialitats noves i els plats estrella (`Evo`). `XpCoin`: les monedes d'experiència que deixen els clients.
 - `SetBonuses`: els conjunts de plats.
-- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador.
+- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador; `FontsControls`: d'on surten (teclat i ratolí, comandament).
 - `CoopLobbyScreen`, `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (la sala on s'uneix el J2, fer-lo sortir en començar la partida, i els cors, l'etiqueta i la recàrrega de l'habilitat del company). Els plats del J2 els porta un segon `BoonManager` (`BoonManager.CreateFor`).
 - `NetGame`, `EstemNetworkManager`, `NetPlayer` i `NetLobbyScreen`: el cooperatiu en línia (la porta d'entrada que fan servir els menús, el gestor de xarxa de Mirror, el xef de cada jugador a la xarxa i la sala d'espera).
 - `Enemy`: els clients. `EnemyVariants` en fa els clients especials.

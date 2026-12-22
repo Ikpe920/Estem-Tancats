@@ -2488,8 +2488,7 @@ public class BoonManager : MonoBehaviour
         UpdateXpBar();
 
         if (collectionRoot == null) return;
-        bool held = (Keyboard.current != null && Keyboard.current.tabKey.isPressed)
-                 || (GamepadInput.ActivePad != null && GamepadInput.ActivePad.selectButton.isPressed);
+        bool held = PlayerControls.DishListHeld();
         if (taken.Count == 0) held = false;
         if (collectionRoot.activeSelf != held) collectionRoot.SetActive(held);
         if (GamepadInput.UsingGamepad != lastUsingPad) { lastUsingPad = GamepadInput.UsingGamepad; RefreshCounter(); }
