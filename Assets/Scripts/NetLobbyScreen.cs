@@ -9,45 +9,63 @@ using UnityEngine.UI;
 using TMPro;
 
 // =====================================================================
-//  JUGAR EN LÍNIA: la sala d'espera (al menú principal)
+//  JUGAR EN LÍNIA: la llista de sales i la sala d'espera (al menú principal)
 // =====================================================================
-// Un jugador per ordinador, fins a 4. Un crea la partida (l'amfitrió) i els altres s'hi uneixen
-// escrivint la seva IP. Quan l'amfitrió prem COMENÇAR, tothom passa a l'escena del joc
-// (i aquesta pantalla desapareix sola amb el menú).
-// Només parla amb la xarxa a través de NetGame.
+// Un jugador per ordinador, fins a 4. Primer surten les sales de la xarxa local (RoomDiscovery):
+// se n'escull una o se'n crea una de nova amb un nom. A la sala, cada jugador tria el seu xef
+// i l'amfitrió prem COMENÇAR: tothom passa a l'escena del joc (i aquesta pantalla desapareix sola amb el menú).
+// Si la sala no surt (una VPN que no passa la difusió...), "Per IP..." permet escriure l'adreça de l'amfitrió.
+// Només parla amb la xarxa a través de NetGame i RoomDiscovery.
 public class NetLobbyScreen : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
 
     static readonly Color Panel = new Color(0.08f, 0.07f, 0.10f, 0.97f);
     static readonly Color OnlineCol = new Color(0.18f, 0.36f, 0.58f);
+    static readonly Color RowCol = new Color(0.22f, 0.20f, 0.28f);
     static readonly Color BackCol = new Color(0.30f, 0.30f, 0.35f);
     static readonly Color ErrorCol = new Color(1f, 0.55f, 0.5f);
+    static readonly Color Soft = new Color(1f, 0.9f, 0.75f);
+    const int MaxRows = 5;
 
     enum State { None, Offline, Hosting, Connecting, Connected }
+    enum OfflinePage { Browser, Create, ByIp }
 
     private MainMenu menu;
     private float born;
     private State shown = State.None;
+    private OfflinePage offlinePage = OfflinePage.Browser;
     private GameObject pendingSelect;     // el botó que es marcarà quan ja no hi hagi perill de clic doble
     private bool dirty;
     private bool fieldWasFocused;
     private float statusUntil;
     private float startLockUntil;
+    private float nextListRefresh;
     private string connectingTo = "";
 
-    // pàgines
-    private RectTransform offlinePage, hostPage, clientPage;
     private TextMeshProUGUI statusText;
-    // sense connexió
-    private Button hostBtn, joinBtn, backBtn;
+    // pàgines
+    private RectTransform browserPage, createPage, ipPage, connectingPage, lobbyPage;
+    // llista de sales
+    private readonly Button[] rowBtns = new Button[MaxRows];
+    private readonly TextMeshProUGUI[] rowLabels = new TextMeshProUGUI[MaxRows];
+    private readonly CanvasGroup[] rowGroups = new CanvasGroup[MaxRows];
+    private readonly RoomDiscovery.Room[] rowRooms = new RoomDiscovery.Room[MaxRows];
+    private TextMeshProUGUI emptyText;
+    private Button createBtn, byIpBtn, backBtn;
+    // crear sala
+    private TMP_InputField nameField;
+    private Button createOkBtn, createCancelBtn;
+    // per IP
     private TMP_InputField ipField;
-    // amfitrió
-    private TextMeshProUGUI hostIpText, hostPlayersText;
-    private Button startBtn, cancelHostBtn;
-    // client
-    private TextMeshProUGUI clientText, clientPlayersText;
-    private Button leaveBtn;
+    private Button joinBtn, ipCancelBtn;
+    // connectant
+    private TextMeshProUGUI connectingText;
+    private Button cancelConnectBtn;
+    // a la sala
+    private TextMeshProUGUI roomTitle, waitText, hostIpText;
+    private readonly TextMeshProUGUI[] slotTexts = new TextMeshProUGUI[PlayerRef.MaxPlayers];
+    private Button chefBtn, startBtn, leaveBtn;
     private TextMeshProUGUI leaveLabel;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -69,7 +87,7 @@ public class NetLobbyScreen : MonoBehaviour
     {
         IsOpen = true;
         born = Time.unscaledTime;
-        // que l'Enter que ha confirmat el xef no premi cap botó d'aquí
+        // que l'Enter que ha obert la pantalla no premi cap botó d'aquí
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
 
         GameObject canvasGo = new GameObject("CanvasEnLinia", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -90,51 +108,129 @@ public class NetLobbyScreen : MonoBehaviour
         root.offsetMin = root.offsetMax = Vector2.zero;
         bg.GetComponent<Image>().color = Panel;
 
-        TextMeshProUGUI title = Label(root, "JUGAR EN LÍNIA", 80f, new Vector2(0.5f, 0.88f), new Vector2(1600f, 110f), UIStyle.Gold, true);
+        TextMeshProUGUI title = Label(root, "JUGAR EN LÍNIA", 80f, new Vector2(0.5f, 0.9f), new Vector2(1600f, 110f), UIStyle.Gold, true);
         UIStyle.Outline(title, 0.25f);
-        Label(root, "Un jugador per ordinador, fins a 4.\nJugueu a la mateixa xarxa (o amb una VPN). Per internet, l'amfitrió ha d'obrir el port "
-              + NetGame.Port + " (UDP).", 28f, new Vector2(0.5f, 0.765f), new Vector2(1500f, 100f), new Color(1f, 0.95f, 0.88f), false);
-        statusText = Label(root, "", 30f, new Vector2(0.5f, 0.67f), new Vector2(1500f, 60f), ErrorCol, true);
+        statusText = Label(root, "", 30f, new Vector2(0.5f, 0.815f), new Vector2(1500f, 56f), ErrorCol, true);
 
-        // ---------- SENSE CONNEXIÓ ----------
-        offlinePage = Page(root, "SenseConnexio");
-        hostBtn = EndScreenUI.CreateButton(offlinePage, "CREAR PARTIDA", new Vector2(0.5f, 0.555f), new Vector2(520f, 90f), UIStyle.Green, Host);
-        Label(offlinePage, "o uneix-te a la partida d'un altre (escriu la IP de l'amfitrió):", 28f, new Vector2(0.5f, 0.445f), new Vector2(1400f, 50f), new Color(1f, 0.9f, 0.75f), false);
-        ipField = BuildField(offlinePage, new Vector2(0.44f, 0.35f), new Vector2(600f, 80f));
-        joinBtn = EndScreenUI.CreateButton(offlinePage, "UNIR-SE", new Vector2(0.68f, 0.35f), new Vector2(260f, 80f), OnlineCol, Join);
-        backBtn = EndScreenUI.CreateButton(offlinePage, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), BackCol, () => Close(true));
-        Link(hostBtn, null, null, null, joinBtn);
-        Link(joinBtn, null, null, hostBtn, backBtn);
-        Link(backBtn, null, null, joinBtn, null);
+        // ---------- LES SALES DE LA XARXA ----------
+        browserPage = Page(root, "Sales");
+        Label(browserPage, "Sales a la teva xarxa (un jugador per ordinador, fins a 4):", 30f, new Vector2(0.5f, 0.74f), new Vector2(1500f, 50f), Soft, false);
+        for (int i = 0; i < MaxRows; i++)
+        {
+            int captured = i;
+            Button b = EndScreenUI.CreateButton(browserPage, "Sala", new Vector2(0.5f, 0.655f - i * 0.08f), new Vector2(1000f, 70f), RowCol, () => JoinRow(captured));
+            rowBtns[i] = b;
+            rowLabels[i] = b.GetComponentInChildren<TextMeshProUGUI>();
+            rowLabels[i].richText = true;
+            rowLabels[i].textWrappingMode = TextWrappingModes.NoWrap;
+            rowGroups[i] = b.gameObject.AddComponent<CanvasGroup>();
+            b.gameObject.SetActive(false);
+        }
+        emptyText = Label(browserPage, "", 30f, new Vector2(0.5f, 0.5f), new Vector2(1400f, 160f), new Color(1f, 1f, 1f, 0.7f), false);
+        createBtn = EndScreenUI.CreateButton(browserPage, "CREAR SALA", new Vector2(0.3f, 0.2f), new Vector2(420f, 86f), UIStyle.Green, ShowCreate);
+        byIpBtn = EndScreenUI.CreateButton(browserPage, "Per IP...", new Vector2(0.53f, 0.2f), new Vector2(280f, 72f), OnlineCol, ShowByIp);
+        backBtn = EndScreenUI.CreateButton(browserPage, "Tornar", new Vector2(0.72f, 0.2f), new Vector2(260f, 72f), BackCol, () => Close(true));
+        Label(browserPage, "Cal ser a la mateixa xarxa (o en una VPN com ZeroTier o Radmin). Si no surt cap sala, el tallafocs ha de deixar passar\n"
+              + "els ports UDP " + NetGame.Port + " i " + NetGame.DiscoveryPort + "; també us podeu unir amb la IP de l'amfitrió.",
+              24f, new Vector2(0.5f, 0.085f), new Vector2(1700f, 80f), new Color(1f, 0.95f, 0.88f, 0.65f), false);
+        LinkRows(0);
 
-        // ---------- AMFITRIÓ ----------
-        hostPage = Page(root, "Amfitrio");
-        TextMeshProUGUI you = Label(hostPage, "Ets l'amfitrió", 46f, new Vector2(0.5f, 0.585f), new Vector2(1200f, 70f), UIStyle.Gold, true);
-        UIStyle.Outline(you, 0.2f);
-        hostIpText = Label(hostPage, "", 32f, new Vector2(0.5f, 0.475f), new Vector2(1500f, 150f), Color.white, false);
-        hostPlayersText = Label(hostPage, "", 40f, new Vector2(0.5f, 0.355f), new Vector2(800f, 60f), new Color(0.6f, 1f, 0.65f), true);
-        startBtn = EndScreenUI.CreateButton(hostPage, "COMENÇAR", new Vector2(0.5f, 0.24f), new Vector2(420f, 90f), UIStyle.Green, StartGame);
-        cancelHostBtn = EndScreenUI.CreateButton(hostPage, "Cancel·lar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), BackCol, Leave);
-        Link(startBtn, null, null, null, cancelHostBtn);
-        Link(cancelHostBtn, null, null, startBtn, null);
+        // ---------- CREAR SALA ----------
+        createPage = Page(root, "CrearSala");
+        Label(createPage, "Posa un nom a la sala (el veuran els altres):", 34f, new Vector2(0.5f, 0.62f), new Vector2(1400f, 60f), Soft, false);
+        nameField = BuildField(createPage, new Vector2(0.5f, 0.51f), new Vector2(720f, 86f), "Nom de la sala", RoomDiscovery.MaxNameLength, CreateRoom);
+        createOkBtn = EndScreenUI.CreateButton(createPage, "CREAR", new Vector2(0.41f, 0.36f), new Vector2(320f, 86f), UIStyle.Green, CreateRoom);
+        createCancelBtn = EndScreenUI.CreateButton(createPage, "Cancel·lar", new Vector2(0.59f, 0.36f), new Vector2(300f, 72f), BackCol, ShowBrowser);
+        Link(createOkBtn, null, createCancelBtn, null, null);
+        Link(createCancelBtn, createOkBtn, null, null, null);
 
-        // ---------- CLIENT ----------
-        clientPage = Page(root, "Client");
-        clientText = Label(clientPage, "", 40f, new Vector2(0.5f, 0.5f), new Vector2(1500f, 120f), Color.white, true);
-        clientPlayersText = Label(clientPage, "", 40f, new Vector2(0.5f, 0.38f), new Vector2(800f, 60f), new Color(0.6f, 1f, 0.65f), true);
-        leaveBtn = EndScreenUI.CreateButton(clientPage, "Cancel·lar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), BackCol, Leave);
+        // ---------- PER IP ----------
+        ipPage = Page(root, "PerIP");
+        Label(ipPage, "Escriu la IP de l'amfitrió (la veu a la seva sala):", 34f, new Vector2(0.5f, 0.62f), new Vector2(1400f, 60f), Soft, false);
+        ipField = BuildField(ipPage, new Vector2(0.5f, 0.51f), new Vector2(720f, 86f), "IP de l'amfitrió (p. ex. 192.168.1.20)", 64, Join);
+        joinBtn = EndScreenUI.CreateButton(ipPage, "UNIR-SE", new Vector2(0.41f, 0.36f), new Vector2(320f, 86f), OnlineCol, Join);
+        ipCancelBtn = EndScreenUI.CreateButton(ipPage, "Cancel·lar", new Vector2(0.59f, 0.36f), new Vector2(300f, 72f), BackCol, ShowBrowser);
+        Link(joinBtn, null, ipCancelBtn, null, null);
+        Link(ipCancelBtn, joinBtn, null, null, null);
+
+        // ---------- CONNECTANT ----------
+        connectingPage = Page(root, "Connectant");
+        connectingText = Label(connectingPage, "", 40f, new Vector2(0.5f, 0.5f), new Vector2(1500f, 120f), Color.white, true);
+        cancelConnectBtn = EndScreenUI.CreateButton(connectingPage, "Cancel·lar", new Vector2(0.5f, 0.2f), new Vector2(300f, 72f), BackCol, Leave);
+        Link(cancelConnectBtn, null, null, null, null);
+
+        // ---------- A LA SALA ----------
+        lobbyPage = Page(root, "Sala");
+        roomTitle = Label(lobbyPage, "", 50f, new Vector2(0.5f, 0.74f), new Vector2(1500f, 70f), UIStyle.Gold, true);
+        UIStyle.Outline(roomTitle, 0.2f);
+        for (int i = 0; i < slotTexts.Length; i++)
+        {
+            Vector2 at = new Vector2(0.5f, 0.645f - i * 0.07f);
+            UIStyle.Panel(lobbyPage, "FonsJugador", at, at, new Vector2(-480f, -32f), new Vector2(480f, 32f));
+            slotTexts[i] = Label(lobbyPage, "", 34f, at, new Vector2(920f, 60f), Color.white, false);
+            slotTexts[i].richText = true;
+        }
+        chefBtn = EndScreenUI.CreateButton(lobbyPage, "Canviar de xef", new Vector2(0.5f, 0.325f), new Vector2(380f, 72f), OnlineCol, PickChef);
+        startBtn = EndScreenUI.CreateButton(lobbyPage, "COMENÇAR", new Vector2(0.5f, 0.225f), new Vector2(420f, 86f), UIStyle.Green, StartGame);
+        waitText = Label(lobbyPage, "", 32f, new Vector2(0.5f, 0.225f), new Vector2(1400f, 60f), new Color(0.6f, 1f, 0.65f), true);
+        hostIpText = Label(lobbyPage, "", 24f, new Vector2(0.5f, 0.15f), new Vector2(1600f, 40f), new Color(1f, 0.95f, 0.88f, 0.7f), false);
+        leaveBtn = EndScreenUI.CreateButton(lobbyPage, "Sortir", new Vector2(0.5f, 0.075f), new Vector2(300f, 72f), BackCol, Leave);
         leaveLabel = leaveBtn.GetComponentInChildren<TextMeshProUGUI>();
-        Link(leaveBtn, null, null, null, null);
 
         Refresh();
     }
 
     // ---------- ACCIONS ----------
 
-    void Host()
+    void ShowBrowser() { SetOfflinePage(OfflinePage.Browser); }
+
+    void ShowCreate()
     {
+        string n = NetGame.LastRoomName;
+        if (string.IsNullOrEmpty(n)) n = "Sala de cuina " + UnityEngine.Random.Range(10, 100);
+        nameField.text = RoomDiscovery.CleanName(n);
+        SetOfflinePage(OfflinePage.Create);
+    }
+
+    void ShowByIp()
+    {
+        if (string.IsNullOrEmpty(ipField.text)) ipField.text = NetGame.LastAddress;
+        SetOfflinePage(OfflinePage.ByIp);
+    }
+
+    void SetOfflinePage(OfflinePage p)
+    {
+        offlinePage = p;
         ClearStatus();
-        NetGame.Host();
+        shown = State.None; // es torna a muntar la pàgina
+        Refresh();
+    }
+
+    void CreateRoom()
+    {
+        if (NetGame.Active) return;
+        string n = RoomDiscovery.CleanName(nameField != null ? nameField.text : "");
+        if (n.Length == 0)
+        {
+            Status("Posa un nom a la sala");
+            return;
+        }
+        ClearStatus();
+        RoomDiscovery.StopBrowsing();
+        NetGame.Host(n);
+        Refresh();
+    }
+
+    void JoinRow(int i)
+    {
+        if (NetGame.Active || i < 0 || i >= MaxRows || rowRooms[i] == null) return;
+        RoomDiscovery.Room r = rowRooms[i];
+        if (r.inGame) { Status("Aquesta partida ja ha començat"); return; }
+        if (r.Full) { Status("Aquesta sala és plena"); return; }
+        connectingTo = r.name;
+        ClearStatus();
+        RoomDiscovery.StopBrowsing();
+        NetGame.JoinRoom(r.address, r.name);
         Refresh();
     }
 
@@ -145,8 +241,23 @@ public class NetLobbyScreen : MonoBehaviour
         if (ip.Length == 0) ip = "localhost";
         connectingTo = ip;
         ClearStatus();
+        RoomDiscovery.StopBrowsing();
         NetGame.Join(ip);
         Refresh();
+    }
+
+    void PickChef()
+    {
+        if (ChefSelectScreen.IsOpen) return;
+        GameObject back = chefBtn.gameObject;
+        ChefSelectScreen.Open(() =>
+        {
+            NetGame.SendChef();
+            if (this != null) { pendingSelect = back; dirty = true; }
+        }, () =>
+        {
+            if (this != null) pendingSelect = back;
+        }, "Triar");
     }
 
     void StartGame()
@@ -160,6 +271,7 @@ public class NetLobbyScreen : MonoBehaviour
     {
         AudioManager.Play("ui_back");
         NetGame.Leave();
+        offlinePage = OfflinePage.Browser;
         Refresh();
     }
 
@@ -168,7 +280,7 @@ public class NetLobbyScreen : MonoBehaviour
     static State Current()
     {
         if (NetGame.IsHost) return State.Hosting;
-        if (NetGame.IsClientOnly) return NetGame.Connected ? State.Connected : State.Connecting;
+        if (NetGame.IsClientOnly) return NetGame.Connected && NetGame.MySlot >= 0 ? State.Connected : State.Connecting;
         return State.Offline;
     }
 
@@ -179,48 +291,144 @@ public class NetLobbyScreen : MonoBehaviour
         if (s != shown)
         {
             shown = s;
-            offlinePage.gameObject.SetActive(s == State.Offline);
-            hostPage.gameObject.SetActive(s == State.Hosting);
-            clientPage.gameObject.SetActive(s == State.Connecting || s == State.Connected);
+            bool offline = s == State.Offline;
+            browserPage.gameObject.SetActive(offline && offlinePage == OfflinePage.Browser);
+            createPage.gameObject.SetActive(offline && offlinePage == OfflinePage.Create);
+            ipPage.gameObject.SetActive(offline && offlinePage == OfflinePage.ByIp);
+            connectingPage.gameObject.SetActive(s == State.Connecting);
+            lobbyPage.gameObject.SetActive(s == State.Hosting || s == State.Connected);
+
+            // només es busquen sales mentre es mira la llista
+            if (offline && offlinePage == OfflinePage.Browser)
+            {
+                if (!RoomDiscovery.Browsing) RoomDiscovery.Browse();
+                nextListRefresh = 0f;
+            }
+            else RoomDiscovery.StopBrowsing();
+
             switch (s)
             {
                 case State.Offline:
-                    if (ipField != null && string.IsNullOrEmpty(ipField.text)) ipField.text = NetGame.LastAddress;
-                    pendingSelect = hostBtn.gameObject;
+                    if (offlinePage == OfflinePage.Browser) pendingSelect = createBtn.gameObject;
+                    else if (offlinePage == OfflinePage.Create) pendingSelect = createOkBtn.gameObject;
+                    else pendingSelect = joinBtn.gameObject;
                     break;
                 case State.Hosting:
-                    hostIpText.text = HostIpLine();
+                case State.Connected:
+                    bool host = s == State.Hosting;
+                    startBtn.gameObject.SetActive(host);
+                    waitText.gameObject.SetActive(!host);
+                    hostIpText.text = host ? HostIpLine() : "";
+                    leaveLabel.text = host ? "Tancar la sala" : "Sortir";
                     startLockUntil = 0f;
-                    pendingSelect = startBtn.gameObject;
+                    if (host)
+                    {
+                        Link(chefBtn, null, null, null, startBtn);
+                        Link(startBtn, null, null, chefBtn, leaveBtn);
+                        Link(leaveBtn, null, null, startBtn, null);
+                        pendingSelect = startBtn.gameObject;
+                    }
+                    else
+                    {
+                        Link(chefBtn, null, null, null, leaveBtn);
+                        Link(leaveBtn, null, null, chefBtn, null);
+                        pendingSelect = chefBtn.gameObject;
+                    }
+                    ClearStatus();
                     break;
                 case State.Connecting:
-                    leaveLabel.text = "Cancel·lar";
-                    pendingSelect = leaveBtn.gameObject;
-                    break;
-                case State.Connected:
-                    leaveLabel.text = "Sortir";
-                    pendingSelect = leaveBtn.gameObject;
-                    ClearStatus();
+                    pendingSelect = cancelConnectBtn.gameObject;
                     break;
             }
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
 
-        string players = "Jugadors: " + Mathf.Max(1, NetGame.PlayerCount) + "/4";
-        if (s == State.Hosting) SetText(hostPlayersText, players);
         if (s == State.Connecting)
+            SetText(connectingText, "Entrant a " + (string.IsNullOrEmpty(connectingTo) ? "la sala" : connectingTo) + "...");
+        else if (s == State.Hosting || s == State.Connected)
+            RefreshLobby(s == State.Hosting);
+    }
+
+    void RefreshLobby(bool host)
+    {
+        string room = string.IsNullOrEmpty(NetGame.RoomName) ? "Sala" : NetGame.RoomName;
+        SetText(roomTitle, room);
+        int me = NetGame.MySlot;
+        for (int i = 0; i < slotTexts.Length; i++)
         {
-            SetText(clientText, "Connectant a " + connectingTo + "...");
-            SetText(clientPlayersText, "");
+            int chef = NetGame.ChefOfSlot(i);
+            string who = PlayerControls.LabelFor(i) + (i == 0 ? " · Amfitrió" : "");
+            string line;
+            if (chef < 0) line = "<color=#FFFFFF66>" + who + " · lloc lliure</color>";
+            else
+            {
+                string chefName = chef < ChefRoster.All.Length ? ChefRoster.All[chef].name : "?";
+                line = "<color=#" + ColorUtility.ToHtmlStringRGB(PlayerControls.LabelColorFor(i)) + "><b>" + who + "</b></color>   ·   " + chefName
+                     + (i == me ? "   <color=#FFCC4D>(tu)</color>" : "");
+            }
+            SetText(slotTexts[i], line);
         }
-        else if (s == State.Connected)
+        if (!host)
+            SetText(waitText, "Esperant que l'amfitrió comenci...  (" + Mathf.Max(1, NetGame.PlayerCount) + "/" + PlayerRef.MaxPlayers + ")");
+    }
+
+    // la llista de sales (cada mig segon; les sales responen cada segon)
+    void RefreshRooms()
+    {
+        List<RoomDiscovery.Room> rooms = RoomDiscovery.Rooms;
+        // primer les que s'hi pot entrar, després per nom
+        rooms.Sort((a, b) => a.Joinable != b.Joinable ? (a.Joinable ? -1 : 1) : string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
+        int n = Mathf.Min(rooms.Count, MaxRows);
+        GameObject sel = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        bool changedCount = false;
+        for (int i = 0; i < MaxRows; i++)
         {
-            SetText(clientText, "Connectat! Esperant que l'amfitrió comenci...");
-            SetText(clientPlayersText, players);
+            bool on = i < n;
+            rowRooms[i] = on ? rooms[i] : null;
+            if (rowBtns[i].gameObject.activeSelf != on) { rowBtns[i].gameObject.SetActive(on); changedCount = true; }
+            if (!on) continue;
+            RoomDiscovery.Room r = rooms[i];
+            string state = r.inGame ? "En partida" : r.Full ? "Plena" : r.players + "/" + r.maxPlayers + " jugadors";
+            SetText(rowLabels[i], "<b>" + r.name + "</b>   ·   " + state);
+            rowGroups[i].alpha = r.Joinable ? 1f : 0.45f;
         }
+        if (changedCount)
+        {
+            LinkRows(n);
+            // la sala marcada ha desaparegut: es marca CREAR SALA
+            if (sel != null && !sel.activeInHierarchy && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(createBtn.gameObject);
+        }
+
+        string empty = "";
+        if (n == 0)
+        {
+            int dots = 1 + (int)(Time.unscaledTime * 2f) % 3;
+            empty = RoomDiscovery.SupportedOnThisPlatform
+                ? "Buscant sales" + new string('.', dots) + "\n<size=80%>Encara no n'hi ha cap: crea'n una, o espera que algú la creï.</size>"
+                : "En aquesta plataforma no es poden buscar sales: uneix-te per IP.";
+        }
+        SetText(emptyText, empty);
+    }
+
+    // la navegació amb el comandament: les sales en columna i els botons a sota
+    void LinkRows(int n)
+    {
+        Button last = n > 0 ? rowBtns[n - 1] : null;
+        for (int i = 0; i < n; i++)
+            Link(rowBtns[i], null, null, i > 0 ? rowBtns[i - 1] : null, i < n - 1 ? rowBtns[i + 1] : createBtn);
+        Link(createBtn, null, byIpBtn, last, null);
+        Link(byIpBtn, createBtn, backBtn, last, null);
+        Link(backBtn, byIpBtn, null, last, null);
     }
 
     static void SetText(TextMeshProUGUI t, string s) { if (t != null && t.text != s) t.text = s; }
+
+    void Status(string msg)
+    {
+        statusText.text = msg;
+        statusUntil = Time.unscaledTime + 4f;
+        AudioManager.Play("ui_back");
+    }
 
     void ClearStatus()
     {
@@ -228,7 +436,7 @@ public class NetLobbyScreen : MonoBehaviour
         if (statusText != null) statusText.text = "";
     }
 
-    // la IP (o les IP) d'aquest ordinador a la xarxa local, per dir-la als altres
+    // la IP (o les IP) d'aquest ordinador, per si algú no veu la sala a la llista
     static string HostIpLine()
     {
         List<string> ips = new List<string>();
@@ -243,11 +451,9 @@ public class NetLobbyScreen : MonoBehaviour
         }
         catch (Exception e) { Debug.LogWarning("No s'ha pogut saber la IP local: " + e.Message); }
 
-        if (ips.Count == 0)
-            return "No s'ha pogut saber la teva IP: mira-la a la configuració de xarxa (a Windows, amb ipconfig).\n"
-                 + "<size=80%>Per provar-ho al mateix ordinador, l'altre pot escriure localhost.</size>";
-        return "Els altres jugadors han d'escriure aquesta IP:\n<size=130%><b><color=#FFCC4D>" + string.Join("   ·   ", ips) + "</color></b></size>\n"
-             + "<size=80%>(al mateix ordinador, localhost)</size>";
+        string adv = RoomDiscovery.Advertising ? "" : "No s'ha pogut anunciar la sala a la xarxa.  ";
+        if (ips.Count == 0) return adv + "Per unir-se per IP: mira la teva IP a la configuració de xarxa (al mateix ordinador, localhost).";
+        return adv + "Per unir-se per IP: <b><color=#FFCC4D>" + string.Join("   ·   ", ips) + "</color></b>";
     }
 
     // ---------- CADA FOTOGRAMA ----------
@@ -256,7 +462,13 @@ public class NetLobbyScreen : MonoBehaviour
     {
         // l'estat pot canviar sense avís (p. ex. de "connectant" a "connectat")
         if (dirty || Current() != shown) Refresh();
-        else if (shown == State.Hosting || shown == State.Connected) Refresh(); // el nombre de jugadors
+        else if (shown == State.Hosting || shown == State.Connected) Refresh(); // jugadors i xefs
+
+        if (shown == State.Offline && offlinePage == OfflinePage.Browser && Time.unscaledTime >= nextListRefresh)
+        {
+            nextListRefresh = Time.unscaledTime + 0.5f;
+            RefreshRooms();
+        }
 
         // errors i avisos de la xarxa (p. ex. no s'ha pogut connectar)
         if (!string.IsNullOrEmpty(NetGame.StatusMessage))
@@ -270,7 +482,10 @@ public class NetLobbyScreen : MonoBehaviour
         // el botó COMENÇAR es torna a poder prémer si no ha passat res
         if (startBtn != null) startBtn.interactable = Time.unscaledTime >= startLockUntil;
 
-        bool fieldFocused = ipField != null && ipField.isFocused;
+        // amb la tria de xef oberta a sobre, les tecles són seves
+        if (ChefSelectScreen.IsOpen) { fieldWasFocused = false; return; }
+
+        bool fieldFocused = (ipField != null && ipField.isFocused) || (nameField != null && nameField.isFocused);
         bool early = Time.unscaledTime - born < 0.2f; // la mateixa tecla que ha obert la pantalla no hi fa res
 
         if (!early && pendingSelect != null)
@@ -286,8 +501,9 @@ public class NetLobbyScreen : MonoBehaviour
             bool east = GamepadInput.ActivePad != null && GamepadInput.ActivePad.buttonEast.wasPressedThisFrame;
             if (esc && (fieldFocused || fieldWasFocused))
             {
-                // Esc dins del camp de la IP només en surt
+                // Esc dins d'un camp de text només en surt
                 if (ipField != null) ipField.DeactivateInputField();
+                if (nameField != null) nameField.DeactivateInputField();
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 fieldFocused = false;
             }
@@ -299,22 +515,25 @@ public class NetLobbyScreen : MonoBehaviour
     // Esc / B: segons l'estat, tornar, cancel·lar o sortir
     void Back()
     {
-        switch (Current())
-        {
-            case State.Offline: Close(true); break;
-            default: Leave(); break;
-        }
+        if (Current() != State.Offline) { Leave(); return; }
+        if (offlinePage != OfflinePage.Browser) { AudioManager.Play("ui_back"); ShowBrowser(); }
+        else Close(true);
     }
 
     void Close(bool backToModes)
     {
         if (backToModes) AudioManager.Play("ui_back");
         IsOpen = false;
+        RoomDiscovery.StopBrowsing();
         Destroy(gameObject);
         if (backToModes && menu != null) ModeSelectScreen.Open(menu);
     }
 
-    void OnDestroy() { IsOpen = false; }
+    void OnDestroy()
+    {
+        IsOpen = false;
+        RoomDiscovery.StopBrowsing(); // (l'anunci de l'amfitrió, en canvi, continua: és del gestor de xarxa)
+    }
 
     // ---------- CONSTRUCCIÓ ----------
 
@@ -346,10 +565,10 @@ public class NetLobbyScreen : MonoBehaviour
         b.navigation = n;
     }
 
-    // el camp per escriure la IP (es fa amb el teclat; el comandament no hi entra)
-    TMP_InputField BuildField(RectTransform parent, Vector2 anchor, Vector2 size)
+    // un camp de text (es fa amb el teclat; el comandament no hi entra, però ja ve omplert)
+    static TMP_InputField BuildField(RectTransform parent, Vector2 anchor, Vector2 size, string placeholder, int limit, Action submit)
     {
-        GameObject go = new GameObject("CampIP", typeof(RectTransform));
+        GameObject go = new GameObject("Camp", typeof(RectTransform));
         go.SetActive(false); // el TMP_InputField s'ha de preparar abans d'activar-se (si no, no surt el cursor)
         RectTransform rt = go.GetComponent<RectTransform>();
         rt.SetParent(parent, false);
@@ -369,7 +588,7 @@ public class NetLobbyScreen : MonoBehaviour
         art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one;
         art.offsetMin = new Vector2(22f, 8f); art.offsetMax = new Vector2(-22f, -8f);
 
-        TextMeshProUGUI ph = FieldText(art, "Placeholder", "IP de l'amfitrió (p. ex. 192.168.1.20)", 28f, new Color(1f, 1f, 1f, 0.4f));
+        TextMeshProUGUI ph = FieldText(art, "Placeholder", placeholder, 28f, new Color(1f, 1f, 1f, 0.4f));
         ph.fontStyle = FontStyles.Italic;
         TextMeshProUGUI tx = FieldText(art, "Text", "", 34f, Color.white);
 
@@ -380,7 +599,7 @@ public class NetLobbyScreen : MonoBehaviour
         f.placeholder = ph;
         f.contentType = TMP_InputField.ContentType.Standard;
         f.lineType = TMP_InputField.LineType.SingleLine;
-        f.characterLimit = 64;
+        f.characterLimit = limit;
         f.richText = false;
         f.customCaretColor = true;
         f.caretColor = UIStyle.Gold;
@@ -394,10 +613,9 @@ public class NetLobbyScreen : MonoBehaviour
         f.colors = cb;
         // fora de la navegació amb el comandament (cal el teclat per escriure)
         f.navigation = new Navigation { mode = Navigation.Mode.None };
-        // Enter dins del camp = unir-se
-        f.onSubmit.AddListener(_ => Join());
+        // Enter dins del camp = el botó principal de la pàgina
+        f.onSubmit.AddListener(_ => submit());
 
-        // s'activa de debò quan es mostra la pàgina (i llavors s'hi posa l'última IP)
         go.SetActive(true);
         return f;
     }

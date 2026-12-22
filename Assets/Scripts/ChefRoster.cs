@@ -173,6 +173,11 @@ public static class ChefRoster
         PowerUps.ApplyToPlayer(m, s, h); // les millores del Rebost
 
         // en FÀCIL, un cor més
-        if (h != null && Progression.ExtraHearts > 0) h.SetMaxLives(h.maxLives + Progression.ExtraHearts);
+        Progression.AppliedExtraHearts = 0;
+        if (h != null && Progression.ExtraHearts > 0)
+        {
+            h.SetMaxLives(h.maxLives + Progression.ExtraHearts);
+            Progression.AppliedExtraHearts = Progression.ExtraHearts;
+        }
     }
 }

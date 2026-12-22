@@ -45,9 +45,9 @@ public class ActBanner : MonoBehaviour
 
     // ---------- ACTE NOU ----------
 
-    public static IEnumerator ActTitle(int actNumber, string name, string subtitle, float hold, Color tint, string room = null)
+    public static IEnumerator ActTitle(int actNumber, string name, string subtitle, float hold, Color tint, string room = null, System.Func<bool> cut = null)
     {
-        return ActTitle("—  ACTE " + actNumber + "  —", name, subtitle, hold, tint, room);
+        return ActTitle("—  ACTE " + actNumber + "  —", name, subtitle, hold, tint, room, cut);
     }
 
     // el títol de la "pel·lícula" de cada sala (el cartell que surt al costat del nom)
@@ -68,7 +68,8 @@ public class ActBanner : MonoBehaviour
     }
 
     // el mateix cartell amb una etiqueta qualsevol a dalt (per exemple, "HORES EXTRES · 03:00")
-    public static IEnumerator ActTitle(string header, string name, string subtitle, float hold, Color tint, string room = null)
+    // cut: en línia, als clients, l'amfitrió ja ha tancat el cartell (marxa de seguida)
+    public static IEnumerator ActTitle(string header, string name, string subtitle, float hold, Color tint, string room = null, System.Func<bool> cut = null)
     {
         ActBanner b = Create(240);
         RectTransform root = b.canvasRt;
@@ -116,6 +117,7 @@ public class ActBanner : MonoBehaviour
         float total = 0.5f + hold + 0.45f;
         for (float t = 0f; t < total; t += Time.unscaledDeltaTime) // el joc pot estar aturat
         {
+            if (cut != null && t < total - 0.45f && cut()) t = total - 0.45f;
             float kin = Ease(Mathf.Clamp01(t / 0.4f));
             float kout = Mathf.Clamp01((t - (total - 0.45f)) / 0.45f);
             band.anchoredPosition = new Vector2(-2200f * (1f - kin) + 2200f * kout * kout, 0f);

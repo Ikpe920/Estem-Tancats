@@ -154,7 +154,7 @@ public class PlayerMovement : MonoBehaviour
     void UpdateDash()
     {
         // amb el joc pausat no es guarda cap dash (ni se'n queda cap de guardat)
-        if (Time.timeScale == 0f) dashBufferedUntil = 0f;
+        if (Time.timeScale == 0f || (NetGame.Active && (PauseMenu.IsOpen || GamepadInput.CustomScreens > 0))) dashBufferedUntil = 0f;
         else if (DashPressed()) dashBufferedUntil = Time.time + DashBuffer;
 
         if (isDashing)

@@ -87,8 +87,15 @@ public class Intertitle : MonoBehaviour
 
     public static IEnumerator Show(string text, bool fin = false, float hold = 2.4f)
     {
+        return Show(text, fin, hold, null, null);
+    }
+
+    // cut: en línia, als clients, l'amfitrió ja l'ha tancat (surt de seguida);
+    // onSkip: aquest jugador l'ha saltat (a l'amfitrió, s'avisa els clients)
+    public static IEnumerator Show(string text, bool fin, float hold, System.Func<bool> cut, System.Action onSkip)
+    {
         Intertitle it = Create(text, fin, hold);
-        yield return it.Run();
+        yield return it.Run(cut, onSkip);
         if (it != null) Destroy(it.gameObject);
     }
 
@@ -104,7 +111,7 @@ public class Intertitle : MonoBehaviour
         Destroy(gameObject);
     }
 
-    IEnumerator Run()
+    IEnumerator Run(System.Func<bool> cut = null, System.Action onSkip = null)
     {
         GamepadInput.CustomScreens++;
         float total = FadeIn + hold + FadeOut;
@@ -116,6 +123,12 @@ public class Intertitle : MonoBehaviour
             if (!leaving && t > FadeIn + 0.3f && t < FadeIn + hold && SkipPressed())
             {
                 t = FadeIn + hold; // salta directament a la sortida
+                leaving = true;
+                onSkip?.Invoke();
+            }
+            if (!leaving && cut != null && cut())
+            {
+                t = Mathf.Max(t, FadeIn + hold); // l'amfitrió ja l'ha tancat
                 leaving = true;
             }
             float a = t < FadeIn ? t / FadeIn : t > FadeIn + hold ? 1f - (t - FadeIn - hold) / FadeOut : 1f;

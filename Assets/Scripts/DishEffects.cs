@@ -180,6 +180,7 @@ public class PanelletsRing : MonoBehaviour
             GameObject prefab = shooting.projectilePrefabs[Random.Range(0, shooting.projectilePrefabs.Length)];
             Projectile p = Projectile.Get(prefab, (Vector2)transform.position + dir * 0.6f, Quaternion.Euler(0f, 0f, a));
             if (p == null) continue;
+            p.owner = shooting.transform; // de qui és (en cooperatiu local, els plats i l'àrea del xef que l'ha llançat)
             p.damage += shooting.damage - 1;
             if (panellet == null) panellet = Resources.Load<Sprite>("Projectiles/Panellet");
             p.SetSprite(panellet); // un panellet de debò (Tools/SpriteGen/dish_fx.py)

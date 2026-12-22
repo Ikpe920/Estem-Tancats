@@ -183,6 +183,7 @@ public class OptionsScreen : MonoBehaviour
         fullscreenButton = ToggleRow(p, "Pantalla completa", y, () => { Screen.fullScreen = !Screen.fullScreen; Invoke(nameof(RefreshAll), 0.1f); }); y -= dy;
         difficultyButton = ToggleRow(p, "Dificultat", y, () =>
         {
+            if (Progression.DifficultyLockedByHost) { AudioManager.Play("ui_back"); return; } // en línia, la tria l'amfitrió
             Progression.Difficulty = (Difficulty)(((int)Progression.Difficulty + 1) % 3);
             RefreshAll();
         }); y -= dy;
@@ -249,7 +250,10 @@ public class OptionsScreen : MonoBehaviour
         SetText(filmButton, FilmFilter.Enabled ? "Sí" : "No");
         SetText(vibrationButton, GamepadInput.UsingGamepad && !GamepadInput.CanRumble ? "No disponible" : (GamepadInput.Vibration ? "Sí" : "No"));
         SetText(fullscreenButton, Screen.fullScreen ? "Sí" : "No");
-        SetText(difficultyButton, Progression.DifficultyName(Progression.Difficulty));
+        SetText(difficultyButton, Progression.DifficultyLockedByHost
+            ? Progression.DifficultyName(Progression.Difficulty) + " · La tria l'amfitrió"
+            : Progression.DifficultyName(Progression.Difficulty));
+        if (difficultyButton != null) difficultyButton.interactable = !Progression.DifficultyLockedByHost;
         SetText(tutorialButton, TutorialHints.Done ? "Ja vist (tornar-lo a veure)" : "Activat");
         SetText(shakeButton, Accessibility.ShakeLevel == 0 ? "Normal" : Accessibility.ShakeLevel == 1 ? "La meitat" : "Cap");
         SetText(flashButton, Accessibility.Flashes ? "Sí" : "Suaus");

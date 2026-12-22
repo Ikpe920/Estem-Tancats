@@ -85,10 +85,14 @@ public class BossIntroScreen : MonoBehaviour
     }
 
     // la presentació sencera; acaba quan el combat ha de començar
-    public static IEnumerator Play(BossInfo info, Sprite sprite, int act, int wave, string tagLine = null)
+    // netIndex: en línia, als clients, el número de la presentació (per tancar-la quan l'amfitrió acabi la seva)
+    public static IEnumerator Play(BossInfo info, Sprite sprite, int act, int wave, string tagLine = null, int netIndex = 0)
     {
-        while (PauseMenu.IsOpen) yield return null; // primer es tanca el menú de pausa (si no, es barregen)
+        // primer es tanca el menú de pausa (si no, es barregen); en línia, als clients, no s'espera
+        // (el menú de pausa no atura res i la presentació ha d'anar al pas de la de l'amfitrió)
+        while (PauseMenu.IsOpen && !NetGame.IsPuppetWorld) yield return null;
         BossIntroScreen s = new GameObject("PresentacioCap").AddComponent<BossIntroScreen>();
+        s.netIndex = netIndex;
         s.Build(info, sprite, act, wave, tagLine);
         yield return s.Run();
         Destroy(s.gameObject);
@@ -156,6 +160,8 @@ public class BossIntroScreen : MonoBehaviour
 
         GamepadInput.CustomScreens = Mathf.Max(0, GamepadInput.CustomScreens - 1);
         if (!wasPaused) Time.timeScale = 1f;
+        // en línia: l'amfitrió ja torna al combat; els clients que encara la vegin la tanquen
+        if (!NetGame.IsPuppetWorld) NetGameState.Flow(FlowKind.BossIntroEnd);
     }
 
     private string jingle;
@@ -223,15 +229,21 @@ public class BossIntroScreen : MonoBehaviour
     }
 
     // en línia: la presentació la salta l'amfitrió (així tothom torna al combat alhora)
-    static int remoteSkips;
+    // i quan l'amfitrió l'acaba, els clients tanquen la seva (encara que l'hagin començat més tard)
+    static int remoteSkips, remoteIntros, remoteEnds;
+    private int netIndex;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    public static void ClearRemoteSkips() { remoteSkips = 0; }
+    public static void ClearRemoteSkips() { remoteSkips = remoteIntros = remoteEnds = 0; }
     public static void SkipRemote() { remoteSkips++; }
+    public static int AnnounceRemote() { return ++remoteIntros; }
+    // els salts que quedin eren d'aquesta presentació: no han de saltar la següent
+    public static void EndRemote() { remoteEnds++; remoteSkips = 0; }
 
     bool SkipPressed()
     {
         if (NetGame.IsPuppetWorld)
         {
+            if (netIndex > 0 && remoteEnds >= netIndex) return true; // l'amfitrió ja l'ha acabada
             if (remoteSkips <= 0) return false;
             remoteSkips--;
             return true;

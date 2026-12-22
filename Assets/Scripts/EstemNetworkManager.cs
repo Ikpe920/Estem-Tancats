@@ -11,6 +11,16 @@ public struct LobbyInfoMessage : NetworkMessage
     public bool started;
     public int leftSlot;    // el jugador que acaba de marxar (-1 = cap)
     public Vector2 leftPos; // on era el seu xef (per a l'avís)
+    public string roomName; // el nom de la sala
+    public int you;         // el número de jugador de qui el rep
+    public int chef0, chef1, chef2, chef3; // el xef de cada lloc (-1 = buit)
+}
+
+// un jugador de la sala ha triat xef (client -> amfitrió)
+public struct LobbyChefMessage : NetworkMessage
+{
+    public int chef;
+    public int outfit;
 }
 
 // =====================================================================
@@ -32,6 +42,11 @@ public class EstemNetworkManager : NetworkManager
     // servidor: el número de jugador (0..3) de cada connexió; l'amfitrió és el 0
     static readonly Dictionary<int, int> slots = new Dictionary<int, int>();
     static string currentScene = "";
+    // el xef (i el vestit) de cada lloc de la sala: al servidor, els de veritat; als clients, els que diu l'amfitrió
+    static readonly int[] chefs = { -1, -1, -1, -1 };
+    static readonly int[] outfits = new int[4];
+    // client: el nostre número de jugador (-1 = encara no ens han acceptat)
+    public static int MySlot { get; private set; } = -1;
 
     private bool leaving;          // hem marxat nosaltres (no és una desconnexió inesperada)
     private bool clientConnected;  // el client ha arribat a connectar
@@ -49,7 +64,16 @@ public class EstemNetworkManager : NetworkManager
         Stopping = false;
         slots.Clear();
         currentScene = "";
+        ClearChefs();
+        MySlot = -1;
     }
+
+    static void ClearChefs()
+    {
+        for (int i = 0; i < chefs.Length; i++) { chefs[i] = -1; outfits[i] = 0; }
+    }
+
+    public static int ChefOfSlot(int slot) { return slot >= 0 && slot < chefs.Length ? chefs[slot] : -1; }
 
     // el gestor (el crea si encara no n'hi ha cap)
     public static EstemNetworkManager Ensure()
@@ -120,6 +144,7 @@ public class EstemNetworkManager : NetworkManager
             leaving = true;
             try { if (NetworkClient.active) StopClient(); } catch (Exception e2) { Debug.LogException(e2); }
             NetworkServer.Shutdown();
+            RoomDiscovery.StopAdvertising();
             ResetLobby();
             NetGame.StatusMessage = "No s'ha pogut crear la partida (el port " + NetGame.Port + " ja està ocupat?)";
         }
@@ -173,6 +198,7 @@ public class EstemNetworkManager : NetworkManager
         if (mode == NetworkManagerMode.Host) StopHost();
         else if (mode == NetworkManagerMode.ServerOnly) StopServer();
         else if (NetworkClient.active) StopClient();
+        RoomDiscovery.StopAdvertising();
         ResetLobby();
         NetGame.RaiseLobbyChanged();
         raiseNextFrame = true;
@@ -183,6 +209,32 @@ public class EstemNetworkManager : NetworkManager
         slots.Clear();
         LobbyPlayers = 0;
         GameStarted = false;
+        ClearChefs();
+        MySlot = -1;
+    }
+
+    // a la sala, aquest ordinador ha canviat de xef: l'amfitrió el desa i n'avisa tothom
+    public void SendChef()
+    {
+        int c = NetGame.LocalChef;
+        int o = ChefRoster.OutfitOf(c);
+        if (NetworkServer.active)
+        {
+            chefs[0] = c;
+            outfits[0] = o;
+            BroadcastLobby();
+        }
+        else if (NetworkClient.isConnected)
+            NetworkClient.Send(new LobbyChefMessage { chef = c, outfit = o });
+    }
+
+    // servidor: un client ha triat xef
+    void OnChefMessage(NetworkConnectionToClient conn, LobbyChefMessage msg)
+    {
+        if (!slots.TryGetValue(conn.connectionId, out int slot)) return;
+        chefs[slot] = msg.chef >= 0 && msg.chef < ChefRoster.All.Length ? msg.chef : 0;
+        outfits[slot] = msg.outfit >= 0 && msg.outfit < ChefRoster.Outfits.Length ? msg.outfit : 0;
+        BroadcastLobby();
     }
 
     // una partida nova (ni caps seguits ni repte del dia: en línia, la partida normal)
@@ -248,10 +300,13 @@ public class EstemNetworkManager : NetworkManager
         NetCombat.ServerStarted();
         NetFx.RegisterServerHandlers();
         NetGameState.RegisterServerHandlers();
+        NetworkServer.RegisterHandler<LobbyChefMessage>(OnChefMessage);
+        RoomDiscovery.Advertise(); // la sala surt a la llista dels altres
     }
 
     public override void OnStopServer()
     {
+        RoomDiscovery.StopAdvertising();
         ResetLobby();
         NetFx.Clear();
         NetSprites.Clear();
@@ -281,6 +336,9 @@ public class EstemNetworkManager : NetworkManager
             return;
         }
         slots[conn.connectionId] = slot;
+        // l'amfitrió ja sap el seu xef; el d'un client arriba de seguida (LobbyChefMessage): mentrestant, el Xef
+        chefs[slot] = conn is LocalConnectionToClient ? NetGame.LocalChef : 0;
+        outfits[slot] = conn is LocalConnectionToClient ? ChefRoster.OutfitOf(chefs[slot]) : 0;
         BroadcastLobby();
     }
 
@@ -298,6 +356,7 @@ public class EstemNetworkManager : NetworkManager
             if (conn.identity != null) at = conn.identity.transform.position;
             if (NetworkClient.active) NetPlayer.LeftPopup(left, at, conn.identity != null);
         }
+        if (slots.TryGetValue(conn.connectionId, out int gone) && gone >= 0 && gone < chefs.Length) chefs[gone] = -1;
         slots.Remove(conn.connectionId);
         BroadcastLobby(left, at);
         // destrueix el seu intermediari (PlayerRef el treu sol; els enemics en busquen un altre; si era l'últim
@@ -316,10 +375,18 @@ public class EstemNetworkManager : NetworkManager
     void BroadcastLobby(int leftSlot = -1, Vector2 leftPos = default)
     {
         LobbyPlayers = slots.Count;
-        LobbyInfoMessage msg = new LobbyInfoMessage { players = LobbyPlayers, started = GameStarted, leftSlot = leftSlot, leftPos = leftPos };
+        LobbyInfoMessage msg = new LobbyInfoMessage
+        {
+            players = LobbyPlayers, started = GameStarted, leftSlot = leftSlot, leftPos = leftPos,
+            roomName = NetGame.RoomName, chef0 = chefs[0], chef1 = chefs[1], chef2 = chefs[2], chef3 = chefs[3],
+        };
         // als clients de debò (l'amfitrió ja ho sap)
         foreach (NetworkConnectionToClient c in NetworkServer.connections.Values)
-            if (c != null && !(c is LocalConnectionToClient) && c.isAuthenticated) c.Send(msg);
+        {
+            if (c == null || c is LocalConnectionToClient || !c.isAuthenticated) continue;
+            msg.you = slots.TryGetValue(c.connectionId, out int s) ? s : -1;
+            c.Send(msg);
+        }
         NetGame.RaiseLobbyChanged();
     }
 
@@ -349,7 +416,12 @@ public class EstemNetworkManager : NetworkManager
         if (go == null) return;
 
         NetPlayer np = go.GetComponent<NetPlayer>();
-        if (np != null) np.SetSlot(slot);
+        if (np != null)
+        {
+            np.SetSlot(slot);
+            // el xef que ha triat a la sala (després el mateix jugador el confirma amb CmdSetChef)
+            if (chefs[slot] >= 0) np.ServerSetChef(chefs[slot], outfits[slot]);
+        }
         NetworkServer.AddPlayerForConnection(conn, go, NetGame.PlayerAssetId);
     }
 
@@ -371,6 +443,7 @@ public class EstemNetworkManager : NetworkManager
     {
         base.OnClientConnect(); // es posa "a punt" (sense jugador: encara som a la sala)
         clientConnected = true;
+        if (!NetworkServer.active) SendChef(); // el xef que tenim triat (a la sala es pot canviar)
         NetGame.RaiseLobbyChanged();
     }
 
@@ -380,6 +453,10 @@ public class EstemNetworkManager : NetworkManager
         gotLobbyInfo = true;
         LobbyPlayers = msg.players;
         GameStarted = msg.started;
+        MySlot = msg.you;
+        chefs[0] = msg.chef0; chefs[1] = msg.chef1; chefs[2] = msg.chef2; chefs[3] = msg.chef3;
+        string room = RoomDiscovery.CleanName(msg.roomName);
+        if (room.Length > 0) NetGame.RoomName = room;
         string scene = SceneManager.GetActiveScene().name;
         if (msg.leftSlot >= 0 && (scene == SceneNames.Game || IsEndScene(scene)))
             NetPlayer.LeftPopup(msg.leftSlot, msg.leftPos, scene == SceneNames.Game && NetworkClient.localPlayer != null);

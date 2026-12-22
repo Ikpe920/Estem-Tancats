@@ -284,7 +284,7 @@ public class ChefAbility : MonoBehaviour
                     if (Random.value < 0.55f) Fx.FlameAt(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * rr, Mathf.Lerp(0.5f, 0.85f, t / 0.35f), 0.4f);
                 }
                 // els trets dels clients que l'ona toca es fonen (les espurnes sí que s'envien: la còpia no ho fa)
-                if (!c.Vis)
+                if (!c.Vis || NetworkServer.active) // la còpia a l'amfitrió fon els trets de debò (els del client només es veuen)
                     foreach (EnemyProjectile ep in EnemyProjectile.ActiveCopy())
                         if (ep != null && Vector2.Distance(ep.transform.position, p) <= rr + 0.4f)
                         {
