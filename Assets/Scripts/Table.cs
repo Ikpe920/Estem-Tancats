@@ -1,7 +1,6 @@
 using System.Collections;
 using UnityEngine;
 using TMPro;
-using UnityEngine.InputSystem;
 
 public class Table : MonoBehaviour
 {
@@ -92,14 +91,12 @@ public class Table : MonoBehaviour
 
         PlayerControls pc = who.GetComponent<PlayerControls>();
         bool main = pc == null || pc.IsMain;
-        Gamepad pad = main ? GamepadInput.ActivePad : pc.Pad;
 
         // l'avís diu la tecla o el botó, segons amb què es jugui
         string text = (!main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
         if (prompt.text != text) prompt.text = text; // només si canvia (refer el text cada fotograma el feia tremolar)
 
-        Keyboard kb = main ? Keyboard.current : null; // el teclat és del jugador 1
-        if ((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame))
+        if (PlayerControls.InteractPressed(pc))
         {
             if (IsPuppet)
             {

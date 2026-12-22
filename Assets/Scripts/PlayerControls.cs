@@ -43,9 +43,27 @@ public class PlayerControls : MonoBehaviour
         }
     }
 
-    // el teclat i el ratolí només són del jugador 1
-    public Keyboard KeyboardDevice => IsMain ? Keyboard.current : null;
-    public Mouse MouseDevice => IsMain ? Mouse.current : null;
+    // ---------- LES FONTS DE CADA JUGADOR ----------
+    // En l'ordre en què es miren. El teclat i el ratolí només són del jugador 1.
+
+    static readonly FontTeclat teclat = new FontTeclat();
+    static readonly IFontControls[] fontsJ1 = { teclat, new FontComandament(() => GamepadInput.ActivePad) };
+    // la pausa: el teclat o qualsevol comandament (també el d'un company)
+    static readonly IFontControls[] fontsPausa = { teclat, new FontComandament(() => Gamepad.current) };
+    private IFontControls[] fontsCompany; // jugadors 2-4
+
+    IFontControls[] Fonts
+    {
+        get
+        {
+            if (IsMain) return fontsJ1;
+            if (fontsCompany == null) fontsCompany = new IFontControls[] { new FontComandament(() => Pad) };
+            return fontsCompany;
+        }
+    }
+
+    // sense PlayerControls: els controls del jugador 1
+    static IFontControls[] FontsOf(PlayerControls c) { return c != null ? c.Fonts : fontsJ1; }
 
     // juga amb comandament? (el jugador 1 segons el que hagi tocat l'últim; els altres, sempre)
     public bool UsingGamepad => IsMain ? GamepadInput.UsingGamepad : pad != null;
@@ -77,60 +95,97 @@ public class PlayerControls : MonoBehaviour
     // moviment (sense normalitzar): WASD i fletxes (jugador 1) i, si no, el joystick esquerre
     public Vector2 Move()
     {
-        Vector2 v = Vector2.zero;
-
-        Keyboard kb = KeyboardDevice;
-        if (kb != null)
+        foreach (IFontControls f in Fonts)
         {
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed)  v.x -= 1f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) v.x += 1f;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed)  v.y -= 1f;
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed)    v.y += 1f;
+            Vector2 v = f.Move();
+            if (v != Vector2.zero) return v;
         }
-
-        Gamepad p = Pad; // el jugador 1: el mateix comandament que la resta del joc (no salta amb Steam/DS4Windows)
-        if (v == Vector2.zero && p != null)
-        {
-            Vector2 stick = p.leftStick.ReadValue();
-            if (stick.magnitude > MoveDeadZone) v = stick; // zona morta
-        }
-
-        return v;
+        return Vector2.zero;
     }
 
     // dash: espai (jugador 1) o el botó superior dret
     public bool DashPressed()
     {
-        Keyboard kb = KeyboardDevice;
-        if (kb != null && kb.spaceKey.wasPressedThisFrame) return true;
-        Gamepad p = Pad;
-        if (p != null && p.rightShoulder.wasPressedThisFrame) return true;
+        foreach (IFontControls f in Fonts) if (f.DashPressed()) return true;
         return false;
     }
 
-    // joystick dret (apuntar)
-    public Vector2 AimStick()
+    // dash cap al ratolí (jugador 1); false si no es pot triar la direcció
+    public bool DashDirection(Vector2 from, Camera cam, out Vector2 dir)
     {
-        Gamepad p = Pad;
-        return p != null ? p.rightStick.ReadValue() : Vector2.zero;
+        foreach (IFontControls f in Fonts) if (f.DashDirection(from, cam, out dir)) return true;
+        dir = Vector2.zero;
+        return false;
     }
 
-    // gallet dret (disparar cap on s'apunta)
-    public bool FireTriggerHeld()
+    // Les estàtiques accepten 'c' null (un jugador sense PlayerControls): llegeixen els controls del jugador 1.
+
+    // apuntar amb el joystick dret (direcció normalitzada); false si és a la zona morta
+    public static bool AimStick(PlayerControls c, float deadZone, out Vector2 aim)
     {
-        Gamepad p = Pad;
-        return p != null && p.rightTrigger.isPressed;
+        foreach (IFontControls f in FontsOf(c))
+            if (f.ByStick && f.Aim(Vector2.zero, null, deadZone, out aim)) { aim = aim.normalized; return true; }
+        aim = Vector2.zero;
+        return false;
+    }
+
+    // disparar cap on apunta el joystick: movent-lo o amb el gallet dret
+    public static bool FireStickHeld(PlayerControls c, float deadZone)
+    {
+        foreach (IFontControls f in FontsOf(c)) if (f.ByStick && f.FireHeld(deadZone)) return true;
+        return false;
+    }
+
+    // apuntar amb el cursor (direcció normalitzada, zero si és just a sobre); false si no hi ha ratolí o càmera
+    public static bool AimCursor(PlayerControls c, Vector2 from, Camera cam, out Vector2 aim)
+    {
+        foreach (IFontControls f in FontsOf(c))
+            if (!f.ByStick && f.Aim(from, cam, 0f, out aim)) { aim = aim.normalized; return true; }
+        aim = Vector2.zero;
+        return false;
+    }
+
+    // disparar cap al cursor: clic esquerre
+    public static bool FireCursorHeld(PlayerControls c)
+    {
+        foreach (IFontControls f in FontsOf(c)) if (!f.ByStick && f.FireHeld(0f)) return true;
+        return false;
     }
 
     // l'habilitat del xef: Q o clic dret (jugador 1) o el botó superior esquerre
-    public bool AbilityPressed()
+    public static bool AbilityPressed(PlayerControls c)
     {
-        Keyboard kb = KeyboardDevice;
-        Mouse ms = MouseDevice;
-        Gamepad p = Pad;
-        return (kb != null && kb.qKey.wasPressedThisFrame)
-            || (ms != null && ms.rightButton.wasPressedThisFrame)
-            || (p != null && p.leftShoulder.wasPressedThisFrame);
+        foreach (IFontControls f in FontsOf(c)) if (f.AbilityPressed()) return true;
+        return false;
+    }
+
+    // cap a on va l'habilitat (sense normalitzar); false: cap a l'últim tret
+    public static bool AbilityAim(PlayerControls c, Vector2 from, Camera cam, out Vector2 aim)
+    {
+        foreach (IFontControls f in FontsOf(c)) if (f.AbilityAim(from, cam, out aim)) return true;
+        aim = Vector2.zero;
+        return false;
+    }
+
+    // bolcar una taula: E (jugador 1) o el botó de l'esquerra
+    public static bool InteractPressed(PlayerControls c)
+    {
+        foreach (IFontControls f in FontsOf(c)) if (f.InteractPressed()) return true;
+        return false;
+    }
+
+    // veure els teus plats: Tab o Select (sempre els controls del jugador 1)
+    public static bool DishListHeld()
+    {
+        foreach (IFontControls f in fontsJ1) if (f.DishListHeld()) return true;
+        return false;
+    }
+
+    // pausa: Esc o Start de qualsevol comandament; amb el menú obert, també B / cercle
+    public static bool PausePressed(bool menuOpen)
+    {
+        foreach (IFontControls f in fontsPausa) if (f.PausePressed(menuOpen)) return true;
+        return false;
     }
 
     // vibració: el jugador 1 com sempre; els companys, el seu comandament

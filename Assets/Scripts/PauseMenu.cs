@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
@@ -93,7 +92,7 @@ public class PauseMenu : MonoBehaviour
     {
         if (GamepadInput.CustomScreens > 0) lastCustomScreenFrame = Time.frameCount;
         if (armedButton != null && Time.unscaledTime >= armedUntil) Disarm();
-        if (!PausePressed()) return;
+        if (!PlayerControls.PausePressed(IsOpen)) return;
 
         if (IsOpen) Resume();
         else TryOpen();
@@ -104,15 +103,6 @@ public class PauseMenu : MonoBehaviour
     {
         // en línia no: el joc dels altres no s'atura (i dos jocs al mateix ordinador es treuen el focus)
         if (!focused && !NetGame.Active) TryOpen();
-    }
-
-    bool PausePressed()
-    {
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) return true;
-        Gamepad pad = Gamepad.current;
-        if (pad == null) return false;
-        if (pad.startButton.wasPressedThisFrame && CoopLocal.JoinFrame != Time.frameCount) return true; // si no és un jugador que s'uneix
-        return IsOpen && pad.buttonEast.wasPressedThisFrame; // B / cercle tanca el menú
     }
 
     void TryOpen()
