@@ -71,7 +71,7 @@ public class Table : MonoBehaviour
     void Update()
     {
         if (prompt == null || flipped || player == null || Time.timeScale == 0f
-            || (NetGame.Active && (PauseMenu.IsOpen || GamepadInput.CustomScreens > 0))) // en línia no es pausa: amb un menú obert no es bolca
+            || (NetGame.Active && (PauseMenu.IsOpen || GamepadInput.CustomScreens > 0))) // en línia, amb un menú obert no es bolca
         {
             if (prompt != null) prompt.gameObject.SetActive(false);
             return;

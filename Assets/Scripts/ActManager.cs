@@ -214,6 +214,8 @@ public class ActManager : MonoBehaviour
     static bool IntertitleCut(int seq) { return NetGame.IsPuppetWorld && (remoteTitleEnd >= seq || remoteIntertitleSkip >= seq); }
     // aquest ordinador atura el joc pels cartells (en línia, només l'amfitrió: el món és seu)
     bool PausesForTitle => pauseForTitle && !NetGame.IsClientOnly;
+    // ara mateix el joc està aturat pels cartells (la pausa en línia no el torna a posar en marxa al damunt)
+    public bool PausedForTitle { get; private set; }
 
     IEnumerator SyncedIntertitle(string text, float hold, int seq)
     {
@@ -226,7 +228,7 @@ public class ActManager : MonoBehaviour
         int seq = titleSeq = 0;
         bool pauses = PausesForTitle;
         bool wasPaused = Time.timeScale == 0f;
-        if (pauses) Time.timeScale = 0f;
+        if (pauses) { Time.timeScale = 0f; PausedForTitle = true; }
 
         // el cartell de pel·lícula muda del principi
         yield return SyncedIntertitle(Intertitle.Opening(), 2.6f, seq);
@@ -241,6 +243,7 @@ public class ActManager : MonoBehaviour
         yield return StartCoroutine(ShowTitle(seq));
 
         if (pauses && !wasPaused) Time.timeScale = 1f;
+        if (pauses) PausedForTitle = false;
         NetGameState.Flow(FlowKind.TitleEnd, seq); // en línia: els clients tanquen els seus cartells
     }
 
@@ -401,7 +404,7 @@ public class ActManager : MonoBehaviour
 
         bool pauses = PausesForTitle;
         bool wasPaused = Time.timeScale == 0f;
-        if (pauses) Time.timeScale = 0f;
+        if (pauses) { Time.timeScale = 0f; PausedForTitle = true; }
 
         yield return StartCoroutine(FadeTo(0f, Color.black));
 
@@ -428,6 +431,7 @@ public class ActManager : MonoBehaviour
 
         transitioning = false;
         if (pauses && !wasPaused) Time.timeScale = 1f;
+        if (pauses) PausedForTitle = false;
         if (forcedNext < 0) NetGameState.Flow(FlowKind.TitleEnd, seq); // en línia: els clients tanquen els seus cartells
     }
 

@@ -73,6 +73,9 @@ public class EstemNetworkManager : NetworkManager
         for (int i = 0; i < chefs.Length; i++) { chefs[i] = -1; outfits[i] = 0; }
     }
 
+    // servidor: el número de jugador d'una connexió (-1 = cap)
+    public static int SlotOf(int connectionId) { return slots.TryGetValue(connectionId, out int s) ? s : -1; }
+
     public static int ChefOfSlot(int slot) { return slot >= 0 && slot < chefs.Length ? chefs[slot] : -1; }
 
     // el gestor (el crea si encara no n'hi ha cap)
@@ -300,6 +303,7 @@ public class EstemNetworkManager : NetworkManager
         NetCombat.ServerStarted();
         NetFx.RegisterServerHandlers();
         NetGameState.RegisterServerHandlers();
+        NetPause.RegisterServerHandlers();
         NetworkServer.RegisterHandler<LobbyChefMessage>(OnChefMessage);
         RoomDiscovery.Advertise(); // la sala surt a la llista dels altres
     }
@@ -312,6 +316,7 @@ public class EstemNetworkManager : NetworkManager
         NetSprites.Clear();
         NetWorld.Stopped();
         NetCombat.Stopped();
+        NetPause.Clear();
         raiseNextFrame = true;
     }
 
@@ -356,6 +361,7 @@ public class EstemNetworkManager : NetworkManager
             if (conn.identity != null) at = conn.identity.transform.position;
             if (NetworkClient.active) NetPlayer.LeftPopup(left, at, conn.identity != null);
         }
+        NetPause.ServerDropped(conn.connectionId); // si estava triant un plat o tenia la pausa, ja no atura ningú
         if (slots.TryGetValue(conn.connectionId, out int gone) && gone >= 0 && gone < chefs.Length) chefs[gone] = -1;
         slots.Remove(conn.connectionId);
         BroadcastLobby(left, at);
@@ -434,6 +440,7 @@ public class EstemNetworkManager : NetworkManager
         NetworkClient.RegisterSpawnHandler(NetGame.PlayerAssetId, SpawnPlayer, UnspawnPlayer);
         NetFx.RegisterHandlers();
         NetSprites.RegisterHandlers();
+        NetPause.RegisterHandlers();
         NetWorld.ClientStarted();
         NetCombat.ClientStarted();
         NetGame.RaiseLobbyChanged();
@@ -505,6 +512,7 @@ public class EstemNetworkManager : NetworkManager
             NetWorld.Stopped();
             NetCombat.Stopped();
         }
+        NetPause.Clear();
         NetGame.RaiseLobbyChanged();
         raiseNextFrame = true; // quan Mirror ja ho hagi tancat del tot (NetGame.Active == false)
     }
