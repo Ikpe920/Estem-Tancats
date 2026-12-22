@@ -10,6 +10,7 @@ using Mirror;
 public static class NetGame
 {
     public const ushort Port = 7777;
+    public const int DiscoveryPort = RoomDiscovery.DiscoveryPort; // UDP: per trobar les sales a la xarxa local
     public const uint PlayerAssetId = 0x45540001; // l'identificador dels jugadors en xarxa (no és cap prefab)
 
     // hi ha una partida en línia en marxa (creada o unida)
@@ -36,6 +37,14 @@ public static class NetGame
     // quants jugadors hi ha a la sala (l'amfitrió inclòs)
     public static int PlayerCount => EstemNetworkManager.LobbyPlayers;
 
+    // el nom de la sala (l'amfitrió el tria; els altres el reben amb l'estat de la sala)
+    public static string RoomName = "";
+
+    // el número de jugador d'aquest ordinador a la sala (0 = amfitrió; -1 = encara no se sap)
+    public static int MySlot => IsHost ? 0 : EstemNetworkManager.MySlot;
+    // el xef de cada jugador de la sala (-1 = lloc buit)
+    public static int ChefOfSlot(int slot) { return EstemNetworkManager.ChefOfSlot(slot); }
+
     // un missatge per al menú (p. ex. "L'amfitrió ha tancat la partida"); el menú el mostra i el buida
     public static string StatusMessage;
 
@@ -49,6 +58,7 @@ public static class NetGame
     {
         StatusMessage = null;
         RunEnded = false;
+        RoomName = "";
         OnLobbyChanged = null;
     }
 
@@ -58,8 +68,32 @@ public static class NetGame
         set { PlayerPrefs.SetString("net_ip", value); PlayerPrefs.Save(); }
     }
 
-    public static void Host() { EstemNetworkManager.Ensure().HostGame(); }
-    public static void Join(string address) { LastAddress = address; EstemNetworkManager.Ensure().JoinGame(address); }
+    // l'últim nom de sala que s'ha fet servir en aquest ordinador
+    public static string LastRoomName
+    {
+        get { return PlayerPrefs.GetString("net_room", ""); }
+        set { PlayerPrefs.SetString("net_room", value); PlayerPrefs.Save(); }
+    }
+
+    // el xef que es farà servir en aquest ordinador (un de bloquejat no es pot: el Xef)
+    public static int LocalChef => Progression.IsChefUnlocked(ChefRoster.Selected) ? ChefRoster.Selected : 0;
+
+    // crea la sala amb aquest nom i l'anuncia a la xarxa local
+    public static void Host(string roomName)
+    {
+        string n = RoomDiscovery.CleanName(roomName);
+        if (n.Length == 0) n = "Sala";
+        RoomName = n;
+        LastRoomName = n;
+        EstemNetworkManager.Ensure().HostGame();
+    }
+    public static void Host() { Host(string.IsNullOrEmpty(RoomName) ? LastRoomName : RoomName); }
+    // a la sala: aquest ordinador ha canviat de xef (se n'avisa l'amfitrió)
+    public static void SendChef() { if (EstemNetworkManager.Instance != null) EstemNetworkManager.Instance.SendChef(); }
+    // per IP (escrita a mà): es recorda per a la propera vegada
+    public static void Join(string address) { LastAddress = address; RoomName = ""; EstemNetworkManager.Ensure().JoinGame(address); }
+    // una sala de la llista (el nom de veritat arriba amb l'estat de la sala)
+    public static void JoinRoom(string address, string roomName) { RoomName = roomName ?? ""; EstemNetworkManager.Ensure().JoinGame(address); }
     // només l'amfitrió: tothom passa a l'escena del joc
     public static void StartGame() { if (IsHost) EstemNetworkManager.Ensure().StartGame(); }
     // surt de la partida en línia (sigui amfitrió o client)

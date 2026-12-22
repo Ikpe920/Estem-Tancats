@@ -23,6 +23,7 @@ public class ChefSelectScreen : MonoBehaviour
 
     private Action onConfirm;
     private Action onCancel; // en tornar enrere (per exemple, a la tria de mode)
+    private string confirmText;
     private int selected;
     private readonly List<Card> cards = new List<Card>();
     private float nextTurn;
@@ -51,13 +52,17 @@ public class ChefSelectScreen : MonoBehaviour
     }
 
     // obre la pantalla; quan el jugador confirma, es crida onConfirm (i si torna enrere, cancel)
-    public static void Open(Action confirm, Action cancel = null)
+    // (confirmText: el text del botó de confirmar, si no és "Començar"; p. ex. a la sala en línia, "Triar")
+    public static void Open(Action confirm, Action cancel = null, string confirmText = null)
     {
         if (IsOpen) return;
         GameObject go = new GameObject("ChefSelectScreen");
+        go.SetActive(false); // que l'Awake ja sàpiga el text del botó
         ChefSelectScreen s = go.AddComponent<ChefSelectScreen>();
         s.onConfirm = confirm;
         s.onCancel = cancel;
+        s.confirmText = confirmText;
+        go.SetActive(true);
     }
 
     void Awake()
@@ -262,6 +267,7 @@ public class ChefSelectScreen : MonoBehaviour
 
     void SetDifficulty(int d)
     {
+        if (NetGame.IsClientOnly) return; // en línia, la dificultat la tria l'amfitrió
         Progression.Difficulty = (Difficulty)Mathf.Clamp(d, 0, 2);
         RefreshDifficulty();
     }
@@ -294,7 +300,8 @@ public class ChefSelectScreen : MonoBehaviour
         if (startLabel == null) return;
         int o = shownOutfit != null ? shownOutfit[selected] : 0;
         startLabel.text = !Progression.IsChefUnlocked(selected) ? "Comprar (" + Progression.ChefPrice(selected) + ")"
-                        : !ChefRoster.OutfitOwned(selected, o) ? "Vestit (" + ChefRoster.Outfits[o].price + ")" : "Començar";
+                        : !ChefRoster.OutfitOwned(selected, o) ? "Vestit (" + ChefRoster.Outfits[o].price + ")"
+                        : string.IsNullOrEmpty(confirmText) ? "Començar" : confirmText;
     }
 
     void RefreshDifficulty()
@@ -352,6 +359,15 @@ public class ChefSelectScreen : MonoBehaviour
         }
         TextMeshProUGUI dl = EndScreenUI.CreateText(bg, "Dificultat", "Dificultat:", 28f, new Vector2(0.29f, 0.215f), new Vector2(240f, 54f), new Color(0.85f, 0.78f, 0.65f));
         dl.raycastTarget = false;
+        // en línia, als que s'hi han unit: la dificultat és la de l'amfitrió (no es pot canviar)
+        if (NetGame.IsClientOnly)
+        {
+            foreach (Image im in diffButtons) if (im != null) im.gameObject.SetActive(false);
+            dl.text = "Dificultat: la tria l'amfitrió";
+            dl.rectTransform.anchorMin = dl.rectTransform.anchorMax = new Vector2(0.5f, 0.215f);
+            dl.rectTransform.sizeDelta = new Vector2(900f, 54f);
+            dl.alignment = TextAlignmentOptions.Center;
+        }
         diffHint = EndScreenUI.CreateText(bg, "PistaDificultat", "", 24f, new Vector2(0.5f, 0.165f), new Vector2(1200f, 40f), new Color(0.85f, 0.78f, 0.65f));
         diffHint.raycastTarget = false;
 
