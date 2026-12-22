@@ -8,8 +8,8 @@ using TMPro;
 // =====================================================================
 //  CONTROLS TÀCTILS (mòbil)
 // =====================================================================
-// Una meitat de la pantalla mou el xef i l'altra apunta i dispara (els joysticks surten on es posa el dit), i a la
-// cantonada del polze dret hi ha els botons: DASH, HABILITAT i BOLCAR. A dalt, PAUSA i PLATS (mantenir).
+// Dos joysticks fixos a baix: l'esquerre mou el xef i el dret apunta i dispara. Al voltant del dret hi ha els botons:
+// DASH, HABILITAT i BOLCAR. A dalt, PAUSA i PLATS (mantenir).
 // L'objecte només existeix si Plataforma.Tactil; FontTactil llegeix d'aquí el que fan els dits.
 //
 // Cada dit se segueix pel seu número (touchId): el que fa es decideix on toca, i ho fa fins que s'aixeca. Un dit que
@@ -23,6 +23,7 @@ public class ControlsTactils : MonoBehaviour
     const int NumBotons = 5;
     const int MaxDits = 11;             // els 10 de la pantalla i, en mode de prova, el ratolí
     const float RadiPalanca = 120f;     // en píxels de referència (1920x1080)
+    const float MargePalanca = 1.7f;    // el joystick s'agafa fins a aquesta distància del centre (en radis): amb el dit no s'afina
 
     static ControlsTactils instancia;
     static int tocFrame = -1;
@@ -156,7 +157,7 @@ public class ControlsTactils : MonoBehaviour
     {
         public int id;          // el touchId de l'últim toc d'aquest lloc
         public bool baix;
-        public Vector2 origen, pos;
+        public Vector2 pos;
     }
 
     private readonly Dit[] dits = new Dit[MaxDits];
@@ -232,7 +233,7 @@ public class ControlsTactils : MonoBehaviour
     void Comenca(int i, Vector2 pos)
     {
         dits[i].baix = true;
-        dits[i].origen = dits[i].pos = pos;
+        dits[i].pos = pos;
         tocFrame = Time.frameCount;
         if (GamepadInput.Mode != GamepadInput.ControlMode.Tactil) { GamepadInput.PassaATactil(); return; } // aquest toc només torna a treure els controls
         if (!visible) return;
@@ -249,27 +250,31 @@ public class ControlsTactils : MonoBehaviour
             return;
         }
         if (!jugant) return;
-        bool costatMoure = (pos.x < Screen.width * 0.5f) != esquerrans;
-        if (costatMoure) { if (ditMou < 0) ditMou = i; }
-        else if (ditApunta < 0 && !autoApunta) ditApunta = i;
+        if (ditMou < 0 && TocaPalanca(baseMou, pos)) ditMou = i;
+        else if (ditApunta < 0 && !autoApunta && TocaPalanca(baseApunta, pos)) ditApunta = i;
     }
 
-    // el valor d'un joystick (0 a 1) i el seu dibuix; si el dit se'n va més enllà de la vora, la base el segueix
+    bool TocaPalanca(RectTransform fons, Vector2 pos)
+    {
+        float r = RadiPalanca * MargePalanca * mida * escala;
+        return (pos - (Vector2)fons.position).sqrMagnitude <= r * r;
+    }
+
+    // el valor d'un joystick (0 a 1) i el seu dibuix; la base no es mou mai, i el pom no en surt
     Vector2 Palanca(int dit, RectTransform fons, RectTransform pom)
     {
-        bool on = dit >= 0;
-        if (fons.gameObject.activeSelf != on) { fons.gameObject.SetActive(on); pom.gameObject.SetActive(on); }
-        if (!on) return Vector2.zero;
+        Vector2 centre = fons.position;
         float radi = RadiPalanca * mida * escala;
-        Vector2 v = dits[dit].pos - dits[dit].origen;
-        if (v.sqrMagnitude > radi * radi)
-        {
-            v = v.normalized * radi;
-            dits[dit].origen = dits[dit].pos - v;
-        }
-        fons.position = dits[dit].origen;
-        pom.position = dits[dit].pos;
+        Vector2 v = dit >= 0 ? Vector2.ClampMagnitude(dits[dit].pos - centre, radi) : Vector2.zero;
+        pom.position = centre + v;
         return v / radi;
+    }
+
+    static void MostraPalanca(RectTransform fons, RectTransform pom, bool on)
+    {
+        if (fons.gameObject.activeSelf == on) return;
+        fons.gameObject.SetActive(on);
+        pom.gameObject.SetActive(on);
     }
 
     // ---------- QUAN ES VEUEN ----------
@@ -304,6 +309,9 @@ public class ControlsTactils : MonoBehaviour
         Mostra(Boto.Dash, jugant);
         Mostra(Boto.Habilitat, jugant && habilitat != null);
         Mostra(Boto.Bolcar, jugant && Table.J1PotBolcar);
+
+        MostraPalanca(baseMou, pomMou, jugant);
+        MostraPalanca(baseApunta, pomApunta, jugant && !autoApunta);
 
         if (!jugant) ditMou = ditApunta = -1;
         if (!enMarxa) ditPlats = -1;
@@ -407,7 +415,7 @@ public class ControlsTactils : MonoBehaviour
 
     RectTransform Cercle(string nom, Color color)
     {
-        RectTransform rt = MenuScreens.Rect(arrel.transform, nom, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+        RectTransform rt = MenuScreens.Rect(segura, nom, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
         Image img = rt.gameObject.AddComponent<Image>();
         img.sprite = SpriteFactory.Circle();
         img.color = color;
@@ -434,17 +442,24 @@ public class ControlsTactils : MonoBehaviour
         segura.anchorMin = new Vector2(zonaVista.xMin / ampleVist, zonaVista.yMin / altVist);
         segura.anchorMax = new Vector2(zonaVista.xMax / ampleVist, zonaVista.yMax / altVist);
 
-        // el polze que apunta: els botons van a la cantonada, i la resta de la meitat queda lliure per al joystick
+        // el joystick d'apuntar a la cantonada i els botons al seu voltant (amb esquerrans, tot al revés)
         float x = esquerrans ? 0f : 1f, cap = esquerrans ? mida : -mida;
-        Posa(Boto.Dash, new Vector2(x, 0f), new Vector2(150f * cap, 190f * mida), 170f * mida);
-        Posa(Boto.Habilitat, new Vector2(x, 0f), new Vector2(150f * cap, 385f * mida), 155f * mida);
-        Posa(Boto.Bolcar, new Vector2(x, 0f), new Vector2(335f * cap, 125f * mida), 155f * mida);
+        PosaPalanca(baseMou, pomMou, new Vector2(1f - x, 0f), new Vector2(-240f * cap, 240f * mida));
+        PosaPalanca(baseApunta, pomApunta, new Vector2(x, 0f), new Vector2(240f * cap, 240f * mida));
+        Posa(Boto.Dash, new Vector2(x, 0f), new Vector2(465f * cap, 140f * mida), 170f * mida);
+        Posa(Boto.Habilitat, new Vector2(x, 0f), new Vector2(450f * cap, 335f * mida), 155f * mida);
+        Posa(Boto.Bolcar, new Vector2(x, 0f), new Vector2(240f * cap, 465f * mida), 155f * mida);
         // a dalt: la pausa sota els punts (i el rellotge del menú degustació), i els plats sota els cors
         Posa(Boto.Pausa, Vector2.one, new Vector2(-95f, BossRush.Active ? -315f : -225f), 130f);
         Posa(Boto.Plats, new Vector2(0f, 1f), new Vector2(95f, -190f), 130f);
+    }
 
-        baseMou.sizeDelta = baseApunta.sizeDelta = Vector2.one * (RadiPalanca * 2f * mida);
-        pomMou.sizeDelta = pomApunta.sizeDelta = Vector2.one * (RadiPalanca * 0.9f * mida);
+    void PosaPalanca(RectTransform fons, RectTransform pom, Vector2 ancora, Vector2 pos)
+    {
+        fons.anchorMin = fons.anchorMax = pom.anchorMin = pom.anchorMax = ancora;
+        fons.anchoredPosition = pom.anchoredPosition = pos;
+        fons.sizeDelta = Vector2.one * (RadiPalanca * 2f * mida);
+        pom.sizeDelta = Vector2.one * (RadiPalanca * 0.9f * mida);
     }
 
     void Posa(Boto b, Vector2 ancora, Vector2 pos, float costat)
