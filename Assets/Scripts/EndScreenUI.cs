@@ -57,6 +57,22 @@ public static class EndScreenUI
         return btn;
     }
 
+    // els botons del final de la partida. Sense xarxa: "Tornar a jugar" i "Menú principal".
+    // En línia (la partida l'ha acabada l'amfitrió per a tothom): ho porta EndScreenOnline
+    public static void CreateEndButtons(Canvas canvas, UnityAction restart, UnityAction menu)
+    {
+        if (canvas == null) return;
+        if (NetGame.RunEnded)
+        {
+            canvas.gameObject.AddComponent<EndScreenOnline>();
+            return;
+        }
+        CreateButton(canvas.transform, "Tornar a jugar", new Vector2(0.38f, 0.22f),
+            new Vector2(320f, 72f), new Color(0.20f, 0.45f, 0.25f), restart);
+        CreateButton(canvas.transform, "Menú principal", new Vector2(0.62f, 0.22f),
+            new Vector2(320f, 72f), new Color(0.30f, 0.30f, 0.35f), menu);
+    }
+
     // crea un text ancorat a la pantalla
     public static TextMeshProUGUI CreateText(Transform parent, string objName, string text, float fontSize, Vector2 anchor, Vector2 box, Color color, bool bold = false)
     {
@@ -137,5 +153,117 @@ public static class EndScreenUI
             if (t.gameObject.name == name) return t;
         }
         return null;
+    }
+}
+
+// =====================================================================
+//  PANTALLA FINAL EN LÍNIA: tothom hi és connectat (la sessió no es talla en acabar la partida)
+// =====================================================================
+// L'amfitrió: "Tornar a jugar" (tothom torna a l'escena del joc, a la mateixa sessió) i "Sortir al menú"
+// (tanca la partida de tothom). Els clients: "Esperant l'amfitrió..." i "Sortir al menú".
+// Si la connexió s'ha perdut (l'amfitrió ha marxat), només l'avís i "Menú principal".
+public class EndScreenOnline : MonoBehaviour
+{
+    const float RestartDelay = 2f; // que tothom hagi arribat a la pantalla final abans de tornar a començar
+
+    enum Mode { None, Host, Client, Lost }
+
+    static readonly Vector2 Left = new Vector2(0.38f, 0.22f), Right = new Vector2(0.62f, 0.22f), Size = new Vector2(320f, 72f);
+    static readonly Color Green = new Color(0.20f, 0.45f, 0.25f), Grey = new Color(0.30f, 0.30f, 0.35f);
+
+    private Mode mode = Mode.None;
+    private GameObject holder;
+    private Button restartButton;
+    private TextMeshProUGUI infoText;
+    private float since;
+    private bool done;      // ja s'ha clicat (tornar a jugar o sortir)
+    private string lostMessage;
+    private int shownPlayers = -1;
+
+    void Start() { since = Time.unscaledTime; Refresh(); }
+
+    void Update()
+    {
+        Refresh();
+        if (mode == Mode.Host)
+        {
+            if (restartButton != null) restartButton.interactable = !done && Time.unscaledTime >= since + RestartDelay;
+            int n = NetGame.PlayerCount;
+            if (infoText != null && n != shownPlayers)
+            {
+                shownPlayers = n;
+                infoText.text = n <= 1 ? "Ja no hi ha ningú més connectat" : "Tornareu a jugar tots junts (" + n + " jugadors)";
+            }
+        }
+    }
+
+    Mode Wanted()
+    {
+        if (!NetGame.Active) return Mode.Lost;
+        return NetGame.IsHost ? Mode.Host : Mode.Client;
+    }
+
+    void Refresh()
+    {
+        if (done && mode != Mode.None) return;
+        Mode want = Wanted();
+        if (want == mode) return;
+        mode = want;
+        if (holder != null) Destroy(holder);
+        restartButton = null;
+        infoText = null;
+        shownPlayers = -1;
+
+        holder = new GameObject("BotonsEnLinia", typeof(RectTransform));
+        holder.transform.SetParent(transform, false);
+        RectTransform rt = (RectTransform)holder.transform;
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+        Transform p = holder.transform;
+
+        switch (mode)
+        {
+            case Mode.Host:
+                restartButton = EndScreenUI.CreateButton(p, "Tornar a jugar", Left, Size, Green, Restart);
+                restartButton.interactable = false;
+                EndScreenUI.CreateButton(p, "Sortir al menú", Right, Size, Grey, Leave);
+                infoText = EndScreenUI.CreateText(p, "InfoXarxa", "", 26f, new Vector2(0.5f, 0.13f), new Vector2(900f, 50f),
+                    new Color(0.85f, 0.78f, 0.65f));
+                infoText.raycastTarget = false;
+                break;
+            case Mode.Client:
+                EndScreenUI.CreateText(p, "EsperantAmfitrio", "Esperant l'amfitrió...", 30f, Left, new Vector2(420f, 72f),
+                    new Color(1f, 0.85f, 0.5f), true).raycastTarget = false;
+                EndScreenUI.CreateButton(p, "Sortir al menú", Right, Size, Grey, Leave);
+                break;
+            case Mode.Lost:
+                if (lostMessage == null) lostMessage = string.IsNullOrEmpty(NetGame.StatusMessage) ? "L'amfitrió ha tancat la partida" : NetGame.StatusMessage;
+                EndScreenUI.CreateText(p, "AvisXarxa", lostMessage, 26f, Left, new Vector2(460f, 90f),
+                    new Color(1f, 0.6f, 0.5f), true).raycastTarget = false;
+                EndScreenUI.CreateButton(p, "Menú principal", Right, Size, Grey, Menu);
+                break;
+        }
+    }
+
+    // l'amfitrió: una partida nova per a tothom, a la mateixa sessió (els clients segueixen connectats)
+    void Restart()
+    {
+        if (done || !NetGame.IsHost) return;
+        done = true;
+        NetGame.StartGame();
+    }
+
+    void Leave()
+    {
+        if (done) return;
+        done = true;
+        NetGame.Leave(); // l'amfitrió: tothom torna al menú ("L'amfitrió ha tancat la partida")
+        Iris.LoadScene(SceneNames.MainMenu);
+    }
+
+    void Menu()
+    {
+        if (done) return;
+        done = true;
+        Iris.LoadScene(SceneNames.MainMenu);
     }
 }

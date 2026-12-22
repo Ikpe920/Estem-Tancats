@@ -9,7 +9,8 @@ public enum NetFxKind : byte
     Explosion, FrostBurst, Hit, Poof, Shockwave, Scorch, FlameJet,
     IceShatter, Glass, Dust, Sparkles, Popup, Shake, Sound, DamageNumber, Squash,
     SpawnWarning, // a = segons
-    Burn          // netId = l'enemic que crema, a = segons
+    Burn,         // netId = l'enemic que crema, a = segons
+    Ability       // l'habilitat d'un xef (només la part visual): mira ChefAbility.PlayRemote
 }
 
 // un efecte (què és cada camp depèn del tipus: mira Apply)
@@ -120,6 +121,7 @@ public static class NetFx
             case NetFxKind.Explosion: case NetFxKind.FrostBurst: case NetFxKind.Hit: case NetFxKind.Poof:
             case NetFxKind.Shockwave: case NetFxKind.Scorch: case NetFxKind.FlameJet: case NetFxKind.IceShatter:
             case NetFxKind.Glass: case NetFxKind.Dust: case NetFxKind.Sparkles:
+            case NetFxKind.Ability:
                 return true;
         }
         return false;
@@ -213,6 +215,12 @@ public static class NetFx
                     EnemyBurn.Apply(be, Mathf.Min(m.a, 30f));
                 break;
             case NetFxKind.SpawnWarning: global::SpawnWarning.Show(m.pos, m.a); break;
+            case NetFxKind.Ability:
+                // l'amfitrió la reenvia tal qual (als altres clients, no al que l'ha fet) i la reprodueix
+                // sense tornar a enviar els efectes de dins un per un
+                Send(m.kind, m.pos, m.vec, m.a, m.b, m.color, null, m.netId);
+                using (LocalOnly()) ChefAbility.PlayRemote(m.pos, m.vec, m.a, m.color, m.netId);
+                break;
             case NetFxKind.Squash:
                 if (NetworkClient.spawned.TryGetValue(m.netId, out NetworkIdentity ni) && ni != null)
                     Squash.Kick(ni.gameObject, m.vec.x, m.vec.y);

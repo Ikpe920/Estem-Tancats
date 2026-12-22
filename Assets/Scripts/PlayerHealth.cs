@@ -107,6 +107,14 @@ public class PlayerHealth : MonoBehaviour
         return false;
     }
 
+    // queda algú dret (sigui qui sigui)?
+    static bool AnyStanding()
+    {
+        foreach (PlayerHealth p in PlayerRef.All)
+            if (p != null && !p.IsDown && p.CurrentLives > 0) return true;
+        return false;
+    }
+
     // cada cop que rep mal, perdi un cor (la quantitat de dany ja no compta)
     public void TakeDamage()
     {
@@ -153,19 +161,23 @@ public class PlayerHealth : MonoBehaviour
             return;
         }
 
-        if (lives <= 0)
-        {
-            // guardem el resultat per a la pantalla de Game Over
-            WaveSpawner spawner = WaveSpawner.Instance != null ? WaveSpawner.Instance : FindAnyObjectByType<WaveSpawner>();
-            int wave = spawner != null ? spawner.currentWave : 0;
-            int points = ScoreManager.Instance != null ? ScoreManager.Instance.totalScore : 0;
-            int combo = ScoreManager.Instance != null ? ScoreManager.Instance.MaxCombo : 0;
-            RunStats.Save(wave, points, combo);
-            if (BossRush.Active) BossRush.Finish(false);
-            if (DailyChallenge.Active) DailyChallenge.Finish(false, points);
-            if (NetGame.Active) NetCombat.SendRunEnd(false, NetPlayers.SlotOf(gameObject), wave, points, combo);
-            StartCoroutine(DeathSequence(spawner));
-        }
+        if (lives <= 0) LoseRun();
+    }
+
+    // l'últim jugador dret ha caigut: es perd la partida (resultat, avís en línia i la caiguda)
+    void LoseRun()
+    {
+        if (IsDying) return;
+        // guardem el resultat per a la pantalla de Game Over
+        WaveSpawner spawner = WaveSpawner.Instance != null ? WaveSpawner.Instance : FindAnyObjectByType<WaveSpawner>();
+        int wave = spawner != null ? spawner.currentWave : 0;
+        int points = ScoreManager.Instance != null ? ScoreManager.Instance.totalScore : 0;
+        int combo = ScoreManager.Instance != null ? ScoreManager.Instance.MaxCombo : 0;
+        RunStats.Save(wave, points, combo);
+        if (BossRush.Active) BossRush.Finish(false);
+        if (DailyChallenge.Active) DailyChallenge.Finish(false, points);
+        if (NetGame.Active) NetCombat.SendRunEnd(false, NetPlayers.SlotOf(gameObject), wave, points, combo);
+        StartCoroutine(DeathSequence(spawner));
     }
 
     // en lloc de saltar de cop a Game Over: càmera lenta, el xef cau i el cercle negre es tanca al seu voltant
@@ -369,6 +381,13 @@ public class PlayerHealth : MonoBehaviour
             bool rising = p > reviveProgress;
             reviveProgress = p;
             DrawReviveRing(rising);
+            return;
+        }
+
+        // en línia: si el company que quedava dret s'ha desconnectat, ja no queda ningú per reviscolar (es perd)
+        if (NetGame.IsHost && !AnyStanding())
+        {
+            LoseRun();
             return;
         }
 

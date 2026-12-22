@@ -137,8 +137,9 @@ public class FrostZone : MonoBehaviour
     private float nextTick;
     private SpriteRenderer sr;
     private Color baseColor = new Color(0.55f, 0.85f, 1f, 0.38f);
+    private bool visualOnly; // només es veu (la còpia de l'habilitat d'un altre jugador en línia): no frena ningú
 
-    public static void Spawn(Vector2 pos, float radius, float slowFactor, float duration)
+    public static void Spawn(Vector2 pos, float radius, float slowFactor, float duration, bool visualOnly = false)
     {
         GameObject go = new GameObject("ZonaGelada");
         go.transform.position = pos;
@@ -149,6 +150,7 @@ public class FrostZone : MonoBehaviour
         z.slowFactor = slowFactor;
         z.duration = duration;
         z.born = Time.time;
+        z.visualOnly = visualOnly;
 
         z.sr = go.AddComponent<SpriteRenderer>();
         z.sr.sprite = Fx.FrostGround(); // terra glaçat amb esquerdes
@@ -175,6 +177,7 @@ public class FrostZone : MonoBehaviour
         if (Time.time < nextTick) return;
         nextTick = Time.time + 0.15f;
         if (Random.value < 0.6f) Fx.Sparkle((Vector2)transform.position + Random.insideUnitCircle * radius * 0.9f, new Color(0.8f, 0.95f, 1f)); // lluentons de gel
+        if (visualOnly) return;
 
         List<Collider2D> hits = Phys.Circle(transform.position, radius); // sense crear llistes noves
         try

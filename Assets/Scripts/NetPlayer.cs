@@ -173,10 +173,13 @@ public class NetPlayer : NetworkBehaviour
         }
     }
 
-    // l'avís de quan algú marxa el fa l'EstemNetworkManager (només quan es desconnecta de debò, no en canviar d'escena)
-    public static void LeftPopup(int slot, Vector2 pos)
+    // l'avís de quan algú marxa el fa l'EstemNetworkManager (només quan es desconnecta de debò, no en canviar d'escena):
+    // un rètol a la pantalla (el seu xef pot ser lluny) i, a la partida, també a sobre d'on era
+    public static void LeftPopup(int slot, Vector2 pos, bool world = true)
     {
-        HazardFx.Popup(pos + Vector2.up * 1.8f, PlayerControls.LabelFor(slot) + " ha marxat", PlayerControls.LabelColorFor(slot), 1.6f);
+        string text = PlayerControls.LabelFor(slot) + " s'ha desconnectat";
+        if (world) HazardFx.Popup(pos + Vector2.up * 1.8f, text, PlayerControls.LabelColorFor(slot), 1.6f);
+        NetNotice.Show(text, PlayerControls.LabelColorFor(slot));
     }
 
     public override void OnStartLocalPlayer()
@@ -338,4 +341,52 @@ public class NetPlayer : NetworkBehaviour
         if (ring != null) Destroy(ring.gameObject);
         if (ringFill != null) Destroy(ringFill.gameObject);
     }
+}
+
+// un rètol curt a dalt de la pantalla ("J2 s'ha desconnectat"); en temps real (també amb el joc aturat)
+// i se'n va sol (o amb l'escena)
+public class NetNotice : MonoBehaviour
+{
+    const float Life = 3.2f;
+    static NetNotice current;
+    private CanvasGroup group;
+    private float born;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { current = null; }
+
+    public static void Show(string text, Color color)
+    {
+        if (current != null) Destroy(current.gameObject); // el nou substitueix l'anterior
+        GameObject go = new GameObject("AvisDesconnexio", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler), typeof(CanvasGroup));
+        Canvas cv = go.GetComponent<Canvas>();
+        cv.renderMode = RenderMode.ScreenSpaceOverlay;
+        cv.sortingOrder = 640;
+        UnityEngine.UI.CanvasScaler sc = go.GetComponent<UnityEngine.UI.CanvasScaler>();
+        sc.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        sc.referenceResolution = new Vector2(1920f, 1080f);
+        sc.matchWidthOrHeight = 0.5f;
+        sc.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand;
+        CanvasGroup g = go.GetComponent<CanvasGroup>();
+        g.blocksRaycasts = false;
+        g.interactable = false;
+
+        Vector2 at = new Vector2(0.5f, 0.86f);
+        UIStyle.Panel(go.transform, "Fons", at, at, new Vector2(-420f, -42f), new Vector2(420f, 42f));
+        TextMeshProUGUI t = EndScreenUI.CreateText(go.transform, "Text", text, 40f, at, new Vector2(820f, 80f), color, true);
+        t.raycastTarget = false;
+
+        current = go.AddComponent<NetNotice>();
+        current.group = g;
+        current.born = Time.unscaledTime;
+    }
+
+    void Update()
+    {
+        float t = Time.unscaledTime - born;
+        if (group != null) group.alpha = Mathf.Clamp01((Life - t) / 0.5f) * Mathf.Clamp01(t / 0.15f);
+        if (t >= Life) Destroy(gameObject);
+    }
+
+    void OnDestroy() { if (current == this) current = null; }
 }

@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
+using Mirror;
 
 // =====================================================================
 //  L'HABILITAT DE CADA XEF (tecla Q o clic dret; al comandament, el botó superior esquerre)
@@ -142,17 +143,18 @@ public class ChefAbility : MonoBehaviour
         wasReady = false;
         Stats.Add("abilities");
         if (Stats.Get("abilities") >= 100) Achievements.Unlock("abil100");
-        HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.6f, def.name + "!", def.color, 0.9f);
+        // en línia, els altres ja fan el rètol amb el missatge de l'habilitat
+        using (NetFx.LocalOnly()) HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.6f, def.name + "!", def.color, 0.9f);
         if (controls != null) controls.Rumble(0.5f, 0.5f, 0.2f);
         else GamepadInput.Rumble(0.5f, 0.5f, 0.2f);
-        switch (chef)
+
+        Cast c = new Cast
         {
-            case 1: StartCoroutine(Ganivetada()); break;
-            case 2: StartCoroutine(Glassa()); break;
-            case 3: StartCoroutine(Katana()); break;
-            case 4: StartCoroutine(Forn()); break;
-            default: StartCoroutine(OnaDeCalor()); break;
-        }
+            host = this, owner = this, follow = transform, pos = transform.position,
+            aim = Aim(), tier = Tier, area = DishArea.Of(this), body = GetComponent<SpriteRenderer>()
+        };
+        if (chef != 1) Announce(c, c.pos, c.aim, true); // la ganivetada avisa ganivet a ganivet
+        StartCoroutine(Run(chef, c));
     }
 
     // cap a on apunta el jugador (el ratolí o l'últim tret amb el comandament)
@@ -173,21 +175,105 @@ public class ChefAbility : MonoBehaviour
         return aim.normalized;
     }
 
+    // ---------- EN LÍNIA: TOTHOM VEU LES HABILITATS DE TOTHOM ----------
+    // Qui fa l'habilitat envia un sol missatge (NetFxKind.Ability) i els altres ordinadors en reprodueixen
+    // només la part visual (sense mal, ni empentes, ni sacsejos, ni estadístiques). Per això tots els
+    // efectes de les habilitats van dins de NetFx.LocalOnly(): no s'han d'enviar un per un.
+    // Missatge: pos = on comença, vec = direcció, a = mida (DishArea), color.r = xef, .g = nivell (I-IV),
+    // .b = 1 si s'ha de mostrar el rètol amb el nom, netId = el jugador (per seguir-lo si es mou).
+
+    // una habilitat en marxa (la de veritat o la còpia visual d'un altre jugador)
+    sealed class Cast
+    {
+        public MonoBehaviour host;   // on corren les corrutines
+        public ChefAbility owner;    // null: només la part visual (és d'un altre ordinador)
+        public Transform follow;     // el xef que la fa (si es mou, l'efecte el segueix); pot ser null
+        public Vector2 pos;          // on és (l'última posició coneguda)
+        public Vector2 aim;
+        public int tier;
+        public float area;
+        public SpriteRenderer body;  // per a les ombres de la katana
+        public bool Vis => owner == null;
+        public Vector2 Pos()
+        {
+            if (follow != null) pos = follow.position;
+            return pos;
+        }
+    }
+
+    void Announce(Cast c, Vector2 pos, Vector2 dir, bool showName)
+    {
+        NetFx.Send(NetFxKind.Ability, pos, dir, c.area, 0f,
+            new Color32((byte)chef, (byte)c.tier, (byte)(showName ? 1 : 0), 255), null, NetFx.IdOf(gameObject));
+    }
+
+    static AbilityFxRunner runner;
+
+    // reprodueix la part visual de l'habilitat d'un altre jugador (des de NetFx.Apply)
+    public static void PlayRemote(Vector2 pos, Vector2 dir, float area, Color32 info, uint netId)
+    {
+        int chef = Mathf.Clamp(info.r, 0, Defs.Length - 1);
+        Transform follow = null;
+        SpriteRenderer body = null;
+        NetworkIdentity ni = null;
+        if (netId != 0)
+        {
+            if (NetworkServer.active) NetworkServer.spawned.TryGetValue(netId, out ni);
+            else NetworkClient.spawned.TryGetValue(netId, out ni);
+        }
+        if (ni != null)
+        {
+            follow = ni.transform;
+            body = ni.GetComponent<SpriteRenderer>();
+        }
+        if (runner == null) runner = new GameObject("HabilitatsEnLinia").AddComponent<AbilityFxRunner>();
+        Cast c = new Cast
+        {
+            host = runner, owner = null, pos = pos,
+            follow = chef == 3 ? null : follow, // la katana va de punt a punt (el fantasma ja s'hi mourà)
+            aim = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector2.right,
+            tier = Mathf.Clamp(info.g, 1, 4),
+            area = Mathf.Clamp(area, 0.3f, 3f),
+            body = body
+        };
+        Def d = Defs[chef];
+        using (NetFx.LocalOnly())
+            if (info.b == 1) HazardFx.Popup(pos + Vector2.up * 1.6f, d.name + "!", d.color, 0.9f);
+        if (chef == 1) runner.StartCoroutine(Cleaver(c, pos, c.aim));
+        else runner.StartCoroutine(Run(chef, c));
+    }
+
+    static IEnumerator Run(int chef, Cast c)
+    {
+        switch (chef)
+        {
+            case 1: return Ganivetada(c);
+            case 2: return Glassa(c);
+            case 3: return Katana(c);
+            case 4: return Forn(c);
+            default: return OnaDeCalor(c);
+        }
+    }
+
     // ---------- LES HABILITATS ----------
+    // c.Vis: és la còpia visual de l'habilitat d'un altre jugador (en línia): res de mal ni de jugabilitat.
 
     // ONA DE CALOR: una ona de flames que s'expandeix des del xef; esborra els trets que toca
-    IEnumerator OnaDeCalor()
+    static IEnumerator OnaDeCalor(Cast c)
     {
-        int waves = Tier >= 2 ? 2 : 1;
-        float r = 3.5f * DishArea.Of(this) * (Tier >= 4 ? 1.3f : 1f);
-        int dmg = 6 + 2 * Level + DishUtil.BonusOf(this);
-        CameraFX.Shake(0.2f, 0.18f);
+        int waves = c.tier >= 2 ? 2 : 1;
+        float r = 3.5f * c.area * (c.tier >= 4 ? 1.3f : 1f);
+        int dmg = c.Vis ? 0 : 6 + 2 * Level + DishUtil.BonusOf(c.owner);
+        if (!c.Vis) using (NetFx.LocalOnly()) CameraFX.Shake(0.2f, 0.18f);
         for (int w = 0; w < waves; w++)
         {
-            Vector2 p = transform.position;
-            AudioManager.Play("explosion", 0.5f, 1.3f - w * 0.15f);
-            Fx.Shockwave(p, r, new Color(1f, 0.6f, 0.25f));
-            DishUtil.HitCircle(p, r, w == 0 ? dmg : dmg / 2 + 1, 10f, DmgKind.Fire);
+            Vector2 p = c.Pos();
+            using (NetFx.LocalOnly())
+            {
+                AudioManager.Play("explosion", 0.5f, 1.3f - w * 0.15f);
+                Fx.Shockwave(p, r, new Color(1f, 0.6f, 0.25f));
+            }
+            if (!c.Vis) DishUtil.HitCircle(p, r, w == 0 ? dmg : dmg / 2 + 1, 10f, DmgKind.Fire);
             const int N = 18;
             for (float t = 0f; t < 0.35f; t += Time.deltaTime)
             {
@@ -197,21 +283,22 @@ public class ChefAbility : MonoBehaviour
                     float a = (i * 360f / N + w * 10f) * Mathf.Deg2Rad;
                     if (Random.value < 0.55f) Fx.FlameAt(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * rr, Mathf.Lerp(0.5f, 0.85f, t / 0.35f), 0.4f);
                 }
-                // els trets dels clients que l'ona toca es fonen
-                foreach (EnemyProjectile ep in EnemyProjectile.ActiveCopy())
-                    if (ep != null && Vector2.Distance(ep.transform.position, p) <= rr + 0.4f)
-                    {
-                        Fx.Sparkles(ep.transform.position, new Color(1f, 0.8f, 0.4f), 3, 0.3f);
-                        EnemyProjectile.Kill(ep);
-                    }
+                // els trets dels clients que l'ona toca es fonen (les espurnes sí que s'envien: la còpia no ho fa)
+                if (!c.Vis)
+                    foreach (EnemyProjectile ep in EnemyProjectile.ActiveCopy())
+                        if (ep != null && Vector2.Distance(ep.transform.position, p) <= rr + 0.4f)
+                        {
+                            Fx.Sparkles(ep.transform.position, new Color(1f, 0.8f, 0.4f), 3, 0.3f);
+                            EnemyProjectile.Kill(ep);
+                        }
                 yield return null;
             }
             if (w + 1 < waves) yield return new WaitForSeconds(0.25f);
         }
         // III: deixa un anell de brases que crema uns segons
-        if (Tier >= 3)
+        if (c.tier >= 3)
         {
-            Vector2 p = transform.position;
+            Vector2 p = c.Pos();
             for (float t = 0f; t < 3f; t += 0.3f)
             {
                 for (int i = 0; i < 10; i++)
@@ -219,18 +306,19 @@ public class ChefAbility : MonoBehaviour
                     float a = (i * 36f + t * 40f) * Mathf.Deg2Rad;
                     Fx.Flames(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 0.9f, 0.3f, 0.6f);
                 }
-                DishUtil.HitCircle(p, r, 1 + Level / 4, 0f, DmgKind.Fire);
+                if (!c.Vis) DishUtil.HitCircle(p, r, 1 + Level / 4, 0f, DmgKind.Fire);
                 yield return new WaitForSeconds(0.3f);
             }
         }
     }
 
     // GANIVETADA: un ganivet gegant cau del cel i es clava a terra davant teu
-    IEnumerator Ganivetada()
+    // (només la fa el jugador de veritat: tria els objectius i avisa els altres ganivet a ganivet)
+    static IEnumerator Ganivetada(Cast c)
     {
-        int knives = Tier >= 4 ? 3 : Tier >= 2 ? 2 : 1;
+        int knives = c.tier >= 4 ? 3 : c.tier >= 2 ? 2 : 1;
         // els objectius: primer el cap (si n'hi ha), després els clients més propers
-        Vector2 me = transform.position;
+        Vector2 me = c.Pos();
         var targets = new List<Enemy>();
         foreach (Enemy e in Enemy.All)
             if (e != null && !e.IsDead && e.isBoss && Vector2.Distance(e.transform.position, me) < 14f) targets.Add(e);
@@ -239,7 +327,7 @@ public class ChefAbility : MonoBehaviour
             if (e != null && !e.IsDead && !e.isBoss && Vector2.Distance(e.transform.position, me) < 10f) near.Add(e);
         near.Sort((a, b) => Vector2.Distance(a.transform.position, me).CompareTo(Vector2.Distance(b.transform.position, me)));
         targets.AddRange(near);
-        Vector2 aim = Aim();
+        Vector2 aim = c.aim;
         for (int k = 0; k < knives; k++)
         {
             Vector2 p;
@@ -251,16 +339,18 @@ public class ChefAbility : MonoBehaviour
             }
             else p = me + (Vector2)(Quaternion.Euler(0f, 0f, knives == 1 ? 0f : (k - (knives - 1) / 2f) * 50f) * aim) * 2.4f;
             Vector2 dir = p - me;
-            StartCoroutine(Cleaver(p, dir.sqrMagnitude > 0.01f ? dir.normalized : aim));
+            dir = dir.sqrMagnitude > 0.01f ? dir.normalized : aim;
+            if (c.owner != null) c.owner.Announce(c, p, dir, k == 0);
+            c.host.StartCoroutine(Cleaver(c, p, dir));
             yield return new WaitForSeconds(0.12f);
         }
     }
 
     static Sprite knife;
 
-    IEnumerator Cleaver(Vector2 p, Vector2 dir)
+    static IEnumerator Cleaver(Cast c, Vector2 p, Vector2 dir)
     {
-        float r = 2.2f * DishArea.Of(this);
+        float r = 2.2f * c.area;
         if (knife == null) knife = Resources.Load<Sprite>("Projectiles/Ganivet");
         // l'ombra a terra i el ganivet que cau (la punta cap avall)
         SpriteRenderer shadow = HazardFx.MakeCircle(p, 0.8f, new Color(0f, 0f, 0f, 0.15f), -2);
@@ -281,45 +371,60 @@ public class ChefAbility : MonoBehaviour
         if (shadow != null) Destroy(shadow.gameObject);
 
         // el cop: esquerdes a terra, ona, pols i espurnes
-        Fx.Shockwave(p, r, new Color(1f, 0.85f, 0.8f));
-        Fx.Dust(p);
-        Fx.Hit(p, Vector2.down, true);
-        for (int i = 0; i < 5; i++)
+        using (NetFx.LocalOnly())
         {
-            Vector2 cd = Random.insideUnitCircle.normalized;
-            SpriteRenderer crack = BossFx.Line(p, cd, Random.Range(1f, 2f), 0.12f, new Color(0.15f, 0.08f, 0.06f, 0.8f), "Esquerda");
-            crack.sortingOrder = -1;
-            Destroy(crack.gameObject, 1.2f);
+            Fx.Shockwave(p, r, new Color(1f, 0.85f, 0.8f));
+            Fx.Dust(p);
+            Fx.Hit(p, Vector2.down, true);
+            for (int i = 0; i < 5; i++)
+            {
+                Vector2 cd = Random.insideUnitCircle.normalized;
+                SpriteRenderer crack = BossFx.Line(p, cd, Random.Range(1f, 2f), 0.12f, new Color(0.15f, 0.08f, 0.06f, 0.8f), "Esquerda");
+                crack.sortingOrder = -1;
+                Destroy(crack.gameObject, 1.2f);
+            }
+            if (!c.Vis)
+            {
+                CameraFX.Shake(0.3f, 0.3f);
+                HitStop.Do(0.06f);
+            }
+            AudioManager.Play("crit", 0.9f, 0.7f);
+            AudioManager.Play("table", 0.8f, 0.6f);
         }
-        CameraFX.Shake(0.3f, 0.3f);
-        HitStop.Do(0.06f);
-        AudioManager.Play("crit", 0.9f, 0.7f);
-        AudioManager.Play("table", 0.8f, 0.6f);
-        int dmg = 14 + 4 * Level + 2 * DishUtil.BonusOf(this);
-        List<Collider2D> hits = Phys.Circle(p, r);
-        for (int i = 0; i < hits.Count; i++)
+        int dmg = c.Vis ? 0 : 14 + 4 * Level + 2 * DishUtil.BonusOf(c.owner);
+        if (!c.Vis)
         {
-            Enemy e = hits[i] != null ? hits[i].GetComponentInParent<Enemy>() : null;
-            if (e == null || e.IsDead) continue;
-            DamageKind.Hit(e, dmg, DmgKind.Crit, true);
-            if (!e.IsDead) e.Freeze(e.isBoss ? 0.4f : 1.2f);
+            List<Collider2D> hits = Phys.Circle(p, r);
+            for (int i = 0; i < hits.Count; i++)
+            {
+                Enemy e = hits[i] != null ? hits[i].GetComponentInParent<Enemy>() : null;
+                if (e == null || e.IsDead) continue;
+                DamageKind.Hit(e, dmg, DmgKind.Crit, true);
+                if (!e.IsDead) e.Freeze(e.isBoss ? 0.4f : 1.2f);
+            }
+            Phys.Release(hits);
         }
-        Phys.Release(hits);
         // III: l'esquerda continua endavant i talla en línia
-        if (Tier >= 3)
+        if (c.tier >= 3)
         {
             for (int s = 1; s <= 4; s++)
             {
                 Vector2 q = p + dir * (s * 1.2f);
-                Fx.Dust(q);
-                Fx.Hit(q, dir, false);
-                List<Collider2D> h2 = Phys.Circle(q, 0.9f);
-                for (int i = 0; i < h2.Count; i++)
+                using (NetFx.LocalOnly())
                 {
-                    Enemy e = h2[i] != null ? h2[i].GetComponentInParent<Enemy>() : null;
-                    if (e != null && !e.IsDead) DamageKind.Hit(e, dmg / 2, DmgKind.Crit, true);
+                    Fx.Dust(q);
+                    Fx.Hit(q, dir, false);
                 }
-                Phys.Release(h2);
+                if (!c.Vis)
+                {
+                    List<Collider2D> h2 = Phys.Circle(q, 0.9f);
+                    for (int i = 0; i < h2.Count; i++)
+                    {
+                        Enemy e = h2[i] != null ? h2[i].GetComponentInParent<Enemy>() : null;
+                        if (e != null && !e.IsDead) DamageKind.Hit(e, dmg / 2, DmgKind.Crit, true);
+                    }
+                    Phys.Release(h2);
+                }
                 yield return new WaitForSeconds(0.05f);
             }
         }
@@ -334,16 +439,19 @@ public class ChefAbility : MonoBehaviour
     }
 
     // GLASSA: una cúpula de gel es forma al teu voltant i glaça els clients
-    IEnumerator Glassa()
+    static IEnumerator Glassa(Cast c)
     {
-        Vector2 p = transform.position;
-        float r = 4.5f * DishArea.Of(this) * (Tier >= 2 ? 1.2f : 1f);
-        float freeze = Tier >= 2 ? 3f : 2.2f;
-        float bossFreeze = Tier >= 4 ? 1.6f : 0.8f;
-        Fx.FrostBurst(p, r * 0.6f);
-        FrostZone.Spawn(p, r * 0.8f, 0.5f, Tier >= 2 ? 5f : 3.5f);
-        AudioManager.Play("crit", 0.7f, 1.5f);
-        CameraFX.Shake(0.15f, 0.12f);
+        Vector2 p = c.Pos();
+        float r = 4.5f * c.area * (c.tier >= 2 ? 1.2f : 1f);
+        float freeze = c.tier >= 2 ? 3f : 2.2f;
+        float bossFreeze = c.tier >= 4 ? 1.6f : 0.8f;
+        using (NetFx.LocalOnly())
+        {
+            Fx.FrostBurst(p, r * 0.6f);
+            FrostZone.Spawn(p, r * 0.8f, 0.5f, c.tier >= 2 ? 5f : 3.5f, c.Vis); // la còpia no frena ningú
+            AudioManager.Play("crit", 0.7f, 1.5f);
+            if (!c.Vis) CameraFX.Shake(0.15f, 0.12f);
+        }
 
         // la cúpula: una corona de gel que creix
         SpriteRenderer dome = HazardFx.MakeCircle(p, r, new Color(0.75f, 0.92f, 1f, 0.9f), -1);
@@ -353,20 +461,24 @@ public class ChefAbility : MonoBehaviour
         for (float t = 0f; t < 0.3f; t += Time.deltaTime)
         {
             float k = t / 0.3f;
+            if (dome == null || fill == null) yield break;
             dome.transform.localScale = fill.transform.localScale = Vector3.one * r * 2f * Mathf.Lerp(0.2f, 1f, 1f - (1f - k) * (1f - k));
             if (Random.value < 0.6f) Fx.Snowflake(p + Random.insideUnitCircle * r);
             yield return null;
         }
-        int dmg = 4 + Level + DishUtil.BonusOf(this);
-        List<Collider2D> hits = Phys.Circle(p, r);
-        for (int i = 0; i < hits.Count; i++)
+        int dmg = c.Vis ? 0 : 4 + Level + DishUtil.BonusOf(c.owner);
+        if (!c.Vis)
         {
-            Enemy e = hits[i] != null ? hits[i].GetComponentInParent<Enemy>() : null;
-            if (e == null || e.IsDead) continue;
-            DamageKind.Hit(e, dmg, DmgKind.Ice);
-            if (!e.IsDead) e.Freeze(e.isBoss ? bossFreeze : freeze);
+            List<Collider2D> hits = Phys.Circle(p, r);
+            for (int i = 0; i < hits.Count; i++)
+            {
+                Enemy e = hits[i] != null ? hits[i].GetComponentInParent<Enemy>() : null;
+                if (e == null || e.IsDead) continue;
+                DamageKind.Hit(e, dmg, DmgKind.Ice);
+                if (!e.IsDead) e.Freeze(e.isBoss ? bossFreeze : freeze);
+            }
+            Phys.Release(hits);
         }
-        Phys.Release(hits);
         // la cúpula brilla i es va fonent
         for (float t = 0f; t < 1.5f; t += Time.deltaTime)
         {
@@ -376,39 +488,42 @@ public class ChefAbility : MonoBehaviour
             yield return null;
         }
         // III: la cúpula esclata en estelles que tornen a fer mal
-        if (Tier >= 3)
+        if (c.tier >= 3)
         {
-            for (int i = 0; i < 12; i++)
+            using (NetFx.LocalOnly())
             {
-                float a = i * 30f * Mathf.Deg2Rad;
-                Fx.IceShatter(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r, 3);
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * 30f * Mathf.Deg2Rad;
+                    Fx.IceShatter(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r, 3);
+                }
+                Fx.FrostBurst(p, r * 0.5f);
+                AudioManager.Play("box_break", 0.7f, 1.6f);
             }
-            Fx.FrostBurst(p, r * 0.5f);
-            AudioManager.Play("box_break", 0.7f, 1.6f);
-            DishUtil.HitCircle(p, r, dmg, 0f, DmgKind.Ice);
+            if (!c.Vis) DishUtil.HitCircle(p, r, dmg, 0f, DmgKind.Ice);
         }
         if (dome != null) Destroy(dome.gameObject);
         if (fill != null) Destroy(fill.gameObject);
     }
 
     // TALL DE KATANA: una estrebada que travessa la sala; un instant després, els clients tallats cauen
-    IEnumerator Katana()
+    static IEnumerator Katana(Cast c)
     {
-        int cuts = Tier >= 3 ? 3 : Tier >= 2 ? 2 : 1;
-        float length = Tier >= 4 ? 7.5f : 6f;
-        int dmg = 10 + 3 * Level + 2 * DishUtil.BonusOf(this) + (Tier >= 4 ? 6 : 0);
-        Vector2 aim = Aim();
-        Vector2 c = HazardManager.ArenaCenter;
+        int cuts = c.tier >= 3 ? 3 : c.tier >= 2 ? 2 : 1;
+        float length = c.tier >= 4 ? 7.5f : 6f;
+        int dmg = c.Vis ? 0 : 10 + 3 * Level + 2 * DishUtil.BonusOf(c.owner) + (c.tier >= 4 ? 6 : 0);
+        Vector2 aim = c.aim;
+        Vector2 ac = HazardManager.ArenaCenter;
         Vector2 half = HazardManager.ArenaSize * 0.5f - Vector2.one * 1.2f;
-        SpriteRenderer body = GetComponent<SpriteRenderer>();
+        SpriteRenderer body = c.body;
         var hitAll = new List<Enemy>();
         for (int k = 0; k < cuts; k++)
         {
             Vector2 dir = Quaternion.Euler(0f, 0f, k == 0 ? 0f : (k == 1 ? 135f : -135f)) * aim; // en X o en estrella
-            Vector2 from = transform.position;
+            Vector2 from = c.Pos();
             Vector2 to = from + dir * length;
-            to.x = Mathf.Clamp(to.x, c.x - half.x, c.x + half.x);
-            to.y = Mathf.Clamp(to.y, c.y - half.y, c.y + half.y);
+            to.x = Mathf.Clamp(to.x, ac.x - half.x, ac.x + half.x);
+            to.y = Mathf.Clamp(to.y, ac.y - half.y, ac.y + half.y);
 
             // ombres del xef al llarg del camí
             if (body != null)
@@ -416,7 +531,7 @@ public class ChefAbility : MonoBehaviour
                 {
                     GameObject g = new GameObject("OmbraKatana");
                     g.transform.position = Vector2.Lerp(from, to, i / 5f);
-                    g.transform.localScale = transform.localScale;
+                    g.transform.localScale = body.transform.localScale;
                     SpriteRenderer gs = g.AddComponent<SpriteRenderer>();
                     gs.sprite = body.sprite;
                     gs.flipX = body.flipX;
@@ -431,10 +546,17 @@ public class ChefAbility : MonoBehaviour
             SpriteRenderer line = BossFx.Line(from, seg.normalized, len, 0.22f, Color.white, "Tall");
             glow.sortingOrder = 29; line.sortingOrder = 30;
             Destroy(glow.gameObject, 0.4f); Destroy(line.gameObject, 0.4f);
-            Fx.Dust(from);
-            if (rb != null) rb.position = to; else transform.position = to;
-            Fx.Dust(to);
-            AudioManager.Play("dash", 0.9f, 1.4f + k * 0.1f);
+            using (NetFx.LocalOnly()) Fx.Dust(from);
+            if (c.owner != null)
+            {
+                if (c.owner.rb != null) c.owner.rb.position = to; else c.owner.transform.position = to;
+            }
+            c.pos = to; // la còpia visual continua des d'aquí (la de veritat ho llegeix del xef)
+            using (NetFx.LocalOnly())
+            {
+                Fx.Dust(to);
+                AudioManager.Play("dash", 0.9f, 1.4f + k * 0.1f);
+            }
             foreach (Enemy e in Enemy.All.ToArray())
             {
                 if (e == null || e.IsDead || hitAll.Contains(e)) continue;
@@ -445,7 +567,7 @@ public class ChefAbility : MonoBehaviour
             }
             yield return new WaitForSeconds(0.08f);
         }
-        HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.6f, "ZAS!", Color.white, 0.6f);
+        using (NetFx.LocalOnly()) HazardFx.Popup(c.Pos() + Vector2.up * 1.6f, "ZAS!", Color.white, 0.6f);
         // un instant de silenci... i els clients tallats cauen
         yield return new WaitForSeconds(0.18f);
         foreach (Enemy e in hitAll)
@@ -455,33 +577,37 @@ public class ChefAbility : MonoBehaviour
             SpriteRenderer cut = BossFx.Line(ep - new Vector2(0.6f, -0.3f), new Vector2(1f, -0.5f).normalized, 1.4f, 0.1f, Color.white, "TallClient");
             cut.sortingOrder = 31;
             Destroy(cut.gameObject, 0.15f);
-            Fx.Hit(ep, Vector2.right, true);
-            DamageKind.Hit(e, dmg, DmgKind.None);
+            using (NetFx.LocalOnly()) Fx.Hit(ep, Vector2.right, true);
+            if (!c.Vis) DamageKind.Hit(e, dmg, DmgKind.None);
         }
-        CameraFX.Shake(0.15f, 0.15f);
+        if (!c.Vis) using (NetFx.LocalOnly()) CameraFX.Shake(0.15f, 0.15f);
     }
 
     // EL FORN DE LLENYA: un anell de flames que s'encén al teu voltant i et segueix.
     // - La vora és un mur de foc: els clients que la travessen es cremen i surten empesos cap enfora.
     // - A dins, el caliu també crema (menys).
     // - En acabar, l'anell esclata cap enfora en una fogonada.
-    IEnumerator Forn()
+    static IEnumerator Forn(Cast c)
     {
-        float Dur = Tier >= 2 ? 5.5f : 4.5f;
+        float Dur = c.tier >= 2 ? 5.5f : 4.5f;
         const int Points = 14;
-        float r = 2.8f * DishArea.Of(this) * (Tier >= 3 ? 1.25f : 1f);
-        int ringDmg = 3 + Level / 2 + DishUtil.BonusOf(this);     // la vora (el mur de foc)
-        int coreDmg = 1 + Level / 4 + DishUtil.BonusOf(this) / 2; // el caliu de dins
+        float r = 2.8f * c.area * (c.tier >= 3 ? 1.25f : 1f);
+        int ringDmg = c.Vis ? 0 : 3 + Level / 2 + DishUtil.BonusOf(c.owner);     // la vora (el mur de foc)
+        int coreDmg = c.Vis ? 0 : 1 + Level / 4 + DishUtil.BonusOf(c.owner) / 2; // el caliu de dins
 
-        AudioManager.Play("explosion", 0.45f, 0.65f);
-        AudioManager.Play("fuse", 0.8f, 0.8f);
-        Fx.Shockwave(transform.position, r, new Color(1f, 0.55f, 0.15f));
+        Vector2 start = c.Pos();
+        using (NetFx.LocalOnly())
+        {
+            AudioManager.Play("explosion", 0.45f, 0.65f);
+            AudioManager.Play("fuse", 0.8f, 0.8f);
+            Fx.Shockwave(start, r, new Color(1f, 0.55f, 0.15f));
+        }
 
         // el terra: el caliu a dins i una vora més encesa
         // una corona encesa a la vora (no un disc pla) i, a dins, només una mica d'escalfor
-        SpriteRenderer edge = HazardFx.MakeCircle(transform.position, r, new Color(1f, 0.5f, 0.1f, 0.85f), -2);
+        SpriteRenderer edge = HazardFx.MakeCircle(start, r, new Color(1f, 0.5f, 0.1f, 0.85f), -2);
         edge.sprite = Fx.RingBand();
-        SpriteRenderer core = HazardFx.MakeCircle(transform.position, r * 0.9f, new Color(1f, 0.55f, 0.15f, 0.07f), -3);
+        SpriteRenderer core = HazardFx.MakeCircle(start, r * 0.9f, new Color(1f, 0.55f, 0.15f, 0.07f), -3);
         Destroy(edge.gameObject, Dur + 1f);
         Destroy(core.gameObject, Dur + 1f);
 
@@ -490,7 +616,7 @@ public class ChefAbility : MonoBehaviour
         float nextFx = 0f, nextDmg = 0f;
         for (float t = 0f; t < Dur; t += Time.deltaTime)
         {
-            Vector2 p = transform.position;
+            Vector2 p = c.Pos();
             // s'encén: l'anell creix de dins cap enfora durant 0,3 s
             float grow = Mathf.Clamp01(t / 0.3f);
             float rr = r * Mathf.Lerp(0.3f, 1f, 1f - (1f - grow) * (1f - grow));
@@ -513,7 +639,7 @@ public class ChefAbility : MonoBehaviour
             }
 
             // el mal: cada client, com a molt cada 0,3 s
-            if (t >= nextDmg && grow >= 1f)
+            if (!c.Vis && t >= nextDmg && grow >= 1f)
             {
                 nextDmg = t + 0.1f;
                 List<Collider2D> hits = Phys.Circle(p, rr + 0.5f);
@@ -536,21 +662,25 @@ public class ChefAbility : MonoBehaviour
         }
 
         // la fogonada final: l'anell esclata cap enfora
-        Vector2 end = transform.position;
-        for (int i = 0; i < 8; i++)
+        Vector2 end = c.Pos();
+        using (NetFx.LocalOnly())
         {
-            float a = i * 45f * Mathf.Deg2Rad;
-            Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-            for (int k = 0; k < 3; k++) Fx.FlameJet(end + dir * r * 0.7f, dir, 2f, 12f, 1f);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * 45f * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                for (int k = 0; k < 3; k++) Fx.FlameJet(end + dir * r * 0.7f, dir, 2f, 12f, 1f);
+            }
+            Fx.Shockwave(end, r * 1.3f, new Color(1f, 0.5f, 0.12f));
+            Fx.Scorch(end, r, 1f);
+            if (!c.Vis) CameraFX.Shake(0.2f, 0.18f);
+            AudioManager.Play("explosion", 0.6f, 0.9f);
         }
-        Fx.Shockwave(end, r * 1.3f, new Color(1f, 0.5f, 0.12f));
-        Fx.Scorch(end, r, 1f);
-        CameraFX.Shake(0.2f, 0.18f);
-        AudioManager.Play("explosion", 0.6f, 0.9f);
-        DishUtil.HitCircle(end, r + 1f, (ringDmg + 2) * (Tier >= 4 ? 2 : 1), 8f, DmgKind.Fire);
+        if (!c.Vis) DishUtil.HitCircle(end, r + 1f, (ringDmg + 2) * (c.tier >= 4 ? 2 : 1), 8f, DmgKind.Fire);
         if (edge != null) Destroy(edge.gameObject);
         if (core != null) Destroy(core.gameObject);
     }
+
 
     // ---------- EL RELLOTGE (a baix a l'esquerra) ----------
 
@@ -641,3 +771,6 @@ public class ChefAbility : MonoBehaviour
         if (hudRoot != null) Destroy(hudRoot.parent.gameObject);
     }
 }
+
+// on corren les còpies visuals de les habilitats dels altres jugadors (en línia)
+public class AbilityFxRunner : MonoBehaviour { }

@@ -107,6 +107,7 @@ public class EstemNetworkManager : NetworkManager
         ResetLobby();
         leaving = false;
         Stopping = false;
+        NetGame.RunEnded = false;
         NetGame.StatusMessage = null;
         try
         {
@@ -135,6 +136,7 @@ public class EstemNetworkManager : NetworkManager
         gotLobbyInfo = false;
         timedOut = false;
         menuAfterLoad = false;
+        NetGame.RunEnded = false;
         joinAddress = string.IsNullOrWhiteSpace(address) ? "localhost" : address.Trim();
         NetGame.StatusMessage = null;
         networkAddress = joinAddress;
@@ -194,12 +196,18 @@ public class EstemNetworkManager : NetworkManager
 
     // ---------- CANVIS D'ESCENA ----------
 
-    // sortir de l'escena del joc (Game Over, guanyar, "sortir al menú", tornar a començar...) és deixar la partida en línia
+    // una de les pantalles de final de partida (Game Over o victòria)
+    public static bool IsEndScene(string scene) { return scene == SceneNames.GameOver || scene == SceneNames.Win; }
+
+    // sortir de l'escena del joc ("sortir al menú"...) és deixar la partida en línia; però en acabar-se la partida,
+    // tothom passa a la pantalla final sense tallar la connexió (l'amfitrió hi pot fer "Tornar a jugar")
     void OnActiveSceneChanged(Scene from, Scene to)
     {
         string previous = currentScene;
         currentScene = to.name;
-        if (previous == SceneNames.Game && NetGame.Active && !leaving)
+        bool fromRun = previous == SceneNames.Game || IsEndScene(previous);
+        bool toEnd = IsEndScene(to.name) && NetGame.RunEnded;
+        if (fromRun && to.name != SceneNames.Game && !toEnd && NetGame.Active && !leaving)
             Shutdown();
         // s'ha acabat de carregar el joc d'una partida que ja no hi és: cap al menú (si no, seria una partida sola)
         if (menuAfterLoad && to.name == SceneNames.Game && !NetGame.Active)
@@ -214,7 +222,11 @@ public class EstemNetworkManager : NetworkManager
         base.OnClientChangeScene(newSceneName, sceneOperation, customHandling);
         // el client que s'hi ha unit comença una partida neta (l'amfitrió ja ho ha fet a StartGame)
         if (newSceneName == SceneNames.Game) NetGame.RunEnded = false;
-        if (newSceneName == SceneNames.Game && !NetworkServer.active) ResetRunState();
+        if (newSceneName == SceneNames.Game && !NetworkServer.active)
+        {
+            ResetRunState();
+            NetCombat.Stopped(); // res de la partida anterior (rètol d'espera, música del cap...) a la nova
+        }
     }
 
     public override void OnClientSceneChanged()
@@ -262,9 +274,10 @@ public class EstemNetworkManager : NetworkManager
     {
         base.OnServerConnect(conn);
         int slot = conn is LocalConnectionToClient ? 0 : FreeSlot();
-        if (slot < 0)
+        // la sala és plena, o la partida s'acaba d'acabar (a la pantalla final no s'hi pot entrar)
+        if (slot < 0 || (NetGame.RunEnded && !(conn is LocalConnectionToClient)))
         {
-            conn.Disconnect(); // la sala és plena
+            conn.Disconnect();
             return;
         }
         slots[conn.connectionId] = slot;
@@ -273,19 +286,23 @@ public class EstemNetworkManager : NetworkManager
 
     public override void OnServerDisconnect(NetworkConnectionToClient conn)
     {
-        // "J2 ha marxat" (abans de destruir el seu fantasma: els clients encara el veuen)
+        // "J2 s'ha desconnectat" (abans de destruir el seu fantasma: els clients encara el veuen),
+        // a la partida i a les pantalles finals (a la sala ja es veu el nombre de jugadors)
         int left = -1;
         Vector2 at = Vector2.zero;
-        if (!(conn is LocalConnectionToClient) && conn.identity != null && slots.TryGetValue(conn.connectionId, out int s)
-            && SceneManager.GetActiveScene().name == SceneNames.Game)
+        string scene = SceneManager.GetActiveScene().name;
+        if (!(conn is LocalConnectionToClient) && slots.TryGetValue(conn.connectionId, out int s)
+            && (scene == SceneNames.Game || IsEndScene(scene)) && !Stopping)
         {
             left = s;
-            at = conn.identity.transform.position;
-            if (NetworkClient.active) NetPlayer.LeftPopup(left, at);
+            if (conn.identity != null) at = conn.identity.transform.position;
+            if (NetworkClient.active) NetPlayer.LeftPopup(left, at, conn.identity != null);
         }
         slots.Remove(conn.connectionId);
         BroadcastLobby(left, at);
-        base.OnServerDisconnect(conn); // destrueix el seu fantasma
+        // destrueix el seu intermediari (PlayerRef el treu sol; els enemics en busquen un altre; si era l'últim
+        // dret i els altres són a terra, l'amfitrió perd la partida: PlayerHealth.UpdateDown)
+        base.OnServerDisconnect(conn);
     }
 
     // el primer número lliure per a un jugador que no és l'amfitrió (1..3)
@@ -363,8 +380,9 @@ public class EstemNetworkManager : NetworkManager
         gotLobbyInfo = true;
         LobbyPlayers = msg.players;
         GameStarted = msg.started;
-        if (msg.leftSlot >= 0 && NetworkClient.localPlayer != null && SceneManager.GetActiveScene().name == SceneNames.Game)
-            NetPlayer.LeftPopup(msg.leftSlot, msg.leftPos);
+        string scene = SceneManager.GetActiveScene().name;
+        if (msg.leftSlot >= 0 && (scene == SceneNames.Game || IsEndScene(scene)))
+            NetPlayer.LeftPopup(msg.leftSlot, msg.leftPos, scene == SceneNames.Game && NetworkClient.localPlayer != null);
         NetGame.RaiseLobbyChanged();
     }
 
@@ -372,24 +390,22 @@ public class EstemNetworkManager : NetworkManager
     {
         base.OnClientDisconnect();
         if (leaving || NetworkServer.active) return;
-        // la partida ja s'havia acabat (game over o victòria): la pantalla final ja ve, no anem al menú
-        if (NetGame.RunEnded)
-        {
-            leaving = true;
-            Stopping = true;
-            return;
-        }
 
         // no l'hem tancat nosaltres: s'explica al menú
         if (!clientConnected) NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
-        else if (!gotLobbyInfo) NetGame.StatusMessage = "No s'ha pogut entrar a la partida (potser ja és plena)";
+        else if (!gotLobbyInfo) NetGame.StatusMessage = "No s'ha pogut entrar a la partida (potser ja és plena o just s'acaba d'acabar)";
         else if (timedOut) NetGame.StatusMessage = "S'ha perdut la connexió amb l'amfitrió";
         else NetGame.StatusMessage = "L'amfitrió ha tancat la partida";
         leaving = true;
         Stopping = true;
 
-        if (SceneManager.GetActiveScene().name == SceneNames.Game)
+        // de la partida o de la pantalla final, cap al menú (el temps i les pantalles a sobre es refan en carregar-lo)
+        string scene = SceneManager.GetActiveScene().name;
+        if (scene == SceneNames.Game || IsEndScene(scene))
+        {
+            Time.timeScale = 1f;
             Iris.LoadScene(SceneNames.MainMenu);
+        }
         else if (loadingSceneAsync != null)
             menuAfterLoad = true; // encara s'està carregant el joc
     }

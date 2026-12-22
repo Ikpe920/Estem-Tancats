@@ -28,6 +28,7 @@ public class PauseMenu : MonoBehaviour
     private Button filmButton;
     private TextMeshProUGUI helpText;
     private Button restartButton, menuButton;
+    private string menuLabel = "Menú principal"; // en línia canvia (sortir / tancar la partida per a tothom)
 
     // "Tornar a començar" i "Menú principal" demanen una segona pulsació (no es perd la partida per error)
     const float ConfirmTime = 3f;
@@ -130,6 +131,9 @@ public class PauseMenu : MonoBehaviour
         RefreshFilm();
         // en línia, "tornar a començar" tallaria la connexió i faria una partida sola: no hi és
         if (restartButton != null) restartButton.gameObject.SetActive(!NetGame.Active);
+        // en línia: el client només surt ell; l'amfitrió tanca la partida de tothom (tots tornen al menú)
+        menuLabel = !NetGame.Active ? "Menú principal" : NetGame.IsHost ? "Tancar la partida (tothom)" : "Sortir al menú";
+        if (menuButton != null) SetLabel(menuButton, menuLabel);
         root.SetActive(true);
         AudioManager.Play("ui_click");
 
@@ -162,14 +166,16 @@ public class PauseMenu : MonoBehaviour
 
     void GoToMenu()
     {
-        if (!Confirm(menuButton, "Menú principal")) return;
+        if (!Confirm(menuButton, menuLabel, NetGame.IsHost ? "Segur? Tothom tornarà al menú" : ConfirmLabel)) return;
         IsOpen = false;
         Time.timeScale = 1f;
+        // en sortir de l'escena del joc es tanca la connexió (EstemNetworkManager): als altres els arriba
+        // "L'amfitrió ha tancat la partida" (si és l'amfitrió) o "J2 s'ha desconnectat" (si és un client)
         Iris.LoadScene(SceneNames.MainMenu);
     }
 
     // true si és la segona pulsació (dins del temps); si no, canvia el text i espera
-    bool Confirm(Button b, string label)
+    bool Confirm(Button b, string label, string confirmText = ConfirmLabel)
     {
         if (b == null) return true;
         if (armedButton == b && Time.unscaledTime < armedUntil) { Disarm(); return true; }
@@ -177,7 +183,7 @@ public class PauseMenu : MonoBehaviour
         armedButton = b;
         armedLabel = label;
         armedUntil = Time.unscaledTime + ConfirmTime;
-        SetLabel(b, ConfirmLabel);
+        SetLabel(b, confirmText);
         return false;
     }
 
