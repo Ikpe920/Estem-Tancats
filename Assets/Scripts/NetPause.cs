@@ -303,6 +303,7 @@ public class NetPause : MonoBehaviour
         sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         sc.referenceResolution = new Vector2(1920f, 1080f);
         sc.matchWidthOrHeight = 0.5f;
+        if (Plataforma.Tactil) sc.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         RectTransform box = MenuScreens.Rect(banner.transform, "Fons", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
         box.sizeDelta = new Vector2(760f, 190f);

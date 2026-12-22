@@ -15,6 +15,7 @@ public class HUD : MonoBehaviour
 
     void Start()
     {
+        if (Plataforma.Tactil) VesALaZonaSegura();
         if (comboText == null && scoreText != null)
         {
             comboText = Instantiate(scoreText, scoreText.transform.parent);
@@ -24,6 +25,28 @@ public class HUD : MonoBehaviour
             comboText.text = "";
         }
         Decorate();
+    }
+
+    // mòbil: tot el HUD de l'escena (cors, punts, onada, barra del cap) passa a la zona segura.
+    // Es queda al canvas el que tapa tota la pantalla.
+    void VesALaZonaSegura()
+    {
+        if (scoreText == null) return;
+        Transform canvas = scoreText.transform.parent;
+        RectTransform zona = ZonaSegura.Dins(canvas);
+        zona.SetAsFirstSibling();
+        for (int i = canvas.childCount - 1; i > 0; i--)
+        {
+            RectTransform rt = canvas.GetChild(i) as RectTransform;
+            if (rt == null || (rt.anchorMin == Vector2.zero && rt.anchorMax == Vector2.one)) continue;
+            rt.SetParent(zona, false);
+            rt.SetAsFirstSibling(); // es recorren del revés: queden en el mateix ordre
+        }
+        if (healthText != null) // els cors, una mica més grans i lluny de la cantonada rodona
+        {
+            healthText.rectTransform.anchoredPosition = new Vector2(16f, -10f);
+            healthText.rectTransform.localScale = Vector3.one * 1.25f;
+        }
     }
 
     // ---------- ASPECTE ----------

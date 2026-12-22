@@ -127,11 +127,13 @@ public class PauseMenu : MonoBehaviour
         // en línia: el client només surt ell; l'amfitrió tanca la partida de tothom (tots tornen al menú)
         menuLabel = !NetGame.Active ? "Menú principal" : NetGame.IsHost ? "Tancar la partida (tothom)" : "Sortir al menú";
         if (menuButton != null) SetLabel(menuButton, menuLabel);
+        if (tactil && menuButton != null) // al mòbil van de costat: en línia, el del menú queda sol al mig
+            ((RectTransform)menuButton.transform).anchoredPosition = new Vector2(NetGame.Active ? 0f : ColumnaX, FilaY(1));
         root.SetActive(true);
         AudioManager.Play("ui_click");
 
         // perquè es pugui navegar amb el comandament
-        if (EventSystem.current != null && continueButton != null)
+        if (EventSystem.current != null && continueButton != null && GamepadInput.Mode != GamepadInput.ControlMode.Tactil)
             EventSystem.current.SetSelectedGameObject(continueButton.gameObject);
     }
 
@@ -228,6 +230,11 @@ public class PauseMenu : MonoBehaviour
         if (t != null) t.text = GamepadInput.UsingGamepad && !GamepadInput.CanRumble
             ? "Vibració: no disponible en aquest comandament"
             : (Plataforma.Tactil ? "Vibració: " : "Vibració del comandament: ") + (GamepadInput.Vibration ? "Sí" : "No");
+        if (helpText != null && GamepadInput.Mode == GamepadInput.ControlMode.Tactil)
+        {
+            helpText.text = ""; // es toquen els botons
+            return;
+        }
         if (helpText != null)
             helpText.text = GamepadInput.UsingGamepad
                 ? GamepadInput.StartButton() + " o " + GamepadInput.East() + " per continuar"
@@ -291,6 +298,7 @@ public class PauseMenu : MonoBehaviour
         root.GetComponent<Image>().color = new Color(0.06f, 0.04f, 0.06f, 0.82f);
 
         Transform p = root.transform;
+        if (Plataforma.Tactil) { BuildTactil(ZonaSegura.Dins(p)); return; }
         EndScreenUI.CreateText(p, "Titol", "PAUSA", 96f, new Vector2(0.5f, 0.83f), new Vector2(900f, 140f),
             new Color(1f, 0.8f, 0.3f), true);
 
@@ -327,5 +335,55 @@ public class PauseMenu : MonoBehaviour
         helpText = EndScreenUI.CreateText(p, "Ajuda", "", 28f, new Vector2(0.5f, 0.09f),
             new Vector2(900f, 60f), new Color(0.85f, 0.78f, 0.65f));
         helpText.raycastTarget = false;
+    }
+
+    // ---------- AL MÒBIL ----------
+    // Botons més grans, a dues columnes (en una de sola no hi cabrien). Les mides, amb la pantalla de 1920x1080:
+    // cada fila fa 125 d'alt i en deixa 20 fins a la següent.
+    const float ColumnaX = 290f;
+    private bool tactil;
+
+    static float FilaY(int fila) { return 225f - 145f * fila; }
+
+    void BuildTactil(Transform p)
+    {
+        tactil = true;
+        Color gris = new Color(0.30f, 0.30f, 0.35f);
+        Vector2 mida = new Vector2(550f, 125f), petit = new Vector2(125f, 125f);
+
+        TextMeshProUGUI titol = EndScreenUI.CreateText(p, "Titol", "PAUSA", 96f, new Vector2(0.5f, 0.5f), new Vector2(900f, 130f),
+            new Color(1f, 0.8f, 0.3f), true);
+        titol.raycastTarget = false;
+        titol.rectTransform.anchoredPosition = new Vector2(0f, 385f);
+
+        continueButton = Boto(p, "Continuar", new Vector2(0f, FilaY(0)), new Vector2(1130f, 125f), new Color(0.20f, 0.45f, 0.25f), Resume);
+        restartButton = Boto(p, "Tornar a començar", new Vector2(-ColumnaX, FilaY(1)), mida, new Color(0.55f, 0.33f, 0.12f), Restart);
+        menuButton = Boto(p, "Menú principal", new Vector2(ColumnaX, FilaY(1)), mida, gris, GoToMenu);
+        tutorialButton = Boto(p, "Tornar a veure el tutorial", new Vector2(-ColumnaX, FilaY(2)), mida, new Color(0.25f, 0.35f, 0.50f), EnableTutorial);
+        vibrationButton = Boto(p, "", new Vector2(ColumnaX, FilaY(2)), mida, gris, ToggleVibration);
+        filmButton = Boto(p, "", new Vector2(-ColumnaX, FilaY(3)), mida, new Color(0.40f, 0.30f, 0.18f), ToggleFilm);
+
+        // volum: [-]  Volum: 80%  [+]
+        Boto(p, "-", new Vector2(ColumnaX - 212f, FilaY(3)), petit, gris, () => ChangeVolume(-VolumeStep));
+        volumeText = EndScreenUI.CreateText(p, "Volum", "", 40f, new Vector2(0.5f, 0.5f), new Vector2(290f, 80f), Color.white);
+        volumeText.raycastTarget = false;
+        volumeText.rectTransform.anchoredPosition = new Vector2(ColumnaX, FilaY(3));
+        Boto(p, "+", new Vector2(ColumnaX + 212f, FilaY(3)), petit, gris, () => ChangeVolume(VolumeStep));
+
+        // només amb comandament
+        helpText = EndScreenUI.CreateText(p, "Ajuda", "", 28f, new Vector2(0.5f, 0.5f), new Vector2(1100f, 60f), new Color(0.85f, 0.78f, 0.65f));
+        helpText.raycastTarget = false;
+        helpText.rectTransform.anchoredPosition = new Vector2(0f, FilaY(3) - 120f);
+    }
+
+    static Button Boto(Transform p, string text, Vector2 pos, Vector2 mida, Color color, UnityEngine.Events.UnityAction accio)
+    {
+        Button b = EndScreenUI.CreateButton(p, text, new Vector2(0.5f, 0.5f), mida, color, accio);
+        ((RectTransform)b.transform).anchoredPosition = pos;
+        TextMeshProUGUI t = b.GetComponentInChildren<TextMeshProUGUI>();
+        t.enableAutoSizing = true; // n'hi ha que s'allarguen
+        t.fontSizeMin = 18f;
+        t.fontSizeMax = 34f;
+        return b;
     }
 }

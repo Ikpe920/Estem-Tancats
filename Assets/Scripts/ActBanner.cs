@@ -39,6 +39,7 @@ public class ActBanner : MonoBehaviour
         s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         s.referenceResolution = new Vector2(1920f, 1080f);
         s.matchWidthOrHeight = 0.5f;
+        if (Plataforma.Tactil) s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         b.canvasRt = canvasGo.GetComponent<RectTransform>();
         return b;
     }
@@ -114,13 +115,15 @@ public class ActBanner : MonoBehaviour
             act.rectTransform.anchoredPosition += new Vector2(170f, 0f);
         }
 
+        // des d'on entra la franja: en una pantalla de mòbil, més ampla, ha de començar més lluny
+        float fora = Plataforma.Tactil ? Mathf.Max(2200f, 1080f * Screen.width / Screen.height + 50f) : 2200f;
         float total = 0.5f + hold + 0.45f;
         for (float t = 0f; t < total; t += Time.unscaledDeltaTime) // el joc pot estar aturat
         {
             if (cut != null && t < total - 0.45f && cut()) t = total - 0.45f;
             float kin = Ease(Mathf.Clamp01(t / 0.4f));
             float kout = Mathf.Clamp01((t - (total - 0.45f)) / 0.45f);
-            band.anchoredPosition = new Vector2(-2200f * (1f - kin) + 2200f * kout * kout, 0f);
+            band.anchoredPosition = new Vector2(-fora * (1f - kin) + fora * kout * kout, 0f);
             dim.color = new Color(0f, 0f, 0f, 0.45f * (kin - kout));
             act.alpha = Mathf.Clamp01((t - 0.25f) / 0.25f);
             float kt = Mathf.Clamp01((t - 0.35f) / 0.22f);

@@ -446,12 +446,13 @@ public class ControlsTactils : MonoBehaviour
         float x = esquerrans ? 0f : 1f, cap = esquerrans ? mida : -mida;
         PosaPalanca(baseMou, pomMou, new Vector2(1f - x, 0f), new Vector2(-240f * cap, 240f * mida));
         PosaPalanca(baseApunta, pomApunta, new Vector2(x, 0f), new Vector2(240f * cap, 240f * mida));
-        Posa(Boto.Dash, new Vector2(x, 0f), new Vector2(465f * cap, 140f * mida), 170f * mida);
+        Posa(Boto.Dash, new Vector2(x, 0f), new Vector2(465f * cap, 155f * mida), 170f * mida);
         Posa(Boto.Habilitat, new Vector2(x, 0f), new Vector2(450f * cap, 335f * mida), 155f * mida);
         Posa(Boto.Bolcar, new Vector2(x, 0f), new Vector2(240f * cap, 465f * mida), 155f * mida);
+        // (els botons deixen 60 píxels a la vora: hi van les fletxes dels clients de fora, OffscreenIndicators)
         // a dalt: la pausa sota els punts (i el rellotge del menú degustació), i els plats sota els cors
-        Posa(Boto.Pausa, Vector2.one, new Vector2(-95f, BossRush.Active ? -315f : -225f), 130f);
-        Posa(Boto.Plats, new Vector2(0f, 1f), new Vector2(95f, -190f), 130f);
+        Posa(Boto.Pausa, Vector2.one, new Vector2(-125f, BossRush.Active ? -315f : -225f), 130f);
+        Posa(Boto.Plats, new Vector2(0f, 1f), new Vector2(125f, -190f), 130f);
     }
 
     void PosaPalanca(RectTransform fons, RectTransform pom, Vector2 ancora, Vector2 pos)

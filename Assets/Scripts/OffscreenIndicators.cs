@@ -64,6 +64,14 @@ public class OffscreenIndicators : MonoBehaviour
             Vector2 screen = new Vector2(Screen.width, Screen.height);
             Vector2 center = screen * 0.5f;
             Vector2 half = center - Vector2.one * EdgeMargin * scale;
+            if (Plataforma.Tactil)
+            {
+                // a la vora de la zona segura, i amb la mateixa escala que els controls (que no s'hi toquin)
+                Rect zona = Screen.safeArea;
+                scale = Mathf.Min(screen.x / 1920f, screen.y / 1080f);
+                center = zona.center;
+                half = zona.size * 0.5f - Vector2.one * EdgeMargin * scale;
+            }
 
             // primer els caps, perquè no es quedin sense fletxa si n'hi ha moltes
             for (int pass = 0; pass < 2 && used < MaxArrows; pass++)
