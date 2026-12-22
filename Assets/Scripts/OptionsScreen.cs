@@ -8,7 +8,7 @@ using TMPro;
 //  OPCIONS (des del menú principal)
 // =====================================================================
 // Volum general, música i efectes per separat, filtre de pel·lícula, vibració, pantalla completa,
-// dificultat i tutorial. I dues pàgines més: Controls i Crèdits.
+// dificultat i tutorial. I més pàgines: Controls, Accessibilitat, Crèdits i, al mòbil, Controls tàctils.
 // Tot es guarda al dispositiu (PlayerPrefs). Esc / B tornen enrere.
 public static class GameSettings
 {
@@ -85,8 +85,9 @@ public class OptionsScreen : MonoBehaviour
     static readonly Color BtnGold = new Color(0.55f, 0.40f, 0.15f);
 
     private RectTransform root;
-    private GameObject mainPage, controlsPage, creditsPage, accessPage;
+    private GameObject mainPage, controlsPage, creditsPage, accessPage, touchPage;
     private Button shakeButton, flashButton, bigTextButton, warnButton;
+    private Button autoAimButton, sizeButton, alphaButton, leftyButton, phoneVibrationButton; // controls tàctils
     private TextMeshProUGUI masterText, musicText, sfxText;
     private Button filmButton, vibrationButton, fullscreenButton, difficultyButton, tutorialButton, firstButton;
     private GameObject lastSelected;
@@ -136,6 +137,11 @@ public class OptionsScreen : MonoBehaviour
         BuildControls(controlsPage.transform);
         BuildCredits(creditsPage.transform);
         BuildAccess(accessPage.transform);
+        if (Plataforma.Tactil)
+        {
+            touchPage = Page("ControlsTactils");
+            BuildTouch(touchPage.transform);
+        }
         Show(mainPage);
         RefreshAll();
     }
@@ -156,6 +162,7 @@ public class OptionsScreen : MonoBehaviour
         controlsPage.SetActive(page == controlsPage);
         creditsPage.SetActive(page == creditsPage);
         accessPage.SetActive(page == accessPage);
+        if (touchPage != null) touchPage.SetActive(page == touchPage);
         // perquè es pugui navegar amb el comandament
         Button first = page.GetComponentInChildren<Button>();
         if (page == mainPage && firstButton != null) first = firstButton;
@@ -174,12 +181,7 @@ public class OptionsScreen : MonoBehaviour
         sfxText = VolumeRow(p, "Efectes de so", y, d => { GameSettings.SfxVolume = Round(GameSettings.SfxVolume + d); RefreshAll(); AudioManager.Play("coin"); }, out _); y -= dy;
 
         filmButton = ToggleRow(p, "Filtre de pel·lícula antiga", y, () => { FilmFilter.Enabled = !FilmFilter.Enabled; RefreshAll(); }); y -= dy;
-        vibrationButton = ToggleRow(p, "Vibració del comandament", y, () =>
-        {
-            GamepadInput.Vibration = !GamepadInput.Vibration;
-            if (GamepadInput.Vibration) GamepadInput.Rumble(0.4f, 0.4f, 0.2f);
-            RefreshAll();
-        }); y -= dy;
+        vibrationButton = ToggleRow(p, Plataforma.Tactil ? "Vibració" : "Vibració del comandament", y, ToggleVibration); y -= dy;
         fullscreenButton = ToggleRow(p, "Pantalla completa", y, () => { Screen.fullScreen = !Screen.fullScreen; Invoke(nameof(RefreshAll), 0.1f); }); y -= dy;
         difficultyButton = ToggleRow(p, "Dificultat", y, () =>
         {
@@ -190,10 +192,37 @@ public class OptionsScreen : MonoBehaviour
         tutorialButton = ToggleRow(p, "Tutorial", y, () => { TutorialHints.Done = !TutorialHints.Done; RefreshAll(); }); y -= dy;
 
         Vector2 size = new Vector2(300f, 72f);
-        EndScreenUI.CreateButton(p, "Controls", new Vector2(0.23f, 0.1f), size, BtnGold, () => Show(controlsPage));
-        EndScreenUI.CreateButton(p, "Accessibilitat", new Vector2(0.41f, 0.1f), size, BtnGold, () => Show(accessPage));
-        EndScreenUI.CreateButton(p, "Crèdits", new Vector2(0.59f, 0.1f), size, BtnGold, () => Show(creditsPage));
-        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.77f, 0.1f), size, new Color(0.20f, 0.45f, 0.25f), Close);
+        float left = 0f; // al mòbil hi ha un botó més: la fila s'eixampla
+        if (Plataforma.Tactil)
+        {
+            left = 0.09f;
+            EndScreenUI.CreateButton(p, "Controls tàctils", new Vector2(0.68f, 0.1f), size, BtnGold, () => Show(touchPage));
+        }
+        EndScreenUI.CreateButton(p, "Controls", new Vector2(0.23f - left, 0.1f), size, BtnGold, () => Show(controlsPage));
+        EndScreenUI.CreateButton(p, "Accessibilitat", new Vector2(0.41f - left, 0.1f), size, BtnGold, () => Show(accessPage));
+        EndScreenUI.CreateButton(p, "Crèdits", new Vector2(0.59f - left, 0.1f), size, BtnGold, () => Show(creditsPage));
+        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.77f + left, 0.1f), size, new Color(0.20f, 0.45f, 0.25f), Close);
+    }
+
+    void ToggleVibration()
+    {
+        GamepadInput.Vibration = !GamepadInput.Vibration;
+        if (GamepadInput.Vibration) GamepadInput.Rumble(0.4f, 0.4f, 0.2f);
+        RefreshAll();
+    }
+
+    // ---------- CONTROLS TÀCTILS (només al mòbil) ----------
+
+    void BuildTouch(Transform p)
+    {
+        Title(p, "CONTROLS TÀCTILS");
+        float y = 0.7f, dy = 0.1f;
+        autoAimButton = ToggleRow(p, "Apuntat automàtic", y, () => { ControlsTactils.OpcioApuntaSol = !ControlsTactils.OpcioApuntaSol; RefreshAll(); }); y -= dy;
+        sizeButton = ToggleRow(p, "Mida dels controls", y, () => { ControlsTactils.OpcioMida = (ControlsTactils.OpcioMida + 1) % 3; RefreshAll(); }); y -= dy;
+        alphaButton = ToggleRow(p, "Transparència", y, () => { ControlsTactils.OpcioTransparencia = (ControlsTactils.OpcioTransparencia + 25) % 100; RefreshAll(); }); y -= dy;
+        leftyButton = ToggleRow(p, "Controls per a esquerrans", y, () => { ControlsTactils.OpcioEsquerrans = !ControlsTactils.OpcioEsquerrans; RefreshAll(); }); y -= dy;
+        phoneVibrationButton = ToggleRow(p, "Vibració", y, ToggleVibration);
+        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.20f, 0.45f, 0.25f), () => Show(mainPage));
     }
 
     // ---------- ACCESSIBILITAT ----------
@@ -259,6 +288,12 @@ public class OptionsScreen : MonoBehaviour
         SetText(flashButton, Accessibility.Flashes ? "Sí" : "Suaus");
         SetText(bigTextButton, Accessibility.BigText ? "Sí" : "No");
         SetText(warnButton, Accessibility.StrongWarnings ? "Sí" : "No");
+        if (touchPage == null) return;
+        SetText(autoAimButton, ControlsTactils.OpcioApuntaSol ? "Sí" : "No");
+        SetText(sizeButton, ControlsTactils.OpcioMida == 0 ? "Petita" : ControlsTactils.OpcioMida == 1 ? "Normal" : "Gran");
+        SetText(alphaButton, ControlsTactils.OpcioTransparencia + "%");
+        SetText(leftyButton, ControlsTactils.OpcioEsquerrans ? "Sí" : "No");
+        SetText(phoneVibrationButton, GamepadInput.Vibration ? "Sí" : "No");
     }
 
     static void SetText(Button b, string text)

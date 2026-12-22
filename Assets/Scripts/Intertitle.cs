@@ -154,7 +154,7 @@ public class Intertitle : MonoBehaviour
         Mouse ms = Mouse.current;
         if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)) return true;
         if (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) return true;
-        if (ms != null && ms.leftButton.wasPressedThisFrame) return true;
+        if ((ms != null && ms.leftButton.wasPressedThisFrame) || ControlsTactils.Toc) return true;
         return false;
     }
 
