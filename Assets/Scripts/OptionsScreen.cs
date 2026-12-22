@@ -90,6 +90,8 @@ public class OptionsScreen : MonoBehaviour
     private Button autoAimButton, sizeButton, alphaButton, leftyButton, phoneVibrationButton; // controls tàctils
     private TextMeshProUGUI masterText, musicText, sfxText;
     private Button filmButton, vibrationButton, fullscreenButton, difficultyButton, tutorialButton, firstButton;
+    const float AltTactil = 114f;  // l'alçada dels botons al mòbil
+    private int columna = -1;      // al mòbil, la pàgina principal té dues columnes (0 i 1); -1: una de sola
     private GameObject lastSelected;
     private CanvasGroup sceneGroup; // el canvas de l'escena, bloquejat mentre som oberts
     private bool sceneWasInteractable = true;
@@ -128,6 +130,7 @@ public class OptionsScreen : MonoBehaviour
         root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
         root.offsetMin = root.offsetMax = Vector2.zero;
         bg.GetComponent<Image>().color = Panel;
+        root = ZonaSegura.Dins(root);
 
         mainPage = Page("Opcions");
         controlsPage = Page("Controls");
@@ -175,33 +178,64 @@ public class OptionsScreen : MonoBehaviour
     {
         Title(p, "OPCIONS");
 
+        if (Plataforma.Tactil) { BuildMainTactil(p); return; }
+
         float y = 0.76f, dy = 0.074f;
         masterText = VolumeRow(p, "Volum general", y, d => { GameSettings.MasterVolume = Round(GameSettings.MasterVolume + d); RefreshAll(); }, out firstButton); y -= dy;
         musicText = VolumeRow(p, "Música", y, d => { GameSettings.MusicVolume = Round(GameSettings.MusicVolume + d); RefreshAll(); }, out _); y -= dy;
         sfxText = VolumeRow(p, "Efectes de so", y, d => { GameSettings.SfxVolume = Round(GameSettings.SfxVolume + d); RefreshAll(); AudioManager.Play("coin"); }, out _); y -= dy;
 
         filmButton = ToggleRow(p, "Filtre de pel·lícula antiga", y, () => { FilmFilter.Enabled = !FilmFilter.Enabled; RefreshAll(); }); y -= dy;
-        vibrationButton = ToggleRow(p, Plataforma.Tactil ? "Vibració" : "Vibració del comandament", y, ToggleVibration); y -= dy;
+        vibrationButton = ToggleRow(p, "Vibració del comandament", y, ToggleVibration); y -= dy;
         fullscreenButton = ToggleRow(p, "Pantalla completa", y, () => { Screen.fullScreen = !Screen.fullScreen; Invoke(nameof(RefreshAll), 0.1f); }); y -= dy;
-        difficultyButton = ToggleRow(p, "Dificultat", y, () =>
-        {
-            if (Progression.DifficultyLockedByHost) { AudioManager.Play("ui_back"); return; } // en línia, la tria l'amfitrió
-            Progression.Difficulty = (Difficulty)(((int)Progression.Difficulty + 1) % 3);
-            RefreshAll();
-        }); y -= dy;
+        difficultyButton = ToggleRow(p, "Dificultat", y, NextDifficulty); y -= dy;
         tutorialButton = ToggleRow(p, "Tutorial", y, () => { TutorialHints.Done = !TutorialHints.Done; RefreshAll(); }); y -= dy;
 
         Vector2 size = new Vector2(300f, 72f);
-        float left = 0f; // al mòbil hi ha un botó més: la fila s'eixampla
-        if (Plataforma.Tactil)
-        {
-            left = 0.09f;
-            EndScreenUI.CreateButton(p, "Controls tàctils", new Vector2(0.68f, 0.1f), size, BtnGold, () => Show(touchPage));
-        }
-        EndScreenUI.CreateButton(p, "Controls", new Vector2(0.23f - left, 0.1f), size, BtnGold, () => Show(controlsPage));
-        EndScreenUI.CreateButton(p, "Accessibilitat", new Vector2(0.41f - left, 0.1f), size, BtnGold, () => Show(accessPage));
-        EndScreenUI.CreateButton(p, "Crèdits", new Vector2(0.59f - left, 0.1f), size, BtnGold, () => Show(creditsPage));
-        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.77f + left, 0.1f), size, new Color(0.20f, 0.45f, 0.25f), Close);
+        EndScreenUI.CreateButton(p, "Controls", new Vector2(0.23f, 0.1f), size, BtnGold, () => Show(controlsPage));
+        EndScreenUI.CreateButton(p, "Accessibilitat", new Vector2(0.41f, 0.1f), size, BtnGold, () => Show(accessPage));
+        EndScreenUI.CreateButton(p, "Crèdits", new Vector2(0.59f, 0.1f), size, BtnGold, () => Show(creditsPage));
+        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.77f, 0.1f), size, new Color(0.20f, 0.45f, 0.25f), Close);
+    }
+
+    // al mòbil: dues columnes amb botons grans, sense la pantalla completa, i un botó més a sota
+    void BuildMainTactil(Transform p)
+    {
+        float y = 0.74f, dy = 0.15f;
+        columna = 0;
+        masterText = VolumeRow(p, "Volum general", y, d => { GameSettings.MasterVolume = Round(GameSettings.MasterVolume + d); RefreshAll(); }, out firstButton); y -= dy;
+        musicText = VolumeRow(p, "Música", y, d => { GameSettings.MusicVolume = Round(GameSettings.MusicVolume + d); RefreshAll(); }, out _); y -= dy;
+        sfxText = VolumeRow(p, "Efectes de so", y, d => { GameSettings.SfxVolume = Round(GameSettings.SfxVolume + d); RefreshAll(); AudioManager.Play("coin"); }, out _); y -= dy;
+        vibrationButton = ToggleRow(p, "Vibració", y, ToggleVibration);
+
+        y = 0.74f;
+        columna = 1;
+        filmButton = ToggleRow(p, "Filtre de pel·lícula antiga", y, () => { FilmFilter.Enabled = !FilmFilter.Enabled; RefreshAll(); }); y -= dy;
+        difficultyButton = ToggleRow(p, "Dificultat", y, NextDifficulty); y -= dy;
+        tutorialButton = ToggleRow(p, "Tutorial", y, () => { TutorialHints.Done = !TutorialHints.Done; RefreshAll(); });
+        columna = -1;
+
+        Vector2 size = new Vector2(350f, AltTactil);
+        EndScreenUI.CreateButton(p, "Controls", new Vector2(0.1f, 0.07f), size, BtnGold, () => Show(controlsPage));
+        EndScreenUI.CreateButton(p, "Controls tàctils", new Vector2(0.3f, 0.07f), size, BtnGold, () => Show(touchPage));
+        EndScreenUI.CreateButton(p, "Accessibilitat", new Vector2(0.5f, 0.07f), size, BtnGold, () => Show(accessPage));
+        EndScreenUI.CreateButton(p, "Crèdits", new Vector2(0.7f, 0.07f), size, BtnGold, () => Show(creditsPage));
+        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.9f, 0.07f), size, new Color(0.20f, 0.45f, 0.25f), Close);
+    }
+
+    // "Tornar" a les altres pàgines
+    void BackButton(Transform p)
+    {
+        bool tactil = Plataforma.Tactil;
+        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.5f, tactil ? 0.07f : 0.1f), tactil ? new Vector2(400f, AltTactil) : new Vector2(300f, 72f),
+            new Color(0.20f, 0.45f, 0.25f), () => Show(mainPage));
+    }
+
+    void NextDifficulty()
+    {
+        if (Progression.DifficultyLockedByHost) { AudioManager.Play("ui_back"); return; } // en línia, la tria l'amfitrió
+        Progression.Difficulty = (Difficulty)(((int)Progression.Difficulty + 1) % 3);
+        RefreshAll();
     }
 
     void ToggleVibration()
@@ -216,13 +250,13 @@ public class OptionsScreen : MonoBehaviour
     void BuildTouch(Transform p)
     {
         Title(p, "CONTROLS TÀCTILS");
-        float y = 0.7f, dy = 0.1f;
+        float y = 0.74f, dy = 0.135f;
         autoAimButton = ToggleRow(p, "Apuntat automàtic", y, () => { ControlsTactils.OpcioApuntaSol = !ControlsTactils.OpcioApuntaSol; RefreshAll(); }); y -= dy;
         sizeButton = ToggleRow(p, "Mida dels controls", y, () => { ControlsTactils.OpcioMida = (ControlsTactils.OpcioMida + 1) % 3; RefreshAll(); }); y -= dy;
         alphaButton = ToggleRow(p, "Transparència", y, () => { ControlsTactils.OpcioTransparencia = (ControlsTactils.OpcioTransparencia + 25) % 100; RefreshAll(); }); y -= dy;
         leftyButton = ToggleRow(p, "Controls per a esquerrans", y, () => { ControlsTactils.OpcioEsquerrans = !ControlsTactils.OpcioEsquerrans; RefreshAll(); }); y -= dy;
         phoneVibrationButton = ToggleRow(p, "Vibració", y, ToggleVibration);
-        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.20f, 0.45f, 0.25f), () => Show(mainPage));
+        BackButton(p);
     }
 
     // ---------- ACCESSIBILITAT ----------
@@ -230,7 +264,7 @@ public class OptionsScreen : MonoBehaviour
     void BuildAccess(Transform p)
     {
         Title(p, "ACCESSIBILITAT");
-        float y = 0.7f, dy = 0.1f;
+        float y = Plataforma.Tactil ? 0.74f : 0.7f, dy = Plataforma.Tactil ? 0.135f : 0.1f;
         shakeButton = ToggleRow(p, "Sacseig de pantalla", y, () => { Accessibility.ShakeLevel = (Accessibility.ShakeLevel + 1) % 3; RefreshAll(); }); y -= dy;
         flashButton = ToggleRow(p, "Flaixos de pantalla", y, () => { Accessibility.Flashes = !Accessibility.Flashes; RefreshAll(); }); y -= dy;
         bigTextButton = ToggleRow(p, "Textos flotants grans", y, () => { Accessibility.BigText = !Accessibility.BigText; RefreshAll(); }); y -= dy;
@@ -238,12 +272,20 @@ public class OptionsScreen : MonoBehaviour
         TextMeshProUGUI note = EndScreenUI.CreateText(p, "Nota", "El filtre de pel·lícula antiga (gra i ratlles) es treu a la pàgina principal d'Opcions.",
             26f, new Vector2(0.5f, y - 0.02f), new Vector2(1300f, 50f), new Color(1f, 0.85f, 0.6f));
         note.raycastTarget = false;
-        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.20f, 0.45f, 0.25f), () => Show(mainPage));
+        BackButton(p);
     }
 
     TextMeshProUGUI VolumeRow(Transform p, string label, float y, System.Action<float> change, out Button minus)
     {
         Label(p, label, y);
+        if (columna >= 0) // al mòbil, a la columna de l'esquerra
+        {
+            minus = EndScreenUI.CreateButton(p, "-", new Vector2(0.265f, y), new Vector2(116f, AltTactil), Btn, () => change(-Step));
+            TextMeshProUGUI v = EndScreenUI.CreateText(p, "Valor", "", 36f, new Vector2(0.335f, y), new Vector2(150f, 60f), Color.white, true);
+            v.raycastTarget = false;
+            EndScreenUI.CreateButton(p, "+", new Vector2(0.405f, y), new Vector2(116f, AltTactil), Btn, () => change(Step));
+            return v;
+        }
         minus = EndScreenUI.CreateButton(p, "-", new Vector2(0.56f, y), new Vector2(70f, 60f), Btn, () => change(-Step));
         TextMeshProUGUI value = EndScreenUI.CreateText(p, "Valor", "", 36f, new Vector2(0.635f, y), new Vector2(170f, 60f), Color.white, true);
         value.raycastTarget = false;
@@ -254,12 +296,14 @@ public class OptionsScreen : MonoBehaviour
     Button ToggleRow(Transform p, string label, float y, UnityEngine.Events.UnityAction onClick)
     {
         Label(p, label, y);
-        return EndScreenUI.CreateButton(p, "", new Vector2(0.635f, y), new Vector2(330f, 60f), Btn, onClick);
+        if (columna >= 0) return EndScreenUI.CreateButton(p, "", new Vector2(columna == 0 ? 0.335f : 0.83f, y), new Vector2(385f, AltTactil), Btn, onClick);
+        return EndScreenUI.CreateButton(p, "", new Vector2(0.635f, y), Plataforma.Tactil ? new Vector2(440f, AltTactil) : new Vector2(330f, 60f), Btn, onClick);
     }
 
     void Label(Transform p, string text, float y)
     {
-        TextMeshProUGUI t = EndScreenUI.CreateText(p, "Etiqueta", text, 36f, new Vector2(0.33f, y), new Vector2(620f, 60f), new Color(1f, 0.92f, 0.8f));
+        TextMeshProUGUI t = EndScreenUI.CreateText(p, "Etiqueta", text, 36f, new Vector2(columna < 0 ? 0.33f : columna == 0 ? 0.12f : 0.6f, y),
+            columna < 0 ? new Vector2(620f, 60f) : new Vector2(420f, 100f), new Color(1f, 0.92f, 0.8f));
         t.alignment = TextAlignmentOptions.Right;
         t.raycastTarget = false;
     }
@@ -331,6 +375,16 @@ public class OptionsScreen : MonoBehaviour
             "Bolcar una taula:  <b>" + GamepadInput.West() + "</b>\n" +
             "Veure els teus plats:  <b>" + GamepadInput.SelectButton() + "</b> (mantenir)\n" +
             "Pausa:  <b>" + GamepadInput.StartButton() + "</b>";
+        if (Plataforma.Tactil)
+            kb = "<b><color=#FFCC4D>PANTALLA TÀCTIL</color></b>\n\n" +
+                "Moure's:  <b>joystick esquerre</b>\n" +
+                "Apuntar i llançar plats:  <b>joystick dret</b> (mantenir)\n" +
+                "Dash:  <b>DASH</b>\n" +
+                "Habilitat del xef:  <b>HABILITAT</b>\n" +
+                "Bolcar una taula:  <b>BOLCAR</b> (surt quan ets a prop d'una)\n" +
+                "Veure els teus plats:  <b>PLATS</b> (mantenir)\n" +
+                "Pausa:  <b>PAUSA</b>\n\n" +
+                "<size=80%>La mida, el costat i l'apuntat automàtic es canvien a <b>Controls tàctils</b>.</size>";
         TextMeshProUGUI a = EndScreenUI.CreateText(p, "Teclat", kb, 34f, new Vector2(0.29f, 0.5f), new Vector2(780f, 560f), Color.white);
         TextMeshProUGUI b = EndScreenUI.CreateText(p, "Comandament", pad, 34f, new Vector2(0.71f, 0.5f), new Vector2(780f, 560f), Color.white);
         foreach (TextMeshProUGUI t in new[] { a, b })
@@ -338,9 +392,10 @@ public class OptionsScreen : MonoBehaviour
             t.alignment = TextAlignmentOptions.TopLeft;
             t.textWrappingMode = TextWrappingModes.Normal;
             t.lineSpacing = 18f;
+            if (Plataforma.Tactil) { t.enableAutoSizing = true; t.fontSizeMin = 24f; t.fontSizeMax = 34f; }
             t.raycastTarget = false;
         }
-        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.20f, 0.45f, 0.25f), () => Show(mainPage));
+        BackButton(p);
     }
 
     // ---------- CRÈDITS ----------
@@ -359,7 +414,7 @@ public class OptionsScreen : MonoBehaviour
         t.textWrappingMode = TextWrappingModes.Normal;
         t.lineSpacing = 10f;
         t.raycastTarget = false;
-        EndScreenUI.CreateButton(p, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.20f, 0.45f, 0.25f), () => Show(mainPage));
+        BackButton(p);
     }
 
     // ---------- TANCAR ----------

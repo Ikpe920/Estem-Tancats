@@ -74,24 +74,27 @@ public class EndScreenFx : MonoBehaviour
         stripes.color = new Color(1f, 1f, 1f, 0.05f);
         stripes.raycastTarget = false;
 
+        // al mòbil, els textos dins de la zona segura (el fons i el confeti, per tota la pantalla)
+        Transform zona = ZonaSegura.Dins(root);
+
         // títol i subtítol
         bool rush = BossRush.Active;
         bool daily = DailyChallenge.Active && !rush;
         string titleText = rush ? (win ? "MENÚ DEGUSTACIÓ ACABAT!" : "FI DEL MENÚ DEGUSTACIÓ")
                                 : win ? "HAS SOBREVISCUT AL SERVEI!" : (RunStats.endless ? "FI DEL MODE INFINIT" : "FI DEL JOC");
         Color titleCol = win ? UIStyle.Gold : new Color(1f, 0.42f, 0.38f);
-        title = MenuScreens.Text(root, titleText, 100f, new Vector2(0.5f, 0.84f), Vector2.zero, new Vector2(1700f, 130f), titleCol, true);
+        title = MenuScreens.Text(zona, titleText, 100f, new Vector2(0.5f, 0.84f), Vector2.zero, new Vector2(1700f, 130f), titleCol, true);
         UIStyle.Outline(title, 0.25f);
         string sub = rush ? (win ? BossRush.Name(BossRush.Variant) + ", sencer, en " + BossRush.Clock(BossRush.Elapsed) + "."
                                  : "Has caigut al plat " + Mathf.Min(BossRush.Beaten + 1, BossRush.Bosses) + " de " + BossRush.Bosses + ".")
                    : win ? "Has completat les " + RunStats.wave + " onades. El restaurant ja pot tancar."
                          : "T'han fet fora a l'onada " + RunStats.wave + ". Els clients guanyen... per ara.";
         if (daily) sub = "Repte del dia: " + DailyChallenge.Name(DailyChallenge.Today) + "  ·  " + DailyChallenge.RecordLine();
-        MenuScreens.Text(root, sub, 34f, new Vector2(0.5f, 0.75f), Vector2.zero, new Vector2(1500f, 50f), new Color(1f, 0.92f, 0.82f), false).fontStyle = FontStyles.Italic;
+        MenuScreens.Text(zona, sub, 34f, new Vector2(0.5f, 0.75f), Vector2.zero, new Vector2(1500f, 50f), new Color(1f, 0.92f, 0.82f), false).fontStyle = FontStyles.Italic;
 
         // el retrat del xef
         ChefRoster.Chef chef = ChefRoster.All[Progression.IsChefUnlocked(ChefRoster.Selected) ? ChefRoster.Selected : 0];
-        RectTransform prt = MenuScreens.Rect(root, "Xef", new Vector2(0.22f, 0.48f), new Vector2(0.22f, 0.48f), Vector2.zero, Vector2.zero);
+        RectTransform prt = MenuScreens.Rect(zona, "Xef", new Vector2(0.22f, 0.48f), new Vector2(0.22f, 0.48f), Vector2.zero, Vector2.zero);
         prt.sizeDelta = new Vector2(340f, 340f);
         portrait = prt.gameObject.AddComponent<Image>();
         portrait.sprite = ChefRoster.Portrait(chef); // el retrat gran, amb el vestit
@@ -105,7 +108,7 @@ public class EndScreenFx : MonoBehaviour
         }
 
         // la targeta amb les estadístiques
-        Image card = UIStyle.Panel(root, "Targeta", new Vector2(0.6f, 0.48f), new Vector2(0.6f, 0.48f), Vector2.zero, Vector2.zero, false);
+        Image card = UIStyle.Panel(zona, "Targeta", new Vector2(0.6f, 0.48f), new Vector2(0.6f, 0.48f), Vector2.zero, Vector2.zero, false);
         RectTransform crt = card.rectTransform;
         crt.sizeDelta = new Vector2(860f, 400f);
         float y = 140f;
@@ -192,15 +195,18 @@ public class EndScreenFx : MonoBehaviour
             Vector3 v = confettiVel[i];
             c.anchoredPosition += new Vector2(v.x + Mathf.Sin(t * 2f + i) * 30f, v.y) * Time.unscaledDeltaTime;
             c.localRotation = Quaternion.Euler(0f, 0f, c.localEulerAngles.z + v.z * Time.unscaledDeltaTime);
-            if (c.anchoredPosition.y < -40f) c.anchoredPosition = new Vector2(Random.Range(0f, 1920f), 1120f);
+            if (c.anchoredPosition.y < -40f) c.anchoredPosition = new Vector2(Random.Range(0f, Ample), 1120f);
         }
     }
+
+    // l'amplada per on cau el confeti: al mòbil la pantalla és més ampla
+    float Ample => Plataforma.Tactil ? Mathf.Max(1920f, root.rect.width) : 1920f;
 
     void SpawnConfetti(bool anywhere)
     {
         RectTransform c = MenuScreens.Rect(root, "Confeti", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
         c.sizeDelta = new Vector2(Random.Range(10f, 18f), Random.Range(16f, 26f));
-        c.anchoredPosition = new Vector2(Random.Range(0f, 1920f), anywhere ? Random.Range(0f, 1100f) : 1120f);
+        c.anchoredPosition = new Vector2(Random.Range(0f, Ample), anywhere ? Random.Range(0f, 1100f) : 1120f);
         Image img = c.gameObject.AddComponent<Image>();
         Color[] cols = { UIStyle.Gold, new Color(0.9f, 0.3f, 0.3f), new Color(0.4f, 0.8f, 0.45f), new Color(0.4f, 0.6f, 1f), Color.white };
         img.color = cols[Random.Range(0, cols.Length)];

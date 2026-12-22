@@ -130,6 +130,7 @@ public class CodexScreen : MonoBehaviour
     static readonly Color Gold = new Color(1f, 0.8f, 0.3f);
 
     private RectTransform root, content;
+    private LlistaTactil llista; // al mòbil, la graella es desplaça amb el dit
     private GameObject lastSelected;
     private CanvasGroup sceneGroup; // el canvas de l'escena, bloquejat mentre som oberts
     private bool sceneWasInteractable = true;
@@ -169,21 +170,29 @@ public class CodexScreen : MonoBehaviour
 
         root = Rect(canvasGo.transform, "Fons", Vector2.zero, Vector2.one);
         root.gameObject.AddComponent<Image>().color = Bg;
+        root = ZonaSegura.Dins(root);
+        bool tactil = Plataforma.Tactil;
 
-        EndScreenUI.CreateText(root, "Titol", "RECEPTARI I BESTIARI", 76f, new Vector2(0.5f, 0.92f), new Vector2(1400f, 100f), Gold, true).raycastTarget = false;
-        countText = EndScreenUI.CreateText(root, "Compte", "", 28f, new Vector2(0.5f, 0.855f), new Vector2(1400f, 44f), new Color(1f, 0.92f, 0.78f));
+        EndScreenUI.CreateText(root, "Titol", "RECEPTARI I BESTIARI", tactil ? 54f : 76f, new Vector2(0.5f, tactil ? 0.955f : 0.92f), new Vector2(1400f, tactil ? 64f : 100f), Gold, true).raycastTarget = false;
+        countText = EndScreenUI.CreateText(root, "Compte", "", 28f, new Vector2(0.5f, tactil ? 0.9f : 0.855f), new Vector2(1400f, tactil ? 36f : 44f), new Color(1f, 0.92f, 0.78f));
         countText.raycastTarget = false;
 
         string[] names = { "PLATS", "CONJUNTS", "CLIENTS", "RECEPTES", "MEDALLES", "XIFRES" };
         for (int i = 0; i < Tabs; i++)
         {
             int captured = i;
-            tabs[i] = EndScreenUI.CreateButton(root, names[i], new Vector2(0.135f + i * 0.146f, 0.785f), new Vector2(255f, 64f), CellCol, () => ShowTab(captured));
+            tabs[i] = EndScreenUI.CreateButton(root, names[i], new Vector2(0.135f + i * 0.146f, tactil ? 0.82f : 0.785f), new Vector2(255f, tactil ? 112f : 64f), CellCol, () => ShowTab(captured));
         }
 
         // a l'esquerra la graella, a la dreta el detall
-        content = Rect(root, "Contingut", new Vector2(0.04f, 0.13f), new Vector2(0.64f, 0.73f));
-        RectTransform detail = Rect(root, "Detall", new Vector2(0.66f, 0.13f), new Vector2(0.96f, 0.73f));
+        float y0 = tactil ? 0.14f : 0.13f, y1 = tactil ? 0.755f : 0.73f;
+        content = Rect(root, "Contingut", new Vector2(0.04f, y0), new Vector2(0.64f, y1));
+        if (tactil)
+        {
+            llista = LlistaTactil.Crea(content);
+            content = llista.Contingut;
+        }
+        RectTransform detail = Rect(root, "Detall", new Vector2(0.66f, y0), new Vector2(0.96f, y1));
         detail.gameObject.AddComponent<Image>().color = new Color(0.16f, 0.11f, 0.09f);
         detailIcon = Rect(detail, "Icona", new Vector2(0.2f, 0.5f), new Vector2(0.8f, 0.95f)).gameObject.AddComponent<Image>();
         detailIcon.preserveAspect = true;
@@ -193,7 +202,7 @@ public class CodexScreen : MonoBehaviour
         detailText.textWrappingMode = TextWrappingModes.Normal;
         detailName.raycastTarget = detailText.raycastTarget = false;
 
-        EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, 0.06f), new Vector2(300f, 70f), new Color(0.20f, 0.45f, 0.25f), Close);
+        EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, tactil ? 0.066f : 0.06f), tactil ? new Vector2(400f, 114f) : new Vector2(300f, 70f), new Color(0.20f, 0.45f, 0.25f), Close);
 
         RefreshCount();
         ShowTab(0);
@@ -226,12 +235,16 @@ public class CodexScreen : MonoBehaviour
         if (EventSystem.current != null && first != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
     }
 
+    // al mòbil: quant fa d'alt tota la pestanya (files de 'alt' píxels); a l'ordinador, tot cap a la pantalla
+    void Files(int files, float alt) { if (llista != null) llista.Alt(files * alt); }
+
     // ---------- PLATS ----------
 
     Button BuildDishes()
     {
         Button first = null;
-        int cols = 10;
+        int cols = llista != null ? 8 : 10;
+        Files(Mathf.CeilToInt((dishes.Length + Evo.All.Length) / (float)cols), 144f);
         for (int i = 0; i < dishes.Length; i++)
         {
             Boon b = dishes[i];
@@ -272,6 +285,7 @@ public class CodexScreen : MonoBehaviour
         SetBonus[] sets = SetBonuses.All;
         int cols = 2;
         float rowH = 1f / Mathf.Max(1, Mathf.CeilToInt(sets.Length / (float)cols));
+        Files(Mathf.CeilToInt(sets.Length / (float)cols), 124f);
         for (int i = 0; i < sets.Length; i++)
         {
             SetBonus set = sets[i];
@@ -308,6 +322,7 @@ public class CodexScreen : MonoBehaviour
         Button first = null;
         List<Codex.ClientInfo> clients = Codex.Clients();
         int cols = 7;
+        Files(Mathf.CeilToInt(clients.Count / (float)cols), 160f);
         for (int i = 0; i < clients.Count; i++)
         {
             Codex.ClientInfo c = clients[i];
@@ -339,6 +354,7 @@ public class CodexScreen : MonoBehaviour
         Button first = null;
         Sprite sp = Resources.Load<Sprite>("DishFx/Recepta");
         int n = LostRecipes.All.Length;
+        Files(2, 300f);
         for (int i = 0; i < n; i++)
         {
             LostRecipes.Recipe r = LostRecipes.All[i];
@@ -363,6 +379,7 @@ public class CodexScreen : MonoBehaviour
         Achievements.Medal[] all = Achievements.All;
         int cols = 7;
         int rows = Mathf.CeilToInt(all.Length / (float)cols);
+        Files(rows, 160f);
         for (int i = 0; i < all.Length; i++)
         {
             Achievements.Medal m = all[i];
@@ -380,6 +397,7 @@ public class CodexScreen : MonoBehaviour
 
     Button BuildStats()
     {
+        Files(1, 620f);
         TextMeshProUGUI t = EndScreenUI.CreateText(content, "Xifres", Stats.Text(), 32f, new Vector2(0.5f, 0.5f), new Vector2(1000f, 600f), Color.white);
         t.alignment = TextAlignmentOptions.TopLeft;
         t.textWrappingMode = TextWrappingModes.Normal;
@@ -531,9 +549,11 @@ public class CodexScreen : MonoBehaviour
 }
 
 // quan una casella es marca (ratolí o comandament), en mostra el detall
+// (amb el dit, no: només quan es toca; si no, arrossegar la llista aniria canviant el detall)
 public class CodexHover : MonoBehaviour, IPointerEnterHandler, ISelectHandler
 {
     public UnityEngine.Events.UnityAction onFocus;
-    public void OnPointerEnter(PointerEventData e) { onFocus?.Invoke(); }
-    public void OnSelect(BaseEventData e) { onFocus?.Invoke(); }
+    public void OnPointerEnter(PointerEventData e) { Focus(); }
+    public void OnSelect(BaseEventData e) { Focus(); }
+    void Focus() { if (GamepadInput.Mode != GamepadInput.ControlMode.Tactil) onFocus?.Invoke(); }
 }

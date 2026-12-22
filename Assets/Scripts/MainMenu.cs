@@ -38,8 +38,9 @@ public class MainMenu : MonoBehaviour
         group.interactable = false;
 
         Vector2 at = new Vector2(0.5f, 0.9f);
-        UIStyle.Panel(go.transform, "Fons", at, at, new Vector2(-600f, -55f), new Vector2(600f, 55f));
-        TextMeshProUGUI t = EndScreenUI.CreateText(go.transform, "Avis", msg, 34f, at, new Vector2(1140f, 100f), Color.white, true);
+        Transform zona = ZonaSegura.Dins(go.transform);
+        UIStyle.Panel(zona, "Fons", at, at, new Vector2(-600f, -55f), new Vector2(600f, 55f));
+        TextMeshProUGUI t = EndScreenUI.CreateText(zona, "Avis", msg, 34f, at, new Vector2(1140f, 100f), Color.white, true);
         t.raycastTarget = false;
         UIStyle.Outline(t, 0.2f);
 
