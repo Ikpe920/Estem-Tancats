@@ -282,6 +282,7 @@ public class PlayerHealth : MonoBehaviour
         int old = lives;
         bool wasDown = IsDown;
         lives = newLives;
+        if (!quiet && (newLives < old || (down && !wasDown))) WaveEvents.OnPlayerHit(); // la Ressenya: aquesta onada t'han tocat
         if (down && !wasDown)
         {
             IsDown = true;
@@ -385,7 +386,7 @@ public class PlayerHealth : MonoBehaviour
         }
 
         // en línia: si el company que quedava dret s'ha desconnectat, ja no queda ningú per reviscolar (es perd)
-        if (NetGame.IsHost && !AnyStanding())
+        if (NetGame.IsHost && !NetGame.RunEnded && !AnyStanding())
         {
             LoseRun();
             return;

@@ -142,6 +142,7 @@ public class WaveSpawner : MonoBehaviour
     {
         // en línia, a l'ordinador que s'hi ha unit no surt res: les onades són de l'amfitrió
         if (NetGame.IsClientOnly) return;
+        NetGameState.HostBossMusic = false; // "Tornar a jugar" després d'acabar amb un cap: la música torna a ser la normal
 
         HazardManager.EnsureExists(); // taules, caixes i portes, segur (abans de fer sortir cap client)
 

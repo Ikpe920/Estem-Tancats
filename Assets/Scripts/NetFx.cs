@@ -59,6 +59,7 @@ public static class NetFx
         serverFrame = -1;
         serverGotThisFrame = 0;
         skipConn = null;
+        abilityWindow.Clear();
         inGame = false;
         SceneManager.activeSceneChanged -= OnSceneChanged;
         SceneManager.activeSceneChanged += OnSceneChanged;
@@ -144,11 +145,25 @@ public static class NetFx
         NetworkServer.RegisterHandler<NetFxMsg>(OnClientFx, false);
     }
 
+    // habilitats: com a molt unes quantes per segon i client (un client trucat no pot omplir l'amfitrió d'efectes)
+    static readonly System.Collections.Generic.Dictionary<int, Vector2> abilityWindow = new System.Collections.Generic.Dictionary<int, Vector2>();
+    static bool AbilityAllowed(NetworkConnectionToClient conn)
+    {
+        if (conn == null) return false;
+        float now = Time.unscaledTime;
+        abilityWindow.TryGetValue(conn.connectionId, out Vector2 w); // x = inici de la finestra, y = quantes
+        if (now - w.x > 1f) w = new Vector2(now, 0f);
+        w.y++;
+        abilityWindow[conn.connectionId] = w;
+        return w.y <= 8f;
+    }
+
     static void OnClientFx(NetworkConnectionToClient conn, NetFxMsg m)
     {
         if (!inGame || !ClientRelayable(m.kind)) return;
         if (Time.frameCount != serverFrame) { serverFrame = Time.frameCount; serverGotThisFrame = 0; }
         if (++serverGotThisFrame > MaxClientPerFrame * 3) return;
+        if (m.kind == NetFxKind.Ability && !AbilityAllowed(conn)) return;
         // valors raonables (un client no pot omplir la pantalla de l'amfitrió)
         m.a = Mathf.Clamp(m.a, 0f, 30f);
         m.b = Mathf.Clamp(m.b, 0f, 30f);
