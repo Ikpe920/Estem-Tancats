@@ -42,7 +42,8 @@ public class EndlessChoice : MonoBehaviour
         if ((kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) ||
             (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)))
             Choose(true);
-        else if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))
+        // (al mòbil, Esc és el gest d'enrere: no fa res, que acabaria la partida sense voler)
+        else if ((kb != null && !Plataforma.Tactil && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))
             Choose(false);
     }
 

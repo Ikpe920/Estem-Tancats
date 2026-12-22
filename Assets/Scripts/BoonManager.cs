@@ -532,13 +532,15 @@ public class BoonManager : MonoBehaviour
     // ---------- AMB EL DIT ----------
     // el primer toc marca la carta (es fa gran i surt "TRIAR"); el segon la tria. Curar-se, igual.
     private bool curarTocat;
+    private int cartaTocada = -1; // la que ha marcat el dit (la que marca el comandament no compta)
     bool AmbDit => !IsSecondary && GamepadInput.Mode == GamepadInput.ControlMode.Tactil;
 
     void TocaCarta(int i, Boon b)
     {
-        if (!Plataforma.Tactil || padFocus == i) { Choose(b); return; }
+        if (!Plataforma.Tactil || cartaTocada == i) { Choose(b); return; }
         if (!PrimerToc()) return;
         SetPadFocus(i);
+        cartaTocada = i;
         if (i < cardFx.Count && cardFx[i] != null) cardFx[i].transform.SetAsLastSibling(); // marcada és més gran: per sobre de les del costat
         if (curarTocat) { curarTocat = false; RefreshHealButton(); }
     }
@@ -548,6 +550,7 @@ public class BoonManager : MonoBehaviour
         if (!Plataforma.Tactil || curarTocat) { ChooseHeal(); return; }
         if (!PrimerToc()) return;
         SetPadFocus(-1);
+        cartaTocada = -1;
         curarTocat = true;
         RefreshHealButton();
     }
@@ -575,6 +578,7 @@ public class BoonManager : MonoBehaviour
     {
         if (AmbDit) SetPadFocus(-1); // el que havia marcat el comandament no compta com a primer toc
         curarTocat = false;
+        cartaTocada = -1;
         if (subtitleText != null)
             subtitleText.text = PadUI
                 ? "Creueta: triar · " + GamepadInput.South() + ": agafar · " + GamepadInput.West() + ": curar · " + GamepadInput.North() + ": canviar"
@@ -2005,6 +2009,7 @@ public class BoonManager : MonoBehaviour
         picking = false;
         cardFx.Clear();
         curarTocat = false;
+        cartaTocada = -1;
         if (AmbDit) padFocus = -1; // cartes noves: cap de marcada
 
         // les cartes es dimensionen segons la pantalla (el Canvas treballa en píxels)
@@ -2211,7 +2216,7 @@ public class BoonManager : MonoBehaviour
         keyFrame.raycastTarget = false;
         Image keyFace = Box(keyRt, "Cara", Paper, Vector2.zero, Vector2.one,
             new Vector2(u * 0.5f, u * 1.5f), new Vector2(-u * 0.5f, -u * 0.5f));
-        TextMeshProUGUI keyText = Label(keyFace.rectTransform, tactil ? DishCardFx.TextToca : (index + 1).ToString(), keyH * 0.6f, TextAlignmentOptions.Center, Ink, true, false);
+        TextMeshProUGUI keyText = Label(keyFace.rectTransform, tactil && !IsSecondary ? DishCardFx.TextToca : (index + 1).ToString(), keyH * 0.6f, TextAlignmentOptions.Center, Ink, true, false);
 
         // animació: entrada, plat que floteja i ressalt en passar-hi el ratolí
         DishCardFx fx = card.GetComponent<DishCardFx>();
@@ -2226,8 +2231,11 @@ public class BoonManager : MonoBehaviour
         if (tactil)
         {
             fx.creix = 0.12f; // la marcada es llegeix més bé
-            fx.franja = keyFace;
-            fx.franjaText = keyText;
+            if (!IsSecondary) // el J2 tria amb el comandament
+            {
+                fx.franja = keyFace;
+                fx.franjaText = keyText;
+            }
         }
         fx.Own(tex);
         fx.Init();
