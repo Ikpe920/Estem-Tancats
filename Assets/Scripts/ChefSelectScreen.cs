@@ -40,6 +40,7 @@ public class ChefSelectScreen : MonoBehaviour
     private TextMeshProUGUI helpText;
     private TextMeshProUGUI outfitText;
     private int[] shownOutfit;
+    private float cardScale = 1f; // al mòbil, les cartes són una mica més petites: a sota hi ha botons grans
 
     class Card
     {
@@ -91,7 +92,9 @@ public class ChefSelectScreen : MonoBehaviour
     void RefreshHelp()
     {
         if (helpText == null) return;
-        helpText.text = GamepadInput.UsingGamepad
+        if (Plataforma.Tactil) RefreshOutfit(); // també diu el botó
+        helpText.text = GamepadInput.Mode == GamepadInput.ControlMode.Tactil ? "Toca un xef per triar-lo"
+            : GamepadInput.UsingGamepad
             ? "Creueta: triar  ·  ↑↓ vestit  ·  " + GamepadInput.LeftShoulder() + "/" + GamepadInput.RightShoulder() + " dificultat  ·  " + GamepadInput.North() + " reptes  ·  "
               + GamepadInput.South() + " començar  ·  " + GamepadInput.East() + " tornar"
             : "← → triar  ·  V vestit  ·  Tab dificultat  ·  R reptes  ·  Enter començar  ·  Esc tornar";
@@ -154,7 +157,7 @@ public class ChefSelectScreen : MonoBehaviour
         }
         for (int i = 0; i < cards.Count; i++)
         {
-            float target = i == selected ? 1.06f + 0.015f * Mathf.Sin(Time.unscaledTime * 4f) : 1f;
+            float target = cardScale * (i == selected ? 1.06f + 0.015f * Mathf.Sin(Time.unscaledTime * 4f) : 1f);
             Transform t = cards[i].root;
             t.localScale = Vector3.one * Mathf.Lerp(t.localScale.x, target, Time.unscaledDeltaTime * 12f);
         }
@@ -204,7 +207,9 @@ public class ChefSelectScreen : MonoBehaviour
         if (outfitText != null)
         {
             ChefRoster.Outfit of = ChefRoster.Outfits[o];
-            outfitText.text = "Vestit: <color=#FFCC4D>" + of.name + "</color>" + (ChefRoster.OutfitOwned(selected, o) ? "" : "  ·  " + of.price + " propines")
+            if (GamepadInput.Mode == GamepadInput.ControlMode.Tactil)
+                outfitText.text = "Vestit:\n<color=#FFCC4D>" + of.name + "</color>" + (ChefRoster.OutfitOwned(selected, o) ? "" : "  ·  " + of.price + " propines");
+            else outfitText.text = "Vestit: <color=#FFCC4D>" + of.name + "</color>" + (ChefRoster.OutfitOwned(selected, o) ? "" : "  ·  " + of.price + " propines")
                             + "   <size=80%>(" + (GamepadInput.UsingGamepad ? "↑↓" : "V") + " per canviar)</size>";
         }
     }
@@ -332,8 +337,15 @@ public class ChefSelectScreen : MonoBehaviour
         RectTransform bg = Rect(canvasGo.transform, "Fons", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         bg.gameObject.AddComponent<Image>().color = new Color(0.06f, 0.04f, 0.06f, 0.94f);
 
-        EndScreenUI.CreateText(bg, "Titol", "TRIA EL TEU XEF", 76f, new Vector2(0.5f, 0.92f), new Vector2(1400f, 110f), Gold, true);
-        tipsText = EndScreenUI.CreateText(bg, "Propines", "", 32f, new Vector2(0.5f, 0.845f), new Vector2(1400f, 50f), new Color(1f, 0.92f, 0.7f));
+        bg = ZonaSegura.Dins(bg);
+        // al mòbil: el títol i les propines a la mateixa línia, i a sota de les cartes el vestit, la dificultat i els botons
+        bool tactil = Plataforma.Tactil;
+        if (tactil) cardScale = 0.95f;
+
+        EndScreenUI.CreateText(bg, "Titol", "TRIA EL TEU XEF", tactil ? 60f : 76f, tactil ? new Vector2(0.27f, 0.945f) : new Vector2(0.5f, 0.92f),
+            tactil ? new Vector2(860f, 80f) : new Vector2(1400f, 110f), Gold, true);
+        tipsText = EndScreenUI.CreateText(bg, "Propines", "", 32f, tactil ? new Vector2(0.74f, 0.945f) : new Vector2(0.5f, 0.845f),
+            tactil ? new Vector2(860f, 50f) : new Vector2(1400f, 50f), new Color(1f, 0.92f, 0.7f));
         tipsText.raycastTarget = false;
 
         int n = ChefRoster.All.Length;
@@ -341,7 +353,7 @@ public class ChefSelectScreen : MonoBehaviour
         {
             // amb 5 xefs o més, les cartes s'estiren per tota l'amplada i es fan una mica més petites
             float x0 = n >= 5 ? 0.1f : 0.14f, x1 = n >= 5 ? 0.9f : 0.86f;
-            Card card = BuildCard(bg, i, new Vector2(Mathf.Lerp(x0, x1, n > 1 ? (float)i / (n - 1) : 0.5f), 0.53f));
+            Card card = BuildCard(bg, i, new Vector2(Mathf.Lerp(x0, x1, n > 1 ? (float)i / (n - 1) : 0.5f), tactil ? 0.6f : 0.53f));
             cards.Add(card);
         }
         if (n >= 5)
@@ -349,40 +361,48 @@ public class ChefSelectScreen : MonoBehaviour
                 if (t.name.StartsWith("Carta ")) t.localScale = Vector3.one * Mathf.Clamp(4.6f / n, 0.7f, 1f);
 
         // dificultat
+        float dy = tactil ? 0.2f : 0.215f;
         string[] names = { "Fàcil", "Normal", "Difícil" };
         for (int d = 0; d < 3; d++)
         {
             int captured = d;
-            Button b = EndScreenUI.CreateButton(bg, names[d], new Vector2(0.4f + d * 0.1f, 0.215f), new Vector2(180f, 54f),
+            Button b = EndScreenUI.CreateButton(bg, names[d], new Vector2(tactil ? 0.62f + d * 0.13f : 0.4f + d * 0.1f, dy), tactil ? new Vector2(230f, 116f) : new Vector2(180f, 54f),
                 new Color(0.28f, 0.26f, 0.3f), () => SetDifficulty(captured));
             diffButtons[d] = b.GetComponent<Image>();
         }
-        TextMeshProUGUI dl = EndScreenUI.CreateText(bg, "Dificultat", "Dificultat:", 28f, new Vector2(0.29f, 0.215f), new Vector2(240f, 54f), new Color(0.85f, 0.78f, 0.65f));
+        TextMeshProUGUI dl = EndScreenUI.CreateText(bg, "Dificultat", "Dificultat:", 28f, new Vector2(tactil ? 0.5f : 0.29f, dy), new Vector2(tactil ? 200f : 240f, 54f), new Color(0.85f, 0.78f, 0.65f));
         dl.raycastTarget = false;
         // en línia, als que s'hi han unit: la dificultat és la de l'amfitrió (no es pot canviar)
         if (NetGame.IsClientOnly)
         {
             foreach (Image im in diffButtons) if (im != null) im.gameObject.SetActive(false);
             dl.text = "Dificultat: la tria l'amfitrió";
-            dl.rectTransform.anchorMin = dl.rectTransform.anchorMax = new Vector2(0.5f, 0.215f);
+            dl.rectTransform.anchorMin = dl.rectTransform.anchorMax = new Vector2(tactil ? 0.73f : 0.5f, dy);
             dl.rectTransform.sizeDelta = new Vector2(900f, 54f);
             dl.alignment = TextAlignmentOptions.Center;
         }
-        diffHint = EndScreenUI.CreateText(bg, "PistaDificultat", "", 24f, new Vector2(0.5f, 0.165f), new Vector2(1200f, 40f), new Color(0.85f, 0.78f, 0.65f));
+        diffHint = EndScreenUI.CreateText(bg, "PistaDificultat", "", 24f, tactil ? new Vector2(0.75f, 0.28f) : new Vector2(0.5f, 0.165f), tactil ? new Vector2(900f, 36f) : new Vector2(1200f, 40f), new Color(0.85f, 0.78f, 0.65f));
         diffHint.raycastTarget = false;
 
-        EndScreenUI.CreateButton(bg, "Enrere", new Vector2(0.32f, 0.085f), new Vector2(260f, 70f), new Color(0.30f, 0.30f, 0.35f), Close);
-        EndScreenUI.CreateButton(bg, "Reptes", new Vector2(0.5f, 0.085f), new Vector2(260f, 70f), new Color(0.25f, 0.35f, 0.50f), () => ShowChallenges(true));
-        Button start = EndScreenUI.CreateButton(bg, "Començar", new Vector2(0.68f, 0.085f), new Vector2(260f, 70f), new Color(0.20f, 0.45f, 0.25f), Confirm);
+        Vector2 bsize = tactil ? new Vector2(380f, 116f) : new Vector2(260f, 70f);
+        float by = tactil ? 0.069f : 0.085f, bx = tactil ? 0.3f : 0.18f; // bx: del botó del mig als dels costats
+        EndScreenUI.CreateButton(bg, "Enrere", new Vector2(0.5f - bx, by), bsize, new Color(0.30f, 0.30f, 0.35f), Close);
+        EndScreenUI.CreateButton(bg, "Reptes", new Vector2(0.5f, by), bsize, new Color(0.25f, 0.35f, 0.50f), () => ShowChallenges(true));
+        Button start = EndScreenUI.CreateButton(bg, "Començar", new Vector2(0.5f + bx, by), bsize, new Color(0.20f, 0.45f, 0.25f), Confirm);
         startLabel = start.GetComponentInChildren<TextMeshProUGUI>();
 
-        messageText = EndScreenUI.CreateText(bg, "Missatge", "", 30f, new Vector2(0.5f, 0.27f), new Vector2(1200f, 50f), Color.white, true);
+        messageText = EndScreenUI.CreateText(bg, "Missatge", "", 30f, tactil ? new Vector2(0.2f, 0.28f) : new Vector2(0.5f, 0.27f), new Vector2(tactil ? 700f : 1200f, 50f), Color.white, true);
         messageText.raycastTarget = false;
         // a dalt, entre les propines i les cartes (a sota trepitjava la carta triada)
-        outfitText = EndScreenUI.CreateText(bg, "Vestit", "", 26f, new Vector2(0.5f, 0.805f), new Vector2(1200f, 40f), new Color(1f, 0.92f, 0.8f));
+        outfitText = EndScreenUI.CreateText(bg, "Vestit", "", 26f, tactil ? new Vector2(0.195f, dy) : new Vector2(0.5f, 0.805f), tactil ? new Vector2(370f, 100f) : new Vector2(1200f, 40f), new Color(1f, 0.92f, 0.8f));
         outfitText.raycastTarget = false;
+        if (tactil)
+        {
+            EndScreenUI.CreateButton(bg, "<", new Vector2(0.06f, dy), new Vector2(116f, 116f), new Color(0.55f, 0.40f, 0.15f), () => CycleOutfit(-1));
+            EndScreenUI.CreateButton(bg, ">", new Vector2(0.33f, dy), new Vector2(116f, 116f), new Color(0.55f, 0.40f, 0.15f), () => CycleOutfit(1));
+        }
         TextMeshProUGUI help = helpText = EndScreenUI.CreateText(bg, "Ajuda", "",
-            22f, new Vector2(0.5f, 0.025f), new Vector2(1500f, 36f), new Color(0.7f, 0.64f, 0.55f));
+            22f, new Vector2(0.5f, tactil ? 0.32f : 0.025f), new Vector2(1500f, tactil ? 32f : 36f), new Color(0.7f, 0.64f, 0.55f));
         help.raycastTarget = false;
         RefreshHelp();
 
@@ -412,7 +432,12 @@ public class ChefSelectScreen : MonoBehaviour
         btn.targetGraphic = c.frame;
         btn.transition = Selectable.Transition.None;
         int captured = index;
-        btn.onClick.AddListener(() => { if (selected == captured) Confirm(); else Select(captured); });
+        btn.onClick.AddListener(() =>
+        {
+            // amb el dit, tocar la carta només la tria: es compra i es comença amb el botó
+            if (selected != captured) Select(captured);
+            else if (GamepadInput.Mode != GamepadInput.ControlMode.Tactil) Confirm();
+        });
 
         RectTransform face = Rect(rt, "Paper", Vector2.zero, Vector2.one, new Vector2(8f, 8f), new Vector2(-8f, -8f));
         Image faceImg = face.gameObject.AddComponent<Image>();
@@ -442,7 +467,7 @@ public class ChefSelectScreen : MonoBehaviour
         Label(face, "<color=#B8862F><b>" + ab.name + "</b></color>\n<size=85%>" + ab.desc + "</size>", 21f, new Vector2(0.5f, 1f), new Vector2(0f, -458f), new Vector2(340f, 72f), Ink, false);
 
         // la tecla per triar-lo
-        Label(face, (index + 1).ToString(), 28f, new Vector2(0f, 1f), new Vector2(28f, -26f), new Vector2(40f, 40f), Ink, true);
+        if (!Plataforma.Tactil) Label(face, (index + 1).ToString(), 28f, new Vector2(0f, 1f), new Vector2(28f, -26f), new Vector2(40f, 40f), Ink, true);
 
         // franja de "bloquejat" amb el preu, a sobre del retrat
         RectTransform lockRt = Rect(face, "Bloquejat", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -150f), new Vector2(0f, -95f));
@@ -471,6 +496,7 @@ public class ChefSelectScreen : MonoBehaviour
         RectTransform panel = Rect(canvas, "Reptes", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         panel.gameObject.AddComponent<Image>().color = new Color(0.05f, 0.03f, 0.05f, 0.97f);
         challengesPanel = panel.gameObject;
+        panel = ZonaSegura.Dins(panel);
 
         EndScreenUI.CreateText(panel, "Titol", "REPTES", 72f, new Vector2(0.5f, 0.91f), new Vector2(1000f, 100f), Gold, true);
 
@@ -487,7 +513,7 @@ public class ChefSelectScreen : MonoBehaviour
             y -= 0.066f;
         }
 
-        EndScreenUI.CreateButton(panel, "Tornar", new Vector2(0.5f, 0.08f), new Vector2(260f, 70f), new Color(0.30f, 0.30f, 0.35f), () => ShowChallenges(false));
+        EndScreenUI.CreateButton(panel, "Tornar", new Vector2(0.5f, 0.08f), Plataforma.Tactil ? new Vector2(380f, 116f) : new Vector2(260f, 70f), new Color(0.30f, 0.30f, 0.35f), () => ShowChallenges(false));
         challengesPanel.SetActive(false);
     }
 

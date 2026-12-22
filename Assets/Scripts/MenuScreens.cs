@@ -120,6 +120,19 @@ public class MainMenuDecor : MonoBehaviour
         sh.color = new Color(0.08f, 0.04f, 0.06f, 0.72f);
         sh.raycastTarget = false;
 
+        // al mòbil, el títol i els botons van dins de la zona segura (els fons, no)
+        if (Plataforma.Tactil)
+        {
+            c = ZonaSegura.Dins(transform);
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                Transform fill = transform.GetChild(i);
+                if (fill == c || fill == bg || fill == shade) continue;
+                fill.SetParent(c, false);
+                fill.SetAsFirstSibling(); // en el mateix ordre
+            }
+        }
+
         // el títol que ja hi ha: gran, daurat, amb ombra
         foreach (TextMeshProUGUI t in GetComponentsInChildren<TextMeshProUGUI>(true))
             if (t.text.Contains("ESTEM")) { title = t; break; }
@@ -184,6 +197,19 @@ public class MainMenuDecor : MonoBehaviour
             ((RectTransform)rebost.transform).anchoredPosition = prt.anchoredPosition + new Vector2(0f, -228f);
 
             if (quit != null) ((RectTransform)quit.transform).anchoredPosition = prt.anchoredPosition + new Vector2(0f, -304f);
+
+            if (Plataforma.Tactil)
+            {
+                // botons grans per al dit: Jugar a dalt i els altres de dos en dos
+                Posa(play, 0f, -5f, 860f, 130f);
+                Posa(options, -220f, -145f, 420f, 120f);
+                Posa(codex, 220f, -145f, 420f, 120f);
+                // a l'iPhone les aplicacions no es tanquen soles
+                bool sortir = quit != null && Application.platform != RuntimePlatform.IPhonePlayer;
+                if (quit != null) quit.gameObject.SetActive(sortir);
+                Posa(rebost, sortir ? -220f : 0f, -280f, sortir ? 420f : 860f, 120f);
+                if (sortir) Posa(quit, 220f, -280f, 420f, 120f);
+            }
         }
 
         // rècord, onada, propines i reptes
@@ -192,7 +218,17 @@ public class MainMenuDecor : MonoBehaviour
         if (BossRush.MenuLine() != null) stats += "  ·  " + BossRush.MenuLine();
         MenuScreens.Text(c, stats, 28f, new Vector2(0.5f, 0f), new Vector2(0f, 45f), new Vector2(1700f, 44f), new Color(0.95f, 0.88f, 0.72f), false);
 
-        BuildParade(c);
+        BuildParade(transform);
+    }
+
+    // un botó del menú al mòbil (des del centre de la pantalla)
+    static void Posa(Button b, float x, float y, float ample, float alt)
+    {
+        RectTransform rt = (RectTransform)b.transform;
+        rt.anchoredPosition = new Vector2(x, y);
+        rt.sizeDelta = new Vector2(ample, alt);
+        TextMeshProUGUI t = b.GetComponentInChildren<TextMeshProUGUI>();
+        if (t != null) t.fontSize = 38f;
     }
 
     // el xef triat fuig corrent i tres clients el persegueixen, d'esquerra a dreta
@@ -270,6 +306,7 @@ public class StoryDecor : MonoBehaviour
     private TextMeshProUGUI clock;
     private float started;
     private bool finished;
+    private CanvasGroup startGroup; // al mòbil: "Començar" no es pot tocar fins que el text és sencer
 
     void Start()
     {
@@ -281,9 +318,19 @@ public class StoryDecor : MonoBehaviour
         foreach (TextMeshProUGUI t in GetComponentsInChildren<TextMeshProUGUI>(true))
             if (t.text.Length > 60) { story = t; break; }
 
+        bool tactil = Plataforma.Tactil;
+        if (tactil) c = ZonaSegura.Dins(transform);
+
         if (story != null)
         {
             RectTransform srt = story.rectTransform;
+            if (tactil) // més amunt: a sota hi ha els botons
+            {
+                srt.SetParent(c, false);
+                srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0f);
+                srt.anchoredPosition = new Vector2(0f, 270f);
+                srt.sizeDelta = new Vector2(1500f, 150f);
+            }
             Image panel = UIStyle.Panel(srt.parent, "PanellHistoria", srt.anchorMin, srt.anchorMax, Vector2.zero, Vector2.zero);
             RectTransform prt = panel.rectTransform;
             prt.pivot = srt.pivot;
@@ -304,12 +351,35 @@ public class StoryDecor : MonoBehaviour
             RectTransform rt = (RectTransform)b.transform;
             rt.sizeDelta = new Vector2(Mathf.Max(rt.sizeDelta.x, 330f), Mathf.Max(rt.sizeDelta.y, 70f));
             rt.anchoredPosition = new Vector2(rt.anchoredPosition.x - 40f, rt.anchoredPosition.y + 10f);
+            if (!tactil) continue;
+            rt.SetParent(c, false);
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-240f, 80f);
+            rt.sizeDelta = new Vector2(420f, 120f);
+            TextMeshProUGUI bt = b.GetComponentInChildren<TextMeshProUGUI>();
+            if (bt != null) bt.fontSize = 34f;
+            startGroup = b.gameObject.AddComponent<CanvasGroup>();
+            startGroup.blocksRaycasts = story == null; // el primer toc acaba el text
+        }
+        if (tactil)
+        {
+            Button back = EndScreenUI.CreateButton(c, "Tornar", Vector2.zero, new Vector2(340f, 120f), new Color(0.30f, 0.30f, 0.35f), Back);
+            ((RectTransform)back.transform).anchoredPosition = new Vector2(200f, 80f);
         }
         started = Time.unscaledTime;
     }
 
+    // al mòbil: enrere, al menú principal
+    static void Back() { Iris.LoadScene(SceneNames.MainMenu); }
+
     void Update()
     {
+        // el botó de tornar de l'Android
+        if (Plataforma.Tactil && !Iris.Busy && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            AudioManager.Play("ui_back");
+            Back();
+        }
         if (clock != null) clock.text = Mathf.FloorToInt(Time.unscaledTime * 1.5f) % 2 == 0 ? "23:59" : "23 59";
         if (story == null || finished) return;
 
@@ -319,10 +389,16 @@ public class StoryDecor : MonoBehaviour
         // un clic o una tecla l'acaben de cop (el botó de començar continua funcionant com sempre)
         bool skip = (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
                  || (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-                 || (GamepadInput.ActivePad != null && GamepadInput.ActivePad.buttonEast.wasPressedThisFrame);
+                 || (GamepadInput.ActivePad != null && GamepadInput.ActivePad.buttonEast.wasPressedThisFrame)
+                 || ControlsTactils.Toc;
         if (skip) shown = total;
 
         story.maxVisibleCharacters = shown;
-        if (shown >= total) { story.maxVisibleCharacters = 99999; finished = true; }
+        if (shown >= total)
+        {
+            story.maxVisibleCharacters = 99999;
+            finished = true;
+            if (startGroup != null) startGroup.blocksRaycasts = true; // (l'EventSystem ja ha llegit el toc d'aquest fotograma)
+        }
     }
 }

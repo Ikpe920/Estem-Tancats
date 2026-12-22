@@ -67,10 +67,22 @@ public static class EndScreenUI
             canvas.gameObject.AddComponent<EndScreenOnline>();
             return;
         }
-        CreateButton(canvas.transform, "Tornar a jugar", new Vector2(0.38f, 0.22f),
-            new Vector2(320f, 72f), new Color(0.20f, 0.45f, 0.25f), restart);
-        CreateButton(canvas.transform, "Menú principal", new Vector2(0.62f, 0.22f),
-            new Vector2(320f, 72f), new Color(0.30f, 0.30f, 0.35f), menu);
+        Transform zona = ZonaSegura.Dins(canvas.transform);
+        CreateButton(zona, "Tornar a jugar", new Vector2(0.38f, EndButtonY), EndButtonSize, new Color(0.20f, 0.45f, 0.25f), restart);
+        CreateButton(zona, "Menú principal", new Vector2(0.62f, EndButtonY), EndButtonSize, new Color(0.30f, 0.30f, 0.35f), menu);
+        if (Plataforma.Tactil) canvas.gameObject.AddComponent<EndScreenBack>().menu = menu;
+    }
+
+    // al mòbil, més grans i una mica més avall (a sobre hi ha la targeta)
+    public static float EndButtonY => Plataforma.Tactil ? 0.2f : 0.22f;
+    public static Vector2 EndButtonSize => Plataforma.Tactil ? new Vector2(420f, 116f) : new Vector2(320f, 72f);
+
+    // el botó de tornar de l'Android a les pantalles finals: surt al menú
+    // (si hi ha el cartell de "FI" a sobre, només tanca el cartell)
+    public static bool BackPressed()
+    {
+        return Plataforma.Tactil && !Iris.Busy && GamepadInput.CustomScreens == 0
+            && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame;
     }
 
     // crea un text ancorat a la pantalla
@@ -156,6 +168,14 @@ public static class EndScreenUI
     }
 }
 
+// el botó de tornar de l'Android a la pantalla final sense xarxa
+public class EndScreenBack : MonoBehaviour
+{
+    public UnityAction menu;
+
+    void Update() { if (EndScreenUI.BackPressed()) menu?.Invoke(); }
+}
+
 // =====================================================================
 //  PANTALLA FINAL EN LÍNIA: tothom hi és connectat (la sessió no es talla en acabar la partida)
 // =====================================================================
@@ -168,7 +188,9 @@ public class EndScreenOnline : MonoBehaviour
 
     enum Mode { None, Host, Client, Lost }
 
-    static readonly Vector2 Left = new Vector2(0.38f, 0.22f), Right = new Vector2(0.62f, 0.22f), Size = new Vector2(320f, 72f);
+    static Vector2 Left => new Vector2(0.38f, EndScreenUI.EndButtonY);
+    static Vector2 Right => new Vector2(0.62f, EndScreenUI.EndButtonY);
+    static Vector2 Size => EndScreenUI.EndButtonSize;
     static readonly Color Green = new Color(0.20f, 0.45f, 0.25f), Grey = new Color(0.30f, 0.30f, 0.35f);
 
     private Mode mode = Mode.None;
@@ -185,6 +207,10 @@ public class EndScreenOnline : MonoBehaviour
     void Update()
     {
         Refresh();
+        if (EndScreenUI.BackPressed())
+        {
+            if (mode == Mode.Lost) Menu(); else Leave();
+        }
         if (mode == Mode.Host)
         {
             if (restartButton != null) restartButton.interactable = !done && Time.unscaledTime >= since + RestartDelay;
@@ -218,7 +244,7 @@ public class EndScreenOnline : MonoBehaviour
         holder.transform.SetParent(transform, false);
         RectTransform rt = (RectTransform)holder.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        Transform p = holder.transform;
+        Transform p = ZonaSegura.Dins(holder.transform);
 
         switch (mode)
         {
@@ -226,7 +252,7 @@ public class EndScreenOnline : MonoBehaviour
                 restartButton = EndScreenUI.CreateButton(p, "Tornar a jugar", Left, Size, Green, Restart);
                 restartButton.interactable = false;
                 EndScreenUI.CreateButton(p, "Sortir al menú", Right, Size, Grey, Leave);
-                infoText = EndScreenUI.CreateText(p, "InfoXarxa", "", 26f, new Vector2(0.5f, 0.13f), new Vector2(900f, 50f),
+                infoText = EndScreenUI.CreateText(p, "InfoXarxa", "", 26f, new Vector2(0.5f, Plataforma.Tactil ? 0.09f : 0.13f), new Vector2(900f, 50f),
                     new Color(0.85f, 0.78f, 0.65f));
                 infoText.raycastTarget = false;
                 break;

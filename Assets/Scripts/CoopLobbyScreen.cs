@@ -33,6 +33,7 @@ public class CoopLobbyScreen : MonoBehaviour
     private TextMeshProUGUI j2Title, j2Text, hintText;
     private Image j2Slot;
     private Button startBtn;
+    private int padsVistos;  // al mòbil: quants comandaments hi havia l'últim cop que s'ha escrit el text
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Init() { IsOpen = false; }
@@ -70,16 +71,18 @@ public class CoopLobbyScreen : MonoBehaviour
         root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
         root.offsetMin = root.offsetMax = Vector2.zero;
         bg.GetComponent<Image>().color = Panel;
+        root = ZonaSegura.Dins(root);
+        bool tactil = Plataforma.Tactil;
 
         TextMeshProUGUI title = Label(root, "JUGAR COOPERATIU", 80f, new Vector2(0.5f, 0.88f), new Vector2(1600f, 110f), UIStyle.Gold, true);
         UIStyle.Outline(title, 0.25f);
-        Label(root, "Dos xefs al mateix ordinador. L'experiència i el nivell són de tots dos,\nperò cadascú tria els seus plats.",
+        Label(root, (tactil ? "Dos xefs a la mateixa pantalla." : "Dos xefs al mateix ordinador.") + " L'experiència i el nivell són de tots dos,\nperò cadascú tria els seus plats.",
               28f, new Vector2(0.5f, 0.765f), new Vector2(1500f, 100f), new Color(1f, 0.95f, 0.88f), false);
 
         // J1: sempre hi és
         Slot(root, new Vector2(0.3f, 0.48f), PlayerControls.LabelColorFor(0), out TextMeshProUGUI j1Title, out TextMeshProUGUI j1Text);
         j1Title.text = PlayerControls.LabelFor(0);
-        j1Text.text = "Teclat i ratolí\n<size=75%><color=#9CFFA6>A punt!</color></size>";
+        j1Text.text = (tactil ? "Pantalla tàctil" : "Teclat i ratolí") + "\n<size=75%><color=#9CFFA6>A punt!</color></size>";
 
         // J2: espera un comandament
         j2Slot = Slot(root, new Vector2(0.7f, 0.48f), PlayerControls.LabelColorFor(1), out j2Title, out j2Text);
@@ -87,8 +90,8 @@ public class CoopLobbyScreen : MonoBehaviour
 
         hintText = Label(root, "", 26f, new Vector2(0.5f, 0.235f), new Vector2(1500f, 50f), new Color(1f, 0.9f, 0.75f), false);
 
-        startBtn = EndScreenUI.CreateButton(root, "COMENÇAR", new Vector2(0.62f, 0.12f), new Vector2(420f, 90f), UIStyle.Green, StartGame);
-        Button back = EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.36f, 0.12f), new Vector2(300f, 72f), BackCol, () => Close(true));
+        startBtn = EndScreenUI.CreateButton(root, "COMENÇAR", new Vector2(0.62f, 0.12f), new Vector2(420f, tactil ? 116f : 90f), UIStyle.Green, StartGame);
+        Button back = EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.36f, 0.12f), new Vector2(300f, tactil ? 116f : 72f), BackCol, () => Close(true));
         Link(back, null, startBtn);
         Link(startBtn, back, null);
 
@@ -127,6 +130,7 @@ public class CoopLobbyScreen : MonoBehaviour
         foreach (Gamepad t in twins) GamepadInput.Claim(t);
         AudioManager.Play("set");
         GamepadInput.Rumble(g, 0.3f, 0.4f, 0.2f);
+        if (Plataforma.Tactil) GamepadInput.PassaATactil(); // el comandament és del J2: el J1 segueix amb la pantalla
         Refresh();
     }
 
@@ -178,6 +182,18 @@ public class CoopLobbyScreen : MonoBehaviour
                 ? "Connecta un comandament per al J2"
                 : "El J2 s'uneix amb el seu comandament · Esc: tornar";
         }
+        // al mòbil: el J2 necessita un comandament Bluetooth
+        if (Plataforma.Tactil)
+        {
+            padsVistos = Gamepad.all.Count;
+            if (joined) hintText.text = "Toca COMENÇAR";
+            else if (padsVistos > 0) hintText.text = "El J2 s'uneix amb el seu comandament";
+            else
+            {
+                j2Text.text = "Cal un <b>comandament Bluetooth</b>\n<size=75%><color=#FFFFFF99>Encara no n'hi ha cap de connectat</color></size>";
+                hintText.text = "Per jugar dos en un mòbil, el J2 necessita un comandament Bluetooth: connecta'l als paràmetres del telèfon";
+            }
+        }
         startBtn.interactable = joined;
     }
 
@@ -195,6 +211,7 @@ public class CoopLobbyScreen : MonoBehaviour
 
         // el comandament del J2 s'ha desconnectat
         if (pad != null && !pad.added) { ReleasePads(); Refresh(); }
+        else if (Plataforma.Tactil && Gamepad.all.Count != padsVistos) Refresh(); // se n'ha connectat o desconnectat un
 
         if (early) return;
 

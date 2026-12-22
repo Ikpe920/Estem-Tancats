@@ -118,6 +118,8 @@ public class RebostScreen : MonoBehaviour
 
         RectTransform root = Rect(canvasGo.transform, "Fons", Vector2.zero, Vector2.one);
         root.gameObject.AddComponent<Image>().color = Bg;
+        root = ZonaSegura.Dins(root);
+        bool tactil = Plataforma.Tactil;
         EndScreenUI.CreateText(root, "Titol", "EL REBOST", 80f, new Vector2(0.5f, 0.92f), new Vector2(1200f, 100f), Gold, true).raycastTarget = false;
         EndScreenUI.CreateText(root, "Sub", "Millores per a totes les partides", 28f, new Vector2(0.5f, 0.86f), new Vector2(1200f, 40f), new Color(1f, 0.92f, 0.78f)).raycastTarget = false;
         tipsText = EndScreenUI.CreateText(root, "Propines", "", 34f, new Vector2(0.5f, 0.81f), new Vector2(800f, 48f), Gold, true);
@@ -126,20 +128,32 @@ public class RebostScreen : MonoBehaviour
         Button first = null;
         PowerUps.Def[] all = PowerUps.All;
         int rows = Mathf.CeilToInt(all.Length / 2f);
+        RectTransform llista = null; // al mòbil, les files són més altes i la llista es desplaça amb el dit
+        if (tactil)
+        {
+            LlistaTactil l = LlistaTactil.Crea(Rect(root, "Millores", new Vector2(0.04f, 0.14f), new Vector2(0.96f, 0.775f)));
+            l.Alt(rows * 142f);
+            llista = l.Contingut;
+        }
         for (int i = 0; i < all.Length; i++)
         {
             PowerUps.Def d = all[i];
             int col = i % 2, row = i / 2;
             float x0 = col == 0 ? 0.04f : 0.51f, x1 = col == 0 ? 0.49f : 0.96f;
             float y1 = 0.76f - row * (0.62f / rows), y0 = y1 - 0.62f / rows + 0.012f;
-            RectTransform r = Rect(root, d.id, new Vector2(x0, y0), new Vector2(x1, y1));
+            if (tactil)
+            {
+                x0 = col == 0 ? 0f : 0.51f; x1 = col == 0 ? 0.49f : 1f;
+                y1 = 1f - row / (float)rows; y0 = 1f - (row + 1f) / rows + 0.012f;
+            }
+            RectTransform r = Rect(tactil ? llista : root, d.id, new Vector2(x0, y0), new Vector2(x1, y1));
             r.gameObject.AddComponent<Image>().color = Row;
 
             TextMeshProUGUI title = Text(r, "", 30f, new Vector2(0.02f, 0.5f), new Vector2(0.62f, 0.98f), Gold, true);
             TextMeshProUGUI desc = Text(r, d.desc, 22f, new Vector2(0.02f, 0.04f), new Vector2(0.62f, 0.5f), new Color(1f, 0.94f, 0.85f), false);
             desc.raycastTarget = false;
 
-            Button buy = EndScreenUI.CreateButton(r, "", new Vector2(0.82f, 0.5f), new Vector2(230f, 56f), new Color(0.20f, 0.45f, 0.25f), null);
+            Button buy = EndScreenUI.CreateButton(r, "", new Vector2(0.82f, 0.5f), tactil ? new Vector2(260f, 114f) : new Vector2(230f, 56f), new Color(0.20f, 0.45f, 0.25f), null);
             buy.onClick.AddListener(() =>
             {
                 if (PowerUps.Buy(d)) { AudioManager.Play("coin_big"); RefreshAll(); }
@@ -165,7 +179,7 @@ public class RebostScreen : MonoBehaviour
             if (first == null) first = buy;
         }
 
-        EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, 0.06f), new Vector2(300f, 70f), new Color(0.30f, 0.30f, 0.35f), Close);
+        EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, tactil ? 0.066f : 0.06f), tactil ? new Vector2(400f, 114f) : new Vector2(300f, 70f), new Color(0.30f, 0.30f, 0.35f), Close);
         RefreshAll();
         if (EventSystem.current != null && first != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
     }
