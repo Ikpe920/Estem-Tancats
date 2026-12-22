@@ -485,6 +485,7 @@ public class WaveEventBanner : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        if (Plataforma.Tactil) scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         GameObject bigGo = new GameObject("Gran", typeof(RectTransform), typeof(CanvasGroup));
         bigGo.transform.SetParent(canvasGo.transform, false);

@@ -29,7 +29,7 @@ public class TutorialHints : MonoBehaviour
     private CanvasGroup group;
     private TextMeshProUGUI label;
     private float alpha;
-    private bool lastPad;
+    private GamepadInput.ControlMode lastMode;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Init()
@@ -73,10 +73,10 @@ public class TutorialHints : MonoBehaviour
         }
         if (paused) return;
 
-        // si es canvia de teclat a comandament (o al revés), el text diu els botons que toquen
-        if (lastPad != GamepadInput.UsingGamepad)
+        // si es canvia de teclat a comandament (o al revés, o a la pantalla tàctil), el text diu els botons que toquen
+        if (lastMode != GamepadInput.Mode)
         {
-            lastPad = GamepadInput.UsingGamepad;
+            lastMode = GamepadInput.Mode;
             if (completedAt < 0f) label.text = Text(step);
         }
 
@@ -134,8 +134,27 @@ public class TutorialHints : MonoBehaviour
         return true;
     }
 
+    // jugant amb la pantalla tàctil
+    static string TextTactil(Step s)
+    {
+        bool esquerrans = ControlsTactils.OpcioEsquerrans; // els joysticks van al revés
+        switch (s)
+        {
+            case Step.Move:
+                return "Mou-te amb el <b>joystick de " + (esquerrans ? "la dreta" : "l'esquerra") + "</b>";
+            case Step.Shoot:
+                return ControlsTactils.OpcioApuntaSol
+                    ? "El xef apunta i llança plats <b>tot sol</b>: acosta't als clients"
+                    : "Mou el <b>joystick de " + (esquerrans ? "l'esquerra" : "la dreta") + "</b> per apuntar i llançar plats";
+            case Step.Dash:
+                return "Toca <b>DASH</b> per fer un dash: mentre dura, no et poden tocar";
+        }
+        return "Despatxa tots els clients per acabar l'onada. Les fletxes vermelles t'indiquen on són";
+    }
+
     static string Text(Step s)
     {
+        if (GamepadInput.Mode == GamepadInput.ControlMode.Tactil) return TextTactil(s);
         bool pad = GamepadInput.UsingGamepad;
         switch (s)
         {
@@ -174,11 +193,18 @@ public class TutorialHints : MonoBehaviour
 
         // una franja fosca a baix amb el text a dins
         GameObject box = new GameObject("Fons", typeof(RectTransform), typeof(Image));
-        box.transform.SetParent(canvasGo.transform, false);
+        box.transform.SetParent(ZonaSegura.Dins(canvasGo.transform), false);
         RectTransform rt = box.GetComponent<RectTransform>();
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.14f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.sizeDelta = new Vector2(1300f, 90f);
+        if (Plataforma.Tactil)
+        {
+            // a baix hi ha els polzes: va a dalt, sota el rètol de l'onada
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -165f);
+            rt.sizeDelta = new Vector2(1300f, 100f);
+        }
         Image bg = box.GetComponent<Image>();
         bg.color = new Color(0.06f, 0.04f, 0.06f, 0.78f);
         bg.raycastTarget = false;
@@ -188,6 +214,6 @@ public class TutorialHints : MonoBehaviour
         label.raycastTarget = false;
         label.enableAutoSizing = true;
         label.fontSizeMin = 22f;
-        label.fontSizeMax = 36f;
+        label.fontSizeMax = Plataforma.Tactil ? 42f : 36f;
     }
 }

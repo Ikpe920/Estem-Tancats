@@ -164,9 +164,11 @@ public class BossRushHud : MonoBehaviour
         cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         cs.referenceResolution = new Vector2(1920f, 1080f);
         cs.matchWidthOrHeight = 0.5f;
+        if (Plataforma.Tactil) cs.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        Transform zona = ZonaSegura.Dins(go.transform);
         BossRushHud h = go.AddComponent<BossRushHud>();
-        h.clock = h.Label(go.transform, 40f, new Vector2(-24f, -140f), UIStyle.Gold);
-        h.count = h.Label(go.transform, 24f, new Vector2(-24f, -188f), new Color(1f, 0.92f, 0.8f));
+        h.clock = h.Label(zona, 40f, new Vector2(-24f, -140f), UIStyle.Gold);
+        h.count = h.Label(zona, 24f, new Vector2(-24f, -188f), new Color(1f, 0.92f, 0.8f));
     }
 
     TextMeshProUGUI Label(Transform parent, float size, Vector2 pos, Color color)

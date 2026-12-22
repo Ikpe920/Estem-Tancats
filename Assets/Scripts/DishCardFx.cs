@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using TMPro;
 
 // animació de les cartes dels plats: entren des de baix, el plat floteja una mica
 // i la carta s'il·lumina i puja en passar-hi el ratolí.
@@ -16,6 +17,14 @@ public class DishCardFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
     public float lift = 12f;          // quant puja en passar-hi el ratolí
     public float bob = 3f;            // amplitud del flotar del plat
     [HideInInspector] public bool focused; // marcada amb el comandament: es veu com si hi passessis el ratolí
+
+    [HideInInspector] public float creix = 0.05f; // quant s'engrandeix marcada
+
+    // mòbil: la franja de baix, que diu què farà el proper toc
+    public const string TextToca = "Toca'l", TextTria = "TRIAR";
+    [HideInInspector] public Image franja;
+    [HideInInspector] public TextMeshProUGUI franjaText;
+    private bool franjaMarcada;
 
     private RectTransform rt;
     private CanvasGroup group;
@@ -45,13 +54,21 @@ public class DishCardFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
         t += Time.unscaledDeltaTime;
         hover = Mathf.MoveTowards(hover, hovering || focused ? 1f : 0f, Time.unscaledDeltaTime * 9f);
         Apply(Mathf.Clamp01((t - delay) / 0.32f));
+
+        if (franja != null && franjaMarcada != focused)
+        {
+            franjaMarcada = focused;
+            franja.color = focused ? UIStyle.Green : new Color(0.96f, 0.92f, 0.82f, 1f);
+            franjaText.text = focused ? TextTria : TextToca;
+            franjaText.color = focused ? Color.white : UIStyle.Ink;
+        }
     }
 
     void Apply(float p)
     {
         float e = EaseOutBack(p);
 
-        rt.localScale = Vector3.one * (Mathf.Lerp(0.86f, 1f, e) * (1f + 0.05f * hover));
+        rt.localScale = Vector3.one * (Mathf.Lerp(0.86f, 1f, e) * (1f + creix * hover));
         rt.anchoredPosition = basePos + new Vector2(0f, (1f - e) * -lift * 4f + hover * lift);
         group.alpha = Mathf.Clamp01(p * 1.6f);
 
@@ -73,7 +90,7 @@ public class DishCardFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
         return 1f + c3 * k * k * k + c1 * k * k;
     }
 
-    public void OnPointerEnter(PointerEventData e) { hovering = true; }
+    public void OnPointerEnter(PointerEventData e) { hovering = !Plataforma.Tactil; } // un dit que hi passa no la marca
     public void OnPointerExit(PointerEventData e) { hovering = false; }
 
     void OnDestroy()
