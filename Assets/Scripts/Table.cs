@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 
@@ -12,6 +13,7 @@ public class Table : MonoBehaviour
     private Transform player;
     private SpriteRenderer sr;
     private TextMeshPro prompt;
+    private string teclaVista; // la que diu l'avís ara
 
     // el jugador 1 té una taula a prop per bolcar (el botó tàctil només surt llavors)
     static int j1Frame = -10;
@@ -86,8 +88,10 @@ public class Table : MonoBehaviour
         // el més proper dels jugadors drets (en cooperatiu local cadascú bolca amb els seus controls)
         PlayerHealth who = null;
         float best = 2.6f;
-        foreach (PlayerHealth ph in PlayerRef.All)
+        IReadOnlyList<PlayerHealth> tots = PlayerRef.All; // amb índex: un foreach aquí crea memòria a cada fotograma
+        for (int i = 0; i < tots.Count; i++)
         {
+            PlayerHealth ph = tots[i];
             if (ph == null || ph.IsDown || ph.IsProxy) continue; // caigut no bolca; en línia, els altres ja bolquen des del seu ordinador
             float d = Vector2.Distance(ph.transform.position, transform.position);
             if (d < best) { best = d; who = ph; }
@@ -101,9 +105,13 @@ public class Table : MonoBehaviour
         if (main) j1Frame = Time.frameCount;
 
         // l'avís diu la tecla o el botó, segons amb què es jugui
-        string text = main && GamepadInput.Mode == GamepadInput.ControlMode.Tactil ? "Bolcar"
-            : (!main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E") + " · Bolcar";
-        if (prompt.text != text) prompt.text = text; // només si canvia (refer el text cada fotograma el feia tremolar)
+        string tecla = main && GamepadInput.Mode == GamepadInput.ControlMode.Tactil ? ""
+            : !main || GamepadInput.UsingGamepad ? GamepadInput.West() : "E";
+        if (teclaVista != tecla) // només si canvia (refer el text cada fotograma el feia tremolar)
+        {
+            teclaVista = tecla;
+            prompt.text = tecla == "" ? "Bolcar" : tecla + " · Bolcar";
+        }
 
         if (PlayerControls.InteractPressed(pc))
         {

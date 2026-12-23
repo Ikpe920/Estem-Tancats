@@ -40,9 +40,20 @@ public class Fx : MonoBehaviour
     private readonly bool[] alive = new bool[Max];
     private int cursor;
     private int aliveCount;
+    private int max = Max, moltes = 420; // al mòbil, menys (Awake)
+    private bool mobil;
+
+    void Awake()
+    {
+        mobil = Plataforma.Mobil;
+        if (mobil) { max = 600; moltes = 250; }
+    }
 
     // hi ha massa coses a la pantalla: els efectes petits (espurnes, lluentons) se salten
-    public static bool Busy => instance != null && instance.aliveCount > 420;
+    public static bool Busy => instance != null && instance.aliveCount > instance.moltes;
+
+    // al mòbil, amb la pantalla plena, els esclats grossos treuen la meitat de trossos
+    static int Menys(int n) { return Busy && instance.mobil ? (n + 1) / 2 : n; }
 
     static Sprite soft, ring, spark, square, flake;
 
@@ -63,7 +74,7 @@ public class Fx : MonoBehaviour
         if (seq == null) return false;
         Emit(seq[0], pos, Vector2.zero, life, size0, size1, Color.white, new Color(1f, 1f, 1f, 0f), order);
         Fx f = I;
-        int i = (f.cursor + Max - 1) % Max;
+        int i = (f.cursor + f.max - 1) % f.max;
         P p = f.ps[i];
         p.seq = seq;
         p.rot = rotation;
@@ -118,7 +129,7 @@ public class Fx : MonoBehaviour
         }
         Emit(fr[0], pos, vel, life, size0, size1, Color.white, new Color(1f, 0.8f, 0.7f, 0f), order, drag, rise);
         Fx f = I;
-        int i = (f.cursor + Max - 1) % Max; // la que s'acaba d'emetre
+        int i = (f.cursor + f.max - 1) % f.max; // la que s'acaba d'emetre
         P p = f.ps[i];
         p.flame = true;
         p.frame0 = Random.Range(0f, fr.Length);
@@ -131,7 +142,7 @@ public class Fx : MonoBehaviour
     {
         Fx f = I;
         int i = f.cursor;
-        f.cursor = (f.cursor + 1) % Max; // si n'hi ha massa, es reaprofita la més vella
+        f.cursor = (f.cursor + 1) % f.max; // si n'hi ha massa, es reaprofita la més vella
         if (f.srs[i] == null)
         {
             GameObject go = new GameObject("p");
@@ -158,7 +169,7 @@ public class Fx : MonoBehaviour
     {
         if (aliveCount <= 0) return; // cap partícula viva: res a moure
         float dt = Time.deltaTime;
-        for (int i = 0; i < Max; i++)
+        for (int i = 0; i < max; i++)
         {
             if (!alive[i]) continue;
             P p = ps[i];
@@ -242,7 +253,7 @@ public class Fx : MonoBehaviour
                      Color.white, new Color(1f, 1f, 1f, 0f), 12, 3f, 0f, false, 0f);
         }
         // estrelletes que surten disparades
-        for (int i = 0; i < Mathf.RoundToInt(5 * strength); i++)
+        for (int i = 0, n = Menys(Mathf.RoundToInt(5 * strength)); i < n; i++)
         {
             Vector2 d = Random.insideUnitCircle.normalized * Random.Range(4f, 8f) * Mathf.Sqrt(radius);
             Emit(EmberSprite(), pos, d, Random.Range(0.25f, 0.5f), 0.26f, 0.08f, Color.white, new Color(1f, 0.6f, 0.3f, 0f), 9, 4f, 0f, false, Random.Range(-500f, 500f));
@@ -279,13 +290,13 @@ public class Fx : MonoBehaviour
         }
         else Emit(Soft(), pos, Vector2.zero, 0.15f, radius * 2f, radius * 2.4f, new Color(0.85f, 0.97f, 1f, 0.8f), new Color(0.5f, 0.85f, 1f, 0f), 7);
         Sprite shard = One("IceShard", Spark());
-        for (int i = 0; i < 12; i++) // estelles de gel
+        for (int i = 0, n = Menys(12); i < n; i++) // estelles de gel
         {
             Vector2 d = Random.insideUnitCircle.normalized * Random.Range(4f, 9f) * Mathf.Sqrt(radius);
             Emit(shard, pos, d, Random.Range(0.3f, 0.55f), 0.3f, 0.12f, Color.white, new Color(0.8f, 0.95f, 1f, 0f), 8, 5f, 0f, true);
         }
         Sprite snow = One("Snow", Flake());
-        for (int i = 0; i < 8; i++) // flocs que queden surant
+        for (int i = 0, n = Menys(8); i < n; i++) // flocs que queden surant
             Emit(snow, pos + Random.insideUnitCircle * radius, Random.insideUnitCircle * 0.8f, Random.Range(0.6f, 1.1f), 0.26f, 0.08f,
                  Color.white, new Color(0.8f, 0.95f, 1f, 0f), 8, 2f, -0.3f, false, Random.Range(-180f, 180f));
     }
@@ -308,13 +319,13 @@ public class Fx : MonoBehaviour
     public static void Poof(Vector2 pos)
     {
         NetFx.Send(NetFxKind.Poof, pos);
-        for (int i = 0; i < 8; i++) // fum
+        for (int i = 0, n = Menys(8); i < n; i++) // fum
         {
             Vector2 d = Random.insideUnitCircle.normalized * Random.Range(1f, 2.5f);
             Emit(Soft(), pos + d * 0.1f, d, Random.Range(0.35f, 0.6f), 0.5f, 1.1f, new Color(0.95f, 0.93f, 0.9f, 0.75f), new Color(0.7f, 0.7f, 0.7f, 0f), 6, 4f, 0.6f);
         }
         Color[] crumbs = { new Color(0.85f, 0.6f, 0.3f), new Color(0.9f, 0.3f, 0.25f), new Color(0.5f, 0.75f, 0.3f), new Color(1f, 0.9f, 0.6f) };
-        for (int i = 0; i < 7; i++) // engrunes de menjar
+        for (int i = 0, n = Menys(7); i < n; i++) // engrunes de menjar
         {
             Vector2 d = Random.insideUnitCircle.normalized * Random.Range(3f, 6f);
             Color c = crumbs[Random.Range(0, crumbs.Length)];
@@ -327,7 +338,7 @@ public class Fx : MonoBehaviour
         NetFx.Send(NetFxKind.Shockwave, pos, default, radius, 0f, color);
         Emit(Ring(), pos, Vector2.zero, 0.35f, radius * 0.3f, radius * 2.2f, new Color(color.r, color.g, color.b, 0.95f), new Color(color.r, color.g, color.b, 0f), 7);
         Emit(Soft(), pos, Vector2.zero, 0.25f, radius * 1.4f, radius * 2.1f, new Color(color.r, color.g, color.b, 0.35f), new Color(color.r, color.g, color.b, 0f), 6);
-        for (int i = 0; i < 10; i++)
+        for (int i = 0, n = Menys(10); i < n; i++)
         {
             Vector2 d = Random.insideUnitCircle.normalized * Random.Range(4f, 8f) * Mathf.Sqrt(radius);
             Emit(Spark(), pos, d, Random.Range(0.25f, 0.4f), 0.18f, 0.05f, Color.Lerp(color, Color.white, 0.5f), new Color(color.r, color.g, color.b, 0f), 8, 4f, 0f, true);
@@ -394,6 +405,7 @@ public class Fx : MonoBehaviour
     public static void IceShatter(Vector2 pos, int n)
     {
         NetFx.Send(NetFxKind.IceShatter, pos, default, n);
+        n = Menys(n);
         Sprite sp = One("IceShard", Spark());
         for (int i = 0; i < n; i++)
         {
@@ -407,6 +419,7 @@ public class Fx : MonoBehaviour
     public static void Glass(Vector2 pos, int n)
     {
         NetFx.Send(NetFxKind.Glass, pos, default, n);
+        n = Menys(n);
         Sprite sp = One("Hazards/Vidre", Spark());
         for (int i = 0; i < n; i++)
         {
@@ -452,6 +465,7 @@ public class Fx : MonoBehaviour
     {
         if (bubble == null) bubble = Resources.Load<Sprite>("DishFx/Bombolla");
         Sprite sp = bubble != null ? bubble : Ring();
+        n = Menys(n);
         for (int i = 0; i < n; i++)
         {
             Vector2 d = Random.insideUnitCircle;

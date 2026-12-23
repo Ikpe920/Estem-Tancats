@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 // =====================================================================
 //  PLATAFORMA: el que canvia quan el joc corre en un mòbil (Android / iPhone)
@@ -6,6 +8,7 @@ using UnityEngine;
 // A l'ordinador no fa res: tot el que hi ha aquí només s'activa al mòbil (o amb el mode de prova tàctil).
 // Fase 0 del pla del mòbil: 60 fotogrames per segon (Android, per defecte, en fa 30)
 // i que la pantalla no s'apagui mentre el joc és obert.
+// Fase 4: les opcions de rendiment (pàgina "Rendiment" d'Opcions).
 public static class Plataforma
 {
     // el joc corre en un telèfon o una tauleta
@@ -24,6 +27,7 @@ public static class Plataforma
         if (Mobil) return;
         Prova = !Prova;
         ControlsTactils.Sincronitza();
+        MesuradorRendiment.Sincronitza();
         GamepadInput.TornaAlModeInicial();
     }
 
@@ -38,7 +42,42 @@ public static class Plataforma
     {
         if (!Mobil) return;
         QualitySettings.vSyncCount = 0;       // al mòbil mana el límit de fotogrames, no la sincronia vertical
-        Application.targetFrameRate = 60;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        AplicaRendiment();
+    }
+
+    // ---------- RENDIMENT ----------
+
+    // 30 fotogrames per segon en lloc de 60: menys bateria i menys calor
+    public static bool Fps30
+    {
+        get { return PlayerPrefs.GetInt("mobil_fps30", 0) == 1; }
+        set { Desa("mobil_fps30", value); }
+    }
+
+    // el món del joc es dibuixa al 80% i s'estira; els textos i els botons es queden al 100%
+    public static bool Escala80
+    {
+        get { return PlayerPrefs.GetInt("mobil_escala80", 0) == 1; }
+        set { Desa("mobil_escala80", value); }
+    }
+
+    static void Desa(string clau, bool valor)
+    {
+        PlayerPrefs.SetInt(clau, valor ? 1 : 0);
+        PlayerPrefs.Save();
+        AplicaRendiment();
+    }
+
+    static void AplicaRendiment()
+    {
+        if (!Mobil) return;
+        Application.targetFrameRate = Fps30 ? 30 : 60;
+        // la configuració d'URP és la mateixa que a l'ordinador: aquí només es canvia a la memòria del telèfon
+        // (a l'Editor no s'hi arriba mai, i el fitxer no es toca)
+        UniversalRenderPipelineAsset urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+        if (urp == null) return;
+        urp.supportsHDR = false; // cap llum ni cap color passa de 1: es veu igual i la imatge ocupa menys memòria
+        urp.renderScale = Escala80 ? 0.8f : 1f;
     }
 }

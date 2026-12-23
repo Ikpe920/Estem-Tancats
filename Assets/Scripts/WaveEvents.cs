@@ -354,6 +354,7 @@ public class VipClient : MonoBehaviour
     private Rigidbody2D rb;
     private float leaveAt;
     private TextMeshPro timer;
+    private int segonsVistos = -1;
     private float strafe = 1f;
     private bool gone;
 
@@ -408,7 +409,8 @@ public class VipClient : MonoBehaviour
         float left = leaveAt - Time.time;
         if (timer != null)
         {
-            timer.text = Mathf.CeilToInt(Mathf.Max(0f, left)).ToString();
+            int segons = Mathf.CeilToInt(Mathf.Max(0f, left));
+            if (segons != segonsVistos) { segonsVistos = segons; timer.text = segons.ToString(); } // només quan canvia
             timer.transform.rotation = Quaternion.identity;
         }
         if (left <= 0f)

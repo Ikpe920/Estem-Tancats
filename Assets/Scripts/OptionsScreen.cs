@@ -8,7 +8,7 @@ using TMPro;
 //  OPCIONS (des del menú principal)
 // =====================================================================
 // Volum general, música i efectes per separat, filtre de pel·lícula, vibració, pantalla completa,
-// dificultat i tutorial. I més pàgines: Controls, Accessibilitat, Crèdits i, al mòbil, Controls tàctils.
+// dificultat i tutorial. I més pàgines: Controls, Accessibilitat, Crèdits i, al mòbil, Controls tàctils i Rendiment.
 // Tot es guarda al dispositiu (PlayerPrefs). Esc / B tornen enrere.
 public static class GameSettings
 {
@@ -85,9 +85,10 @@ public class OptionsScreen : MonoBehaviour
     static readonly Color BtnGold = new Color(0.55f, 0.40f, 0.15f);
 
     private RectTransform root;
-    private GameObject mainPage, controlsPage, creditsPage, accessPage, touchPage;
+    private GameObject mainPage, controlsPage, creditsPage, accessPage, touchPage, perfPage;
     private Button shakeButton, flashButton, bigTextButton, warnButton;
     private Button autoAimButton, sizeButton, alphaButton, leftyButton, phoneVibrationButton; // controls tàctils
+    private Button fpsButton, scaleButton, meterButton; // rendiment (mòbil)
     private TextMeshProUGUI masterText, musicText, sfxText;
     private Button filmButton, vibrationButton, fullscreenButton, difficultyButton, tutorialButton, firstButton;
     const float AltTactil = 114f;  // l'alçada dels botons al mòbil
@@ -144,6 +145,8 @@ public class OptionsScreen : MonoBehaviour
         {
             touchPage = Page("ControlsTactils");
             BuildTouch(touchPage.transform);
+            perfPage = Page("Rendiment");
+            BuildPerf(perfPage.transform);
         }
         Show(mainPage);
         RefreshAll();
@@ -166,6 +169,7 @@ public class OptionsScreen : MonoBehaviour
         creditsPage.SetActive(page == creditsPage);
         accessPage.SetActive(page == accessPage);
         if (touchPage != null) touchPage.SetActive(page == touchPage);
+        if (perfPage != null) perfPage.SetActive(page == perfPage);
         // perquè es pugui navegar amb el comandament
         Button first = page.GetComponentInChildren<Button>();
         if (page == mainPage && firstButton != null) first = firstButton;
@@ -212,7 +216,8 @@ public class OptionsScreen : MonoBehaviour
         columna = 1;
         filmButton = ToggleRow(p, "Filtre de pel·lícula antiga", y, () => { FilmFilter.Enabled = !FilmFilter.Enabled; RefreshAll(); }); y -= dy;
         difficultyButton = ToggleRow(p, "Dificultat", y, NextDifficulty); y -= dy;
-        tutorialButton = ToggleRow(p, "Tutorial", y, () => { TutorialHints.Done = !TutorialHints.Done; RefreshAll(); });
+        tutorialButton = ToggleRow(p, "Tutorial", y, () => { TutorialHints.Done = !TutorialHints.Done; RefreshAll(); }); y -= dy;
+        SetText(ToggleRow(p, "Rendiment i bateria", y, () => Show(perfPage)), "Obrir");
         columna = -1;
 
         Vector2 size = new Vector2(350f, AltTactil);
@@ -256,6 +261,22 @@ public class OptionsScreen : MonoBehaviour
         alphaButton = ToggleRow(p, "Transparència", y, () => { ControlsTactils.OpcioTransparencia = (ControlsTactils.OpcioTransparencia + 25) % 100; RefreshAll(); }); y -= dy;
         leftyButton = ToggleRow(p, "Controls per a esquerrans", y, () => { ControlsTactils.OpcioEsquerrans = !ControlsTactils.OpcioEsquerrans; RefreshAll(); }); y -= dy;
         phoneVibrationButton = ToggleRow(p, "Vibració", y, ToggleVibration);
+        BackButton(p);
+    }
+
+    // ---------- RENDIMENT (només al mòbil) ----------
+
+    void BuildPerf(Transform p)
+    {
+        Title(p, "RENDIMENT");
+        float y = 0.74f, dy = 0.135f;
+        fpsButton = ToggleRow(p, "Fotogrames per segon", y, () => { Plataforma.Fps30 = !Plataforma.Fps30; RefreshAll(); }); y -= dy;
+        scaleButton = ToggleRow(p, "Resolució del joc", y, () => { Plataforma.Escala80 = !Plataforma.Escala80; RefreshAll(); }); y -= dy;
+        meterButton = ToggleRow(p, "Mesurador a la pantalla", y, () => { MesuradorRendiment.Opcio = !MesuradorRendiment.Opcio; RefreshAll(); }); y -= dy;
+        TextMeshProUGUI note = EndScreenUI.CreateText(p, "Nota",
+            "Amb 30 fotogrames el telèfon gasta menys bateria i s'escalfa menys.\nEl mesurador surt a baix, al mig, mentre es juga.",
+            30f, new Vector2(0.5f, y - 0.03f), new Vector2(1500f, 110f), new Color(1f, 0.85f, 0.6f));
+        note.raycastTarget = false;
         BackButton(p);
     }
 
@@ -338,6 +359,9 @@ public class OptionsScreen : MonoBehaviour
         SetText(alphaButton, ControlsTactils.OpcioTransparencia + "%");
         SetText(leftyButton, ControlsTactils.OpcioEsquerrans ? "Sí" : "No");
         SetText(phoneVibrationButton, GamepadInput.Vibration ? "Sí" : "No");
+        SetText(fpsButton, Plataforma.Fps30 ? "30 (menys bateria)" : "60 (més fluid)");
+        SetText(scaleButton, Plataforma.Escala80 ? "80% (més ràpid)" : "100%");
+        SetText(meterButton, MesuradorRendiment.Opcio ? "Sí" : "No");
     }
 
     static void SetText(Button b, string text)
