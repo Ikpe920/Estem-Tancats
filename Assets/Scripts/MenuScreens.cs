@@ -218,6 +218,10 @@ public class MainMenuDecor : MonoBehaviour
         if (BossRush.MenuLine() != null) stats += "  ·  " + BossRush.MenuLine();
         MenuScreens.Text(c, stats, 28f, new Vector2(0.5f, 0f), new Vector2(0f, 45f), new Vector2(1700f, 44f), new Color(0.95f, 0.88f, 0.72f), false);
 
+        // la versió, petita, a la cantonada de dalt a la dreta
+        MenuScreens.Text(c, Versio.Text, 24f, Vector2.one, new Vector2(-260f, -38f), new Vector2(400f, 36f), new Color(1f, 0.92f, 0.8f, 0.65f), false)
+            .alignment = TextAlignmentOptions.Right;
+
         BuildParade(transform);
     }
 

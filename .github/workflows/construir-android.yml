@@ -1,0 +1,129 @@
+# La part comuna: genera i signa l'APK (o l'AAB per a Google Play) i el deixa com a fitxer de l'execució.
+# No es llança sol: el fan servir apk-android.yml (l'APK de prova) i publicar-versio.yml (les versions bones).
+name: Construir per a Android
+
+on:
+  workflow_call:
+    inputs:
+      tipus:
+        description: "apk (signat amb la clau de proves) o aab (signat amb la clau de pujada de Google Play)"
+        type: string
+        required: true
+      versio:
+        description: "La versió, p. ex. 1.1. Buit: la del projecte"
+        type: string
+        default: ''
+      obligatori:
+        description: "Si falten secrets: true falla, false només avisa i no genera res"
+        type: boolean
+        default: false
+    outputs:
+      codi:
+        description: "El número de compilació (versionCode). Buit si no s'ha generat res"
+        value: ${{ jobs.construir.outputs.codi }}
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Mirar els secrets
+    runs-on: ubuntu-latest
+    outputs:
+      hi-son: ${{ steps.mira.outputs.hi-son }}
+    steps:
+      - id: mira
+        env:
+          TIPUS: ${{ inputs.tipus }}
+          OBLIGATORI: ${{ inputs.obligatori }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_PLAY_KEYSTORE_BASE64: ${{ secrets.ANDROID_PLAY_KEYSTORE_BASE64 }}
+          ANDROID_PLAY_KEYSTORE_PASS: ${{ secrets.ANDROID_PLAY_KEYSTORE_PASS }}
+        run: |
+          case "$TIPUS" in
+            apk) calen="ANDROID_KEYSTORE_BASE64"; clau=ANDROID_KEYSTORE_BASE64; pass=android; alies=androiddebugkey ;;
+            aab) calen="ANDROID_PLAY_KEYSTORE_BASE64 ANDROID_PLAY_KEYSTORE_PASS"; clau=ANDROID_PLAY_KEYSTORE_BASE64; pass="$ANDROID_PLAY_KEYSTORE_PASS"; alies=pujada ;;
+            *) echo "::error::El tipus ha de ser apk o aab"; exit 1 ;;
+          esac
+          falten=""
+          for s in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD $calen; do
+            [ -n "${!s}" ] || falten="$falten $s"
+          done
+          if [ -n "$falten" ]; then
+            if [ "$OBLIGATORI" = true ]; then
+              echo "::error::No es pot generar l'$TIPUS. Falten aquests secrets:$falten"
+              exit 1
+            fi
+            echo "::warning::No es genera l'$TIPUS. Falten aquests secrets:$falten"
+            echo "hi-son=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # la clau s'ha de poder obrir: si no, fallaria al cap de mitja hora
+          export CONTRASENYA="$pass"
+          printf '%s' "${!clau}" | base64 --decode > "$RUNNER_TEMP/clau" \
+            && keytool -list -keystore "$RUNNER_TEMP/clau" -storepass:env CONTRASENYA -alias "$alies" > /dev/null \
+            || { echo "::error::$clau no és una clau vàlida, o la contrasenya o l'àlies ($alies) no són els que toquen"; exit 1; }
+          echo "hi-son=si" >> "$GITHUB_OUTPUT"
+
+  construir:
+    name: Generar el fitxer
+    needs: secrets
+    if: needs.secrets.outputs.hi-son == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      codi: ${{ steps.codi.outputs.codi }}
+    steps:
+      # L'Android només instal·la un APK sobre un altre si el número no és més petit. Es fa amb la data i l'hora UTC
+      # (any, mes, dia, hora i desena de minuts: 261223140), i així sempre puja, vingui del workflow que vingui.
+      - name: Triar el número de compilació
+        id: codi
+        run: |
+          ara=$(date -u +%y%m%d%H%M)
+          echo "codi=${ara%?}" >> "$GITHUB_OUTPUT"
+
+      - name: Fer lloc al disc
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # la carpeta Library de Unity: el primer cop s'ha de fer tota; després va més de pressa
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.sha }}
+          restore-keys: |
+            Library-Android-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
+
+      - uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildName: EstemTancats
+          androidExportType: ${{ inputs.tipus == 'aab' && 'androidAppBundle' || 'androidPackage' }}
+          # sense versió, la del projecte
+          versioning: ${{ inputs.versio != '' && 'Custom' || 'None' }}
+          version: ${{ inputs.versio }}
+          androidVersionCode: ${{ steps.codi.outputs.codi }}
+          # APK: la clau de proves de l'Android; la contrasenya i el nom són els de sèrie, no són cap secret.
+          # AAB: la clau de pujada de Google Play (el pas dels secrets ja ha comprovat que hi és)
+          androidKeystoreName: signatura.keystore
+          androidKeystoreBase64: ${{ inputs.tipus == 'aab' && secrets.ANDROID_PLAY_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ inputs.tipus == 'aab' && secrets.ANDROID_PLAY_KEYSTORE_PASS || 'android' }}
+          androidKeyaliasName: ${{ inputs.tipus == 'aab' && 'pujada' || 'androiddebugkey' }}
+          androidKeyaliasPass: ${{ inputs.tipus == 'aab' && secrets.ANDROID_PLAY_KEYSTORE_PASS || 'android' }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.tipus }}
+          path: build/Android/EstemTancats.${{ inputs.tipus }}
+          if-no-files-found: error
+          retention-days: 14
