@@ -107,7 +107,7 @@ public class BossIntroScreen : MonoBehaviour
         // ---- 1. el compte enrere
         bool skipped = false;
         int shown = 0;
-        for (float c = 0f; c < CountTime * 3f; c += Time.unscaledDeltaTime)
+        for (float c = 0f; c < CountTime * 3f; c += Plataforma.Dt)
         {
             if (c > 0.15f && SkipPressed()) { skipped = true; break; }
             int n = 3 - Mathf.Min(2, Mathf.FloorToInt(c / CountTime));
@@ -129,7 +129,7 @@ public class BossIntroScreen : MonoBehaviour
 
         while (t < end)
         {
-            t += Time.unscaledDeltaTime;
+            t += Plataforma.Dt;
             if (t > 0.35f && SkipPressed()) t = end; // es pot saltar
 
             Animate(t);
@@ -150,7 +150,7 @@ public class BossIntroScreen : MonoBehaviour
         quote.text = fullQuote;
 
         // ---- 4. el cartell puja com un fotograma que avança
-        for (float o = 0f; o < Outro; o += Time.unscaledDeltaTime)
+        for (float o = 0f; o < Outro; o += Plataforma.Dt)
         {
             float k = EaseIn(o / Outro);
             card.anchoredPosition = new Vector2(0f, 1300f * k);

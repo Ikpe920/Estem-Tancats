@@ -147,6 +147,13 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomInfoMessage
         Advertising = false;
     }
 
+    // al mòbil, en tornar d'una bona estona en segon pla: sòcols nous, per si el sistema ha tancat els vells
+    public static void Refresca()
+    {
+        if (Browsing) Browse();
+        else if (NetworkServer.active) Advertise();
+    }
+
     // el nom d'una sala, net (sense etiquetes de text ric ni salts de línia)
     public static string CleanName(string s)
     {

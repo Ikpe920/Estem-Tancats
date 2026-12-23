@@ -371,7 +371,8 @@ public class WaveSpawner : MonoBehaviour
     // espera que s'acabi de triar el plat (pujar de nivell o cofre) abans d'obrir una altra pantalla
     IEnumerator WaitForDishes()
     {
-        while (boonManager != null && BoonManager.AnyBusy) yield return null; // en cooperatiu, també els plats dels companys
+        // en cooperatiu, també els plats dels companys; al mòbil, també la pausa automàtica (el cartell hi sortiria a sobre)
+        while ((boonManager != null && BoonManager.AnyBusy) || (Plataforma.Tactil && !NetGame.Active && PauseMenu.IsOpen)) yield return null;
         if (!NetGame.IsHost || !NetPause.HasRemotePlayers) yield break;
 
         // en línia: també els plats (i el menú de pausa) dels altres jugadors. Un client avisa una mica després

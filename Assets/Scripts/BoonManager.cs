@@ -746,7 +746,7 @@ public class BoonManager : MonoBehaviour
             t.transform.localScale = Vector3.one * pop;
             t.alpha = p < 0.8f ? 1f : 1f - (p - 0.8f) / 0.2f;
             yield return null;
-            if (!PauseMenu.IsOpen) k += Time.unscaledDeltaTime;
+            if (!PauseMenu.IsOpen) k += Plataforma.Dt;
         }
         Destroy(go);
         if (!PauseMenu.IsOpen && !NetGame.Active) Time.timeScale = 1f;

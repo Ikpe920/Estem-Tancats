@@ -6,8 +6,8 @@ using UnityEngine.Rendering.Universal;
 //  PLATAFORMA: el que canvia quan el joc corre en un mòbil (Android / iPhone)
 // =====================================================================
 // A l'ordinador no fa res: tot el que hi ha aquí només s'activa al mòbil (o amb el mode de prova tàctil).
-// Fase 0 del pla del mòbil: 60 fotogrames per segon (Android, per defecte, en fa 30)
-// i que la pantalla no s'apagui mentre el joc és obert.
+// Fase 0 del pla del mòbil: 60 fotogrames per segon (Android, per defecte, en fa 30).
+// (que la pantalla no s'apagui mentre es juga ho porta CicleVida)
 // Fase 4: les opcions de rendiment (pàgina "Rendiment" d'Opcions).
 public static class Plataforma
 {
@@ -42,9 +42,12 @@ public static class Plataforma
     {
         if (!Mobil) return;
         QualitySettings.vSyncCount = 0;       // al mòbil mana el límit de fotogrames, no la sincronia vertical
-        Screen.sleepTimeout = SleepTimeout.NeverSleep;
         AplicaRendiment();
     }
+
+    // Time.unscaledDeltaTime per als cartells i presentacions que no es poden saltar sols: al mòbil, en tornar al joc,
+    // un fotograma pot valer tota l'estona que s'ha estat fora
+    public static float Dt => Mobil ? Mathf.Min(Time.unscaledDeltaTime, 0.1f) : Time.unscaledDeltaTime;
 
     // ---------- RENDIMENT ----------
 

@@ -446,7 +446,7 @@ public class ActManager : MonoBehaviour
 
         while (t < duration)
         {
-            t += Time.unscaledDeltaTime; // el temps pot estar aturat (cartell)
+            t += Plataforma.Dt; // el temps pot estar aturat (cartell)
             float k = Mathf.Clamp01(t / duration);
             background.color = new Color(start.r, start.g, start.b, Mathf.Lerp(start.a, targetAlpha, k));
             if (cam != null) cam.backgroundColor = Color.Lerp(startCam, targetCamColor, k);
@@ -483,7 +483,7 @@ public class ActManager : MonoBehaviour
         cg.alpha = from;
         while (t < duration)
         {
-            t += Time.unscaledDeltaTime;
+            t += Plataforma.Dt;
             cg.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(t / duration));
             yield return null;
         }

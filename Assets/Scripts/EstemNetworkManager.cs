@@ -207,6 +207,43 @@ public class EstemNetworkManager : NetworkManager
         raiseNextFrame = true;
     }
 
+    // al mòbil: hem tornat al joc quan la connexió ja s'havia perdut (CicleVida). Es tanca ara, sense esperar que se n'adoni
+    // el transport (podria trigar 10 s més, amb la partida congelada). Torna l'avís que s'ha posat, o null
+    public string TornaDespresDeMolt(bool teniaCompanys)
+    {
+        string scene = SceneManager.GetActiveScene().name;
+        bool loading = loadingSceneAsync != null;
+        bool host = NetworkServer.active;
+        string msg = host ? "Has estat massa estona fora del joc: la partida s'ha acabat per a tothom"
+                          : "Has estat massa estona fora del joc i s'ha perdut la connexió";
+        if (host && !loading && (!teniaCompanys || scene != SceneNames.Game || NetGame.RunEnded))
+        {
+            // ningú no hi perd res: la sala (o la pantalla final, o la partida que jugàvem sols) continua oberta
+            foreach (NetworkConnectionToClient c in new List<NetworkConnectionToClient>(NetworkServer.connections.Values))
+                if (c != null && !(c is LocalConnectionToClient)) c.Disconnect();
+            if (!teniaCompanys || scene != SceneNames.MainMenu) return null;
+            msg = "Has estat massa estona fora del joc i els altres han sortit de la sala";
+        }
+        else if (host && !loading)
+        {
+            // com "Tancar la partida": la connexió es tanca en canviar d'escena
+            Iris.LoadScene(SceneNames.MainMenu);
+        }
+        else
+        {
+            Shutdown();
+            if (loading) menuAfterLoad = true;
+            else if (scene == SceneNames.Game && !NetGame.RunEnded)
+            {
+                Time.timeScale = 1f;
+                Iris.LoadScene(SceneNames.MainMenu);
+            }
+            // (a la pantalla final s'hi queda, amb l'avís: EndScreenOnline)
+        }
+        NetGame.StatusMessage = msg;
+        return msg;
+    }
+
     static void ResetLobby()
     {
         slots.Clear();
