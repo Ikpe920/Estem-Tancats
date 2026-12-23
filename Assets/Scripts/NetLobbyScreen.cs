@@ -42,6 +42,7 @@ public class NetLobbyScreen : MonoBehaviour
     private float statusUntil;
     private float startLockUntil;
     private float nextListRefresh;
+    private float nextIp;
     private string connectingTo = "";
 
     const float StatusY = 0.87f; // al mòbil, on surten els avisos
@@ -203,7 +204,7 @@ public class NetLobbyScreen : MonoBehaviour
 
     void ShowByIp()
     {
-        if (string.IsNullOrEmpty(ipField.text)) ipField.text = NetGame.LastAddress;
+        if (string.IsNullOrEmpty(ipField.text)) ipField.text = Plataforma.Mobil && NetGame.LastAddress == "localhost" ? "" : NetGame.LastAddress;
         SetOfflinePage(OfflinePage.ByIp);
     }
 
@@ -234,6 +235,7 @@ public class NetLobbyScreen : MonoBehaviour
     {
         if (NetGame.Active || i < 0 || i >= MaxRows || rowRooms[i] == null) return;
         RoomDiscovery.Room r = rowRooms[i];
+        if (r.AltraVersio) { Status(NetVersio.Avis(r.versio)); return; }
         if (r.inGame) { Status("Aquesta partida ja ha començat"); return; }
         if (r.Full) { Status("Aquesta sala és plena"); return; }
         connectingTo = r.name;
@@ -247,6 +249,7 @@ public class NetLobbyScreen : MonoBehaviour
     {
         if (NetGame.Active) return;
         string ip = ipField != null && ipField.text != null ? ipField.text.Trim() : "";
+        if (ip.Length == 0 && Plataforma.Mobil) { Status("Escriu la IP de l'amfitrió"); return; }
         if (ip.Length == 0) ip = "localhost";
         connectingTo = ip;
         ClearStatus();
@@ -413,7 +416,7 @@ public class NetLobbyScreen : MonoBehaviour
             if (rowBtns[i].gameObject.activeSelf != on) { rowBtns[i].gameObject.SetActive(on); changedCount = true; }
             if (!on) continue;
             RoomDiscovery.Room r = rooms[i];
-            string state = r.inGame ? "En partida" : r.Full ? "Plena" : r.players + "/" + r.maxPlayers + " jugadors";
+            string state = r.AltraVersio ? "Una altra versió del joc" : r.inGame ? "En partida" : r.Full ? "Plena" : r.players + "/" + r.maxPlayers + " jugadors";
             SetText(rowLabels[i], "<b>" + r.name + "</b>   ·   " + state);
             rowGroups[i].alpha = r.Joinable ? 1f : 0.45f;
         }
@@ -425,7 +428,10 @@ public class NetLobbyScreen : MonoBehaviour
         }
 
         string empty = "";
-        if (n == 0)
+        if (n == 0 && XarxaLocal.SenseXarxa)
+            empty = "Aquest mòbil no és a cap Wi-Fi.\n<size=80%>Per jugar en línia heu de ser tots al mateix Wi-Fi (amb dades mòbils no funciona).\n"
+                + "Si no n'hi ha cap, un mòbil pot compartir el seu: activa-hi la zona Wi-Fi i que els altres s'hi connectin.</size>";
+        else if (n == 0)
         {
             int dots = 1 + (int)(Time.unscaledTime * 2f) % 3;
             empty = RoomDiscovery.SupportedOnThisPlatform
@@ -465,7 +471,13 @@ public class NetLobbyScreen : MonoBehaviour
     static string HostIpLine()
     {
         List<string> ips = new List<string>();
-        try
+        List<XarxaLocal.Adreca> mobil = XarxaLocal.Adreces();
+        if (mobil != null)
+        {
+            if (mobil.Count == 0) return "Aquest mòbil no és a cap Wi-Fi: connecta'l al dels altres o comparteix el teu, o no et trobaran.";
+            foreach (XarxaLocal.Adreca a in mobil) if (!ips.Contains(a.ip)) ips.Add(a.ip);
+        }
+        else try
         {
             foreach (IPAddress a in Dns.GetHostEntry(Dns.GetHostName()).AddressList)
             {
@@ -493,6 +505,13 @@ public class NetLobbyScreen : MonoBehaviour
         {
             nextListRefresh = Time.unscaledTime + 0.5f;
             RefreshRooms();
+        }
+
+        // al mòbil, l'amfitrió pot canviar de Wi-Fi amb la sala oberta: la seva IP, sempre al dia
+        if (Plataforma.Mobil && shown == State.Hosting && Time.unscaledTime >= nextIp)
+        {
+            nextIp = Time.unscaledTime + 3f;
+            SetText(hostIpText, HostIpLine());
         }
 
         // errors i avisos de la xarxa (p. ex. no s'ha pogut connectar)

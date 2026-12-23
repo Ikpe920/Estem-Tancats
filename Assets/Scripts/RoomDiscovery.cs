@@ -16,6 +16,13 @@ public struct RoomInfoMessage : NetworkMessage
     public int maxPlayers;
     public bool inGame;    // ja ha començat (o s'acaba d'acabar): no s'hi pot entrar
     public ushort port;    // el port del joc (KCP)
+    public NumeroVersio versio; // sempre l'últim (vegeu NetVersio)
+}
+
+// la pregunta de qui busca sales (els jocs antics l'envien buida)
+public struct RoomAskMessage : NetworkMessage
+{
+    public NumeroVersio versio;
 }
 
 // =====================================================================
@@ -25,7 +32,7 @@ public struct RoomInfoMessage : NetworkMessage
 // els jugadors i si ja ha començat. Els que volen jugar pregunten cada segon a tota la xarxa local
 // (255.255.255.255 i també l'adreça de difusió de cada xarxa: així també passa per les VPN tipus ZeroTier/Radmin).
 // Viu en un objecte propi (no al gestor de xarxa): al menú encara no n'hi ha cap.
-public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomInfoMessage>
+public class RoomDiscovery : NetworkDiscoveryBase<RoomAskMessage, RoomInfoMessage>
 {
     public const int DiscoveryPort = 47777;       // UDP: cal obrir-lo al tallafocs (amb el 7777)
     const long Handshake = 0x45535445_4D544E43;   // "ESTEMTNC": només responem a aquest joc
@@ -42,9 +49,11 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomInfoMessage
         public int players;
         public int maxPlayers;
         public bool inGame;
+        public int versio;
         public float seen;
         public bool Full => players >= maxPlayers;
-        public bool Joinable => !inGame && !Full;
+        public bool AltraVersio => versio != NetVersio.Protocol;
+        public bool Joinable => !AltraVersio && !inGame && !Full;
     }
 
     static RoomDiscovery instance;
@@ -170,17 +179,20 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomInfoMessage
 
     // ---------- AMFITRIÓ ----------
 
-    protected override RoomInfoMessage ProcessRequest(ServerRequest request, IPEndPoint endpoint)
+    protected override RoomInfoMessage ProcessRequest(RoomAskMessage request, IPEndPoint endpoint)
     {
         // (corre al fil principal: Unity hi torna després de cada await)
+        // un joc antic no entén el número: se li diu amb el nom de la sala, i com si ja hagués començat (no hi pot entrar)
+        bool antic = request.versio.numero == 0;
         return new RoomInfoMessage
         {
             serverId = ServerId,
-            name = NetGame.RoomName,
+            name = antic ? "ACTUALITZA EL JOC" : NetGame.RoomName,
             players = Mathf.Max(1, NetGame.PlayerCount),
             maxPlayers = PlayerRef.MaxPlayers,
-            inGame = !NetworkServer.active || NetGame.Started || NetGame.RunEnded,
+            inGame = antic || !NetworkServer.active || NetGame.Started || NetGame.RunEnded,
             port = NetGame.Port,
+            versio = NumeroVersio.Meva,
         };
     }
 
@@ -194,7 +206,7 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomInfoMessage
         using (NetworkWriterPooled writer = NetworkWriterPool.Get())
         {
             writer.WriteLong(secretHandshake);
-            writer.Write(new ServerRequest());
+            writer.Write(new RoomAskMessage { versio = NumeroVersio.Meva });
             data = writer.ToArray();
         }
         foreach (IPAddress a in BroadcastAddresses())
@@ -207,6 +219,13 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomInfoMessage
     static List<IPAddress> BroadcastAddresses()
     {
         List<IPAddress> list = new List<IPAddress> { IPAddress.Broadcast };
+        // al mòbil: si comparteix el Wi-Fi, 255.255.255.255 se'n va per les dades mòbils; cal l'adreça de la seva xarxa
+        List<XarxaLocal.Adreca> mobil = XarxaLocal.Adreces();
+        if (mobil != null)
+        {
+            foreach (XarxaLocal.Adreca a in mobil) if (!list.Contains(a.difusio)) list.Add(a.difusio);
+            return list;
+        }
         try
         {
             foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -249,6 +268,7 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomInfoMessage
         r.players = Mathf.Max(0, response.players);
         r.maxPlayers = Mathf.Max(1, response.maxPlayers);
         r.inGame = response.inGame;
+        r.versio = response.versio.numero;
         r.seen = Time.unscaledTime;
     }
 }
