@@ -81,7 +81,7 @@ public class StatsClock : MonoBehaviour
     void Update()
     {
         if (Time.timeScale <= 0f || !inGame) return;
-        pending += Time.unscaledDeltaTime;
+        pending += Plataforma.Dt;
         if (pending < 5f) return;
         PlayerPrefs.SetFloat("stat_seconds", Stats.Seconds + pending);
         pending = 0f;

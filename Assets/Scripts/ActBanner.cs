@@ -118,7 +118,7 @@ public class ActBanner : MonoBehaviour
         // des d'on entra la franja: en una pantalla de mòbil, més ampla, ha de començar més lluny
         float fora = Plataforma.Tactil ? Mathf.Max(2200f, 1080f * Screen.width / Screen.height + 50f) : 2200f;
         float total = 0.5f + hold + 0.45f;
-        for (float t = 0f; t < total; t += Time.unscaledDeltaTime) // el joc pot estar aturat
+        for (float t = 0f; t < total; t += Plataforma.Dt) // el joc pot estar aturat
         {
             if (cut != null && t < total - 0.45f && cut()) t = total - 0.45f;
             float kin = Ease(Mathf.Clamp01(t / 0.4f));
@@ -171,7 +171,7 @@ public class ActBanner : MonoBehaviour
         next.rectTransform.anchorMin = next.rectTransform.anchorMax = new Vector2(0.5f, 0.47f);
 
         float total = 0.3f + hold + 0.35f;
-        for (float t = 0f; t < total; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < total; t += Plataforma.Dt)
         {
             // el segell cau gran i inclinat, i queda picat
             float k = Mathf.Clamp01(t / 0.22f);

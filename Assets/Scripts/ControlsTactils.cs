@@ -234,7 +234,7 @@ public class ControlsTactils : MonoBehaviour
     {
         dits[i].baix = true;
         dits[i].pos = pos;
-        tocFrame = Time.frameCount;
+        if (!CicleVida.AcabaDeTornar) tocFrame = Time.frameCount;
         if (GamepadInput.Mode != GamepadInput.ControlMode.Tactil) { GamepadInput.PassaATactil(); return; } // aquest toc només torna a treure els controls
         if (!visible) return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

@@ -73,6 +73,7 @@ public class PauseMenu : MonoBehaviour
         Build();
         root.SetActive(false);
         GamepadInput.OnModeChanged += OnInputModeChanged;
+        pausaPendent = Plataforma.Mobil && !Application.isFocused; // s'ha sortit del joc mentre es carregava
     }
 
     void OnDestroy()
@@ -91,6 +92,7 @@ public class PauseMenu : MonoBehaviour
     void Update()
     {
         if (GamepadInput.CustomScreens > 0) lastCustomScreenFrame = Time.frameCount;
+        if (pausaPendent) PausaSola();
         if (armedButton != null && Time.unscaledTime >= armedUntil) Disarm();
         if (!PlayerControls.PausePressed(IsOpen)) return;
 
@@ -101,16 +103,38 @@ public class PauseMenu : MonoBehaviour
     // si la finestra perd el focus enmig de la partida, pausem
     void OnApplicationFocus(bool focused)
     {
+        if (Plataforma.Tactil) { if (!focused) PausaSola(); return; }
         // en línia no: el joc dels altres no s'atura (i dos jocs al mateix ordinador es treuen el focus)
         if (!focused && !NetGame.Active) TryOpen();
     }
 
-    void TryOpen()
+    void OnApplicationPause(bool paused) { if (paused && Plataforma.Tactil) PausaSola(); }
+
+    // ---------- LA PAUSA AUTOMÀTICA DEL MÒBIL ----------
+
+    private bool pausaPendent; // s'ha sortit del joc quan no es podia obrir la pausa: s'obre tan aviat com es pugui
+
+    void PausaSola()
+    {
+        pausaPendent = false;
+        // en línia, només si som l'amfitrió i no hi ha ningú més
+        if (NetGame.Active && (!NetGame.IsHost || NetPause.HasRemotePlayers || NetGame.RunEnded)) return;
+        TryOpen(true);
+        if (IsOpen) return;
+        // el jugador ja torna a mirar, i una altra pantalla té el joc aturat (o s'està morint): no cal
+        bool aturat = GamepadInput.CustomScreens > 0 || Time.timeScale == 0f || PlayerHealth.IsDying || Iris.Busy;
+        pausaPendent = !(aturat && Application.isFocused && !CicleVida.Fora);
+    }
+
+    // sola = en sortir del joc (mòbil): també enmig d'una pausa d'impacte o de l'avís de pujar de nivell. Tots dos
+    // comproven si algú més ha tocat el temps, i en continuar el joc torna a la velocitat normal
+    void TryOpen(bool sola = false)
     {
         if (IsOpen || root == null) return;
         if (PlayerHealth.IsDying) return;
         // una altra pantalla ja ha pausat el joc (o una pausa d'impacte); en línia, sí sobre la pausa d'un altre jugador
-        if (Time.timeScale < 0.5f && !NetPause.PausedByNetOnly) return;
+        bool aturat = sola ? Time.timeScale == 0f : Time.timeScale < 0.5f;
+        if (aturat && !NetPause.PausedByNetOnly) return;
         // ni sobre una pantalla pròpia (triar plat, presentació del cap, canvi d'acte...), ni el mateix
         // fotograma que es tanca: l'Esc / Start que la tanca no ha d'obrir la pausa
         if (GamepadInput.CustomScreens > 0 || Time.frameCount - lastCustomScreenFrame <= 1) return;
@@ -130,7 +154,7 @@ public class PauseMenu : MonoBehaviour
         if (tactil && menuButton != null) // al mòbil van de costat: en línia, el del menú queda sol al mig
             ((RectTransform)menuButton.transform).anchoredPosition = new Vector2(NetGame.Active ? 0f : ColumnaX, FilaY(1));
         root.SetActive(true);
-        AudioManager.Play("ui_click");
+        if (!sola) AudioManager.Play("ui_click");
 
         // perquè es pugui navegar amb el comandament
         if (EventSystem.current != null && continueButton != null && GamepadInput.Mode != GamepadInput.ControlMode.Tactil)

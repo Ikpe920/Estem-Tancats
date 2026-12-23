@@ -59,7 +59,7 @@ public class WinCutscene : MonoBehaviour
 
     IEnumerator Wait(float s)
     {
-        for (float t = 0f; t < s && !skip; t += Time.unscaledDeltaTime) yield return null;
+        for (float t = 0f; t < s && !skip; t += Plataforma.Dt) yield return null;
     }
 
     IEnumerator Run(Sprite bgSprite)
@@ -103,7 +103,7 @@ public class WinCutscene : MonoBehaviour
         List<float> spin = new List<float>();
         float nextClient = 0f;
         int spawned = 0;
-        for (float t = 0f; t < 2.6f && !skip; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < 2.6f && !skip; t += Plataforma.Dt)
         {
             if (t >= nextClient && spawned < 5)
             {
@@ -122,7 +122,7 @@ public class WinCutscene : MonoBehaviour
                 }
                 spawned++;
             }
-            float dt = Time.unscaledDeltaTime;
+            float dt = Plataforma.Dt;
             for (int i = 0; i < clients.Count; i++)
             {
                 if (clients[i] == null) continue;
@@ -141,7 +141,7 @@ public class WinCutscene : MonoBehaviour
         // 2. el xef surt per la porta, caminant
         Image cf = Img("Xef", down, Door, new Vector2(220f, 220f));
         Vector2 stand = Door + new Vector2(-230f, -20f);
-        for (float t = 0f; t < 1.2f && !skip; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < 1.2f && !skip; t += Plataforma.Dt)
         {
             float k = t / 1.2f;
             cf.rectTransform.anchoredPosition = Vector2.Lerp(Door, stand, k);
@@ -158,7 +158,7 @@ public class WinCutscene : MonoBehaviour
         if (!skip)
         {
             yield return Squash(cf.rectTransform, 0.25f);
-            for (float t = 0f; t < 0.18f && !skip; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 0.18f && !skip; t += Plataforma.Dt)
             {
                 sign.rectTransform.localScale = new Vector3(1f - t / 0.18f, 1f, 1f);
                 yield return null;
@@ -166,7 +166,7 @@ public class WinCutscene : MonoBehaviour
         }
         sign.sprite = closed != null ? closed : open;
         if (!skip)
-            for (float t = 0f; t < 0.18f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 0.18f; t += Plataforma.Dt)
             {
                 sign.rectTransform.localScale = new Vector3(t / 0.18f, 1f, 1f);
                 yield return null;
@@ -183,7 +183,7 @@ public class WinCutscene : MonoBehaviour
             UIStyle.Outline(say, 0.25f);
             for (int j = 0; j < 2 && !skip; j++)
             {
-                for (float t = 0f; t < 0.4f && !skip; t += Time.unscaledDeltaTime)
+                for (float t = 0f; t < 0.4f && !skip; t += Plataforma.Dt)
                 {
                     float h = Mathf.Sin(t / 0.4f * Mathf.PI) * 70f;
                     cf.rectTransform.anchoredPosition = stand + new Vector2(0f, h);
@@ -201,7 +201,7 @@ public class WinCutscene : MonoBehaviour
         RectTransform brt = black.rectTransform;
         brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = brt.offsetMax = Vector2.zero;
         brt.pivot = new Vector2(0.5f, 0.5f);
-        for (float t = 0f; t < 0.4f; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < 0.4f; t += Plataforma.Dt)
         {
             black.color = new Color(0f, 0f, 0f, t / 0.4f);
             yield return null;
@@ -210,7 +210,7 @@ public class WinCutscene : MonoBehaviour
 
     IEnumerator Squash(RectTransform rt, float d)
     {
-        for (float t = 0f; t < d; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < d; t += Plataforma.Dt)
         {
             float k = Mathf.Sin(t / d * Mathf.PI);
             rt.localScale = new Vector3(1f + 0.2f * k, 1f - 0.2f * k, 1f);
@@ -233,10 +233,10 @@ public class WinCutscene : MonoBehaviour
         RectTransform rt = s.rectTransform;
         rt.pivot = new Vector2(0.5f, 0.5f);
         Vector2 v = Random.insideUnitCircle.normalized * Random.Range(200f, 420f);
-        for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < 0.6f; t += Plataforma.Dt)
         {
             if (s == null) yield break;
-            rt.anchoredPosition += v * Time.unscaledDeltaTime;
+            rt.anchoredPosition += v * Plataforma.Dt;
             v *= 0.94f;
             rt.localRotation = Quaternion.Euler(0f, 0f, t * 600f);
             s.color = new Color(1f, 1f, 1f, 1f - t / 0.6f);

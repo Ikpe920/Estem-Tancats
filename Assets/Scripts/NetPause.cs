@@ -166,6 +166,30 @@ public class NetPause : MonoBehaviour
         }
     }
 
+    // client de mòbil que surt del joc: es diu a l'amfitrió que ja no atura ningú (si no, els altres s'esperarien 'Expire').
+    // Ha de sortir ara mateix (potser ja no hi ha cap més fotograma): directe al transport i pel canal no fiable, que no
+    // espera el final del fotograma. Uns quants cops, per si se'n perd algun. Si té un plat a mig triar es diu igualment:
+    // el joc continua, però l'amfitrió no canvia de sala fins que torna o caduca
+    public static void AvisaQueMarxo()
+    {
+        if (NetworkServer.active || !NetworkClient.isConnected || instance == null) return;
+        sentState = 255; // en tornar es diu de seguida el que faci el jugador
+        nextSend = 0f;
+        try
+        {
+            using (NetworkWriterPooled msg = NetworkWriterPool.Get())
+            using (NetworkWriterPooled paquet = NetworkWriterPool.Get())
+            {
+                NetworkMessages.Pack(new NetBusyMsg { state = None, pending = BoonManager.AnyBusy }, msg);
+                Batcher b = new Batcher(Transport.active.GetBatchThreshold(Channels.Unreliable));
+                b.AddMessage(msg.ToArraySegment(), NetworkTime.localTime);
+                if (!b.GetBatch(paquet)) return;
+                for (int i = 0; i < 3; i++) Transport.active.ClientSend(paquet.ToArraySegment(), Channels.Unreliable);
+            }
+        }
+        catch (System.Exception e) { Debug.LogException(e); }
+    }
+
     static int StateOf(byte states, int slot) { return (states >> (2 * slot)) & 3; }
 
     // una altra pantalla d'aquest ordinador ha aturat (o alentit) el joc i el tornarà a posar en marxa ella
@@ -220,7 +244,7 @@ public class NetPause : MonoBehaviour
         else
         {
             bool pending = BoonManager.AnyBusy;
-            if (NetworkClient.isConnected && (localState != sentState || pending != sentPending || now >= nextSend))
+            if (NetworkClient.isConnected && !CicleVida.Fora && (localState != sentState || pending != sentPending || now >= nextSend))
             {
                 sentState = localState;
                 sentPending = pending;

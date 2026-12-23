@@ -119,7 +119,7 @@ public class Intertitle : MonoBehaviour
         bool leaving = false;
         while (t < total)
         {
-            t += Time.unscaledDeltaTime;
+            t += Plataforma.Dt;
             if (!leaving && t > FadeIn + 0.3f && t < FadeIn + hold && SkipPressed())
             {
                 t = FadeIn + hold; // salta directament a la sortida

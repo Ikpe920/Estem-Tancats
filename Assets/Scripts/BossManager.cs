@@ -189,7 +189,7 @@ public class BossManager : MonoBehaviour
         float t = 0f;
         while (t < introDuration)
         {
-            t += Time.unscaledDeltaTime; // el temps normal està aturat
+            t += Plataforma.Dt; // el temps normal està aturat
 
             float alpha = 1f;
             if (t < fade) alpha = t / fade;

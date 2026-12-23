@@ -65,7 +65,7 @@ public class NetLobbyScreen : MonoBehaviour
     private TextMeshProUGUI connectingText;
     private Button cancelConnectBtn;
     // a la sala
-    private TextMeshProUGUI roomTitle, waitText, hostIpText;
+    private TextMeshProUGUI roomTitle, waitText, hostIpText, avisAmfitrio;
     private readonly TextMeshProUGUI[] slotTexts = new TextMeshProUGUI[PlayerRef.MaxPlayers];
     private Button chefBtn, startBtn, leaveBtn;
     private TextMeshProUGUI leaveLabel;
@@ -181,6 +181,8 @@ public class NetLobbyScreen : MonoBehaviour
         startBtn = EndScreenUI.CreateButton(lobbyPage, "COMENÇAR", tactil ? new Vector2(0.8f, 0.07f) : new Vector2(0.5f, 0.225f), new Vector2(420f, tactil ? 116f : 86f), UIStyle.Green, StartGame);
         waitText = Label(lobbyPage, "", 32f, tactil ? new Vector2(0.8f, 0.07f) : new Vector2(0.5f, 0.225f), tactil ? new Vector2(600f, 110f) : new Vector2(1400f, 60f), new Color(0.6f, 1f, 0.65f), true);
         hostIpText = Label(lobbyPage, "", 24f, new Vector2(0.5f, tactil ? 0.22f : 0.15f), new Vector2(1600f, 40f), new Color(1f, 0.95f, 0.88f, 0.7f), false);
+        if (tactil) avisAmfitrio = Label(lobbyPage, "Ets l'amfitrió: durant la partida, si surts del joc o bloqueges el mòbil, s'acaba per a tothom.",
+            28f, new Vector2(0.5f, 0.29f), new Vector2(1600f, 42f), Soft, false);
         leaveBtn = EndScreenUI.CreateButton(lobbyPage, "Sortir", tactil ? new Vector2(0.2f, 0.07f) : new Vector2(0.5f, 0.075f), new Vector2(300f, tactil ? 116f : 72f), BackCol, Leave);
         leaveLabel = leaveBtn.GetComponentInChildren<TextMeshProUGUI>();
 
@@ -334,6 +336,7 @@ public class NetLobbyScreen : MonoBehaviour
                     startBtn.gameObject.SetActive(host);
                     waitText.gameObject.SetActive(!host);
                     hostIpText.text = host ? HostIpLine() : "";
+                    if (avisAmfitrio != null) avisAmfitrio.gameObject.SetActive(host);
                     leaveLabel.text = host ? "Tancar la sala" : "Sortir";
                     startLockUntil = 0f;
                     if (Plataforma.Tactil) // els botons en una fila

@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
@@ -21,8 +22,28 @@ public class MainMenu : MonoBehaviour
         }
     }
 
+    // ---------- EL BOTÓ DE TORNAR DE L'ANDROID ----------
+    // el primer cop avisa i el segon tanca el joc
+    const float TempsSortir = 2.5f;
+    private float sortirFins = -1f;
+    private int frameOcupat; // l'últim fotograma amb una altra pantalla a sobre (el toc que la tanca no compta aquí)
+
+    void Update()
+    {
+        if (!Plataforma.Tactil || Application.platform == RuntimePlatform.IPhonePlayer) return;
+        if (PantallaOberta || Iris.Busy) { frameOcupat = Time.frameCount; sortirFins = -1f; return; }
+        Keyboard kb = Keyboard.current;
+        if (kb == null || !kb.escapeKey.wasPressedThisFrame || Time.frameCount - frameOcupat <= 1) return;
+        if (Time.unscaledTime < sortirFins) { Quit(); return; }
+        sortirFins = Time.unscaledTime + TempsSortir;
+        StartCoroutine(ShowNotice("Torna enrere un altre cop per sortir del joc", TempsSortir - 0.6f));
+    }
+
+    static bool PantallaOberta => ChefSelectScreen.IsOpen || ModeSelectScreen.IsOpen || NetLobbyScreen.IsOpen || CoopLobbyScreen.IsOpen
+        || OptionsScreen.IsOpen || RebostScreen.IsOpen || CodexScreen.IsOpen;
+
     // un rètol a dalt de la pantalla durant uns segons
-    IEnumerator ShowNotice(string msg)
+    IEnumerator ShowNotice(string msg, float seconds = 4f)
     {
         GameObject go = new GameObject("AvisXarxa", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
         Canvas canvas = go.GetComponent<Canvas>();
@@ -44,7 +65,7 @@ public class MainMenu : MonoBehaviour
         t.raycastTarget = false;
         UIStyle.Outline(t, 0.2f);
 
-        float end = Time.unscaledTime + 4f;
+        float end = Time.unscaledTime + seconds;
         while (Time.unscaledTime < end) yield return null;
         for (float a = 1f; a > 0f; a -= Time.unscaledDeltaTime / 0.6f)
         {
@@ -59,8 +80,7 @@ public class MainMenu : MonoBehaviour
     {
         Time.timeScale = 1f;
         // ni tampoc si hi ha Opcions, Rebost o Receptari oberts a sobre
-        if (ChefSelectScreen.IsOpen || ModeSelectScreen.IsOpen || NetLobbyScreen.IsOpen || CoopLobbyScreen.IsOpen
-            || OptionsScreen.IsOpen || RebostScreen.IsOpen || CodexScreen.IsOpen) return;
+        if (PantallaOberta) return;
         ModeSelectScreen.Open(this);
     }
 
