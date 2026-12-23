@@ -173,6 +173,8 @@ A **Opcions → Controls tàctils** (només al mòbil): apuntat automàtic (el x
 
 Tots els menús es fan servir amb el dit, i el botó d'enrere de l'Android torna a la pantalla anterior. Els plats es trien amb dos tocs: el primer els marca i el segon els tria. Al cooperatiu local, el J2 necessita un comandament Bluetooth.
 
+A **Opcions → Rendiment i bateria** es pot triar entre 60 i 30 fotogrames per segon, la resolució del joc (100% o 80%) i un mesurador a la pantalla. Al mòbil, el filtre de pel·lícula antiga comença apagat; es pot encendre a Opcions o a la pausa.
+
 ### Opcions i accessibilitat
 
 A **Opcions** (menú principal) hi ha: volum general, música i efectes de so per separat, filtre de pel·lícula antiga, vibració del comandament, pantalla completa, dificultat i tutorial, i les pàgines de Controls, Accessibilitat i Crèdits.
