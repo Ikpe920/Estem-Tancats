@@ -223,7 +223,7 @@ Necessita quatre secrets del repositori (*Settings → Secrets and variables →
 |---|---|
 | `UNITY_LICENSE` | Tot el text del fitxer `C:\ProgramData\Unity\Unity_lic.ulf` |
 | `UNITY_EMAIL` i `UNITY_PASSWORD` | El compte de Unity |
-| `ANDROID_KEYSTORE_BASE64` | El fitxer `.android\debug.keystore` de la carpeta de l'usuari, en base64 (amb la mateixa clau, l'APK s'instal·la a sobre dels fets amb Unity) |
+| `ANDROID_KEYSTORE_BASE64` | La clau que signa l'APK, en base64: contrasenya `android` i àlies `androiddebugkey`. Si es canvia, cal desinstal·lar el joc del mòbil un cop. Un APK fet amb Unity en un ordinador té una altra clau i no s'instal·la a sobre |
 
 ## Estructura
 
