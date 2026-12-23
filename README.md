@@ -26,13 +26,15 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
 - Tots dos tenen l'**habilitat del xef** (el J2, amb LB / L1). Els cors del J2 i la recàrrega de la seva habilitat es veuen a sobre del seu cap.
 - L'**experiència i el nivell són de tots dos** (una sola barra; les monedes van cap al xef dret que tingui més a prop). A cada nivell **cadascú tria el seu plat**: primer el J1 (teclat i ratolí) i després el J2 (només amb el seu comandament, "J2 · Tria un plat"). Els cofres dels caps també: un per a cadascú. Els plats, els conjunts i els plats estrella de cadascú només li fan efecte a ell; el Safrà (el foc fa més mal) i els plats que alenteixen o acceleren els clients sí que valen per a tothom.
 
-**En línia (en construcció):** a la tria de mode, **Jugar en línia** → la llista de sales de la teva xarxa. Un jugador per ordinador, fins a 4.
+**En línia:** a la tria de mode, **Jugar en línia** → la llista de sales de la teva xarxa. Un jugador per ordinador o mòbil, fins a 4.
 - L'amfitrió prem **Crear sala** i li posa un nom (fins a 20 lletres). La sala surt sola a la llista dels altres, amb els jugadors que hi ha (p. ex. *Sala de cuina 42 · 2/4 jugadors*); la llista es refresca cada segon. Les sales que ja han començat (o plenes) surten en gris i no s'hi pot entrar.
 - Els altres trien la sala (clic o A al comandament) i entren a la **sala d'espera**. Allà cada jugador tria **el seu xef** (*Canviar de xef*) i tothom veu el xef de cadascú. La dificultat la tria l'amfitrió. Quan hi són tots, l'amfitrió prem **Començar**.
 - Les sales es troben per la xarxa local (difusió UDP): cal ser a la mateixa xarxa (wifi de casa o de l'institut) o en una VPN que passi la difusió, com **ZeroTier** o **Radmin VPN**.
 - Si la sala no surt a la llista (una VPN que no passa la difusió, una xarxa que la bloqueja...), **Per IP...** permet escriure la IP de l'amfitrió, que surt a la seva sala d'espera.
 - Tallafocs: cal deixar passar els ports **UDP 7777** (la partida) i **UDP 47777** (per trobar les sales). Per internet sense VPN, l'amfitrió ha d'obrir el 7777 (UDP) del router i els altres s'hi uneixen per IP.
-- Ara mateix només es veuen els xefs dels altres movent-se: els clients, els caps i la vida només funcionen a l'ordinador de l'amfitrió. Que tothom jugui la mateixa partida és la feina de les fases següents.
+- Tothom juga la mateixa partida, que es calcula al dispositiu de l'amfitrió: per això va millor que sigui un ordinador.
+- **Mòbils i ordinadors** poden jugar junts si són al mateix Wi-Fi, o connectats a la zona Wi-Fi d'un dels mòbils. Amb dades mòbils no funciona. Si no surt cap sala, apagueu la VPN del mòbil; i si el Wi-Fi no té internet, també les dades mòbils.
+- Cal tenir **la mateixa versió en línia** del joc: una sala d'una altra versió surt en gris i, si s'hi vol entrar, el joc diu qui s'ha d'actualitzar. Per a qui programa: quan un canvi fa que dues versions ja no puguin jugar juntes, cal pujar `NetVersio.Protocol`.
 - Per provar-ho sol: fes un build, obre'l alhora que l'Editor i connecta't a `localhost`.
 - La xarxa la fa **Mirror** (llicència MIT), que ja ve dins del projecte a `Assets/Mirror`: no cal instal·lar res.
 
@@ -226,6 +228,11 @@ Necessita quatre secrets del repositori (*Settings → Secrets and variables →
 | `UNITY_LICENSE` | Tot el text del fitxer `C:\ProgramData\Unity\Unity_lic.ulf` |
 | `UNITY_EMAIL` i `UNITY_PASSWORD` | El compte de Unity |
 | `ANDROID_KEYSTORE_BASE64` | La clau que signa l'APK, en base64: contrasenya `android` i àlies `androiddebugkey`. Si es canvia, cal desinstal·lar el joc del mòbil un cop. Un APK fet amb Unity en un ordinador té una altra clau i no s'instal·la a sobre |
+| `ANDROID_PLAY_KEYSTORE_BASE64` i `ANDROID_PLAY_KEYSTORE_PASS` | Opcionals: la clau de pujada de Google Play (àlies `pujada`), per generar l'AAB |
+
+Al menú principal, a dalt a la dreta, surt la versió i, a l'Android, el número de compilació (la data i l'hora UTC): el més gran és el més nou.
+
+Per publicar una versió bona (v1.1...): *Actions → Publicar una versió → Run workflow*. Com repartir el joc i com pujar-lo a Google Play: [docs/PUBLICAR.md](docs/PUBLICAR.md). Política de privacitat: [docs/PRIVADESA.md](docs/PRIVADESA.md).
 
 ## Estructura
 
@@ -247,7 +254,7 @@ Scripts principals:
 - `ActManager`: el canvi d'acte (fons, dificultat i clients de cada sala).
 - `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats) i la pantalla de triar-los. `NewDishes`: les especialitats noves i els plats estrella (`Evo`). `XpCoin`: les monedes d'experiència que deixen els clients.
 - `SetBonuses`: els conjunts de plats.
-- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador; `FontsControls`: d'on surten (teclat i ratolí, comandament, pantalla tàctil). `ControlsTactils`: els joysticks i els botons de la pantalla del mòbil; `Vibracio`: la vibració del telèfon. `CicleVida`: què passa en sortir del joc i tornar-hi (desar, pantalla encesa, connexió).
+- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador; `FontsControls`: d'on surten (teclat i ratolí, comandament, pantalla tàctil). `ControlsTactils`: els joysticks i els botons de la pantalla del mòbil; `Vibracio`: la vibració del telèfon. `CicleVida`: què passa en sortir del joc i tornar-hi (desar, pantalla encesa, connexió). `XarxaLocal`: l'adreça Wi-Fi del telèfon. `Versio`: la versió que es veu al menú; la icona (`Assets/Icona`) es genera amb `python3 Tools/SpriteGen/icona.py`.
 - `CoopLobbyScreen`, `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (la sala on s'uneix el J2, fer-lo sortir en començar la partida, i els cors, l'etiqueta i la recàrrega de l'habilitat del company). Els plats del J2 els porta un segon `BoonManager` (`BoonManager.CreateFor`).
 - `NetGame`, `EstemNetworkManager`, `NetPlayer` i `NetLobbyScreen`: el cooperatiu en línia (la porta d'entrada que fan servir els menús, el gestor de xarxa de Mirror, el xef de cada jugador a la xarxa i la sala d'espera).
 - `Enemy`: els clients. `EnemyVariants` en fa els clients especials.
@@ -276,5 +283,4 @@ Els noms de les escenes són a `SceneNames.cs`. Si en reanomenes una, canvia-la 
 
 - **La càmera no és *pixel-perfect***: els sprites són a 64 píxels per unitat i la càmera té mida ortogràfica 5, de manera que l'escala en pantalla no és un nombre enter i, segons la resolució, alguns píxels es veuen una mica desiguals. Es podria arreglar amb el component *Pixel Perfect Camera*.
 - **No hi ha capes de física separades**: tot és a la capa *Default* i els xocs es filtren per codi. Fer capes (jugador, clients, trets...) i configurar-ne la matriu de col·lisions seria més net i més ràpid.
-- **El cooperatiu en línia no està acabat**: ara només es veuen els xefs dels altres. Falta que l'amfitrió passi els clients, els caps, els trets, les monedes i la vida a tothom, i que triar plat no aturi el joc als altres.
 - **No hi ha tests automàtics**: les comprovacions de compilació s'han fet fora de l'Editor, i cal obrir el projecte a Unity per confirmar que compila net abans de fer el build.

@@ -96,7 +96,7 @@ Guarda `pujada.keystore` i la contrasenya en dos llocs segurs. **No els posis ma
 
 Google Play no vol APK, sinó AAB. Amb els dos secrets posats, *Publicar una versió* el genera després de l'APK: és al final de la pàgina de l'execució, a *Artifacts → aab* (es guarda 14 dies). Descomprimeix el zip i puja l'`.aab` a la Play Console. Cada pujada necessita un número de compilació nou, i d'això se n'encarrega el workflow.
 
-- **Nivell d'API**: des del 31/8/2026, les aplicacions noves han d'apuntar a l'**API 36** (Android 16) o més ([requisit](https://developer.android.com/google/play/requirements/target-sdk)). El joc ja hi apunta: comprovat a l'APK del 23/12/2026. Es fa servir la més alta que porta Unity, i Google n'acostuma a demanar una de nova cada agost.
+- **Nivell d'API**: des del 31/8/2026, les aplicacions noves han d'apuntar a l'**API 36** (Android 16) o més ([requisit](https://developer.android.com/google/play/requirements/target-sdk)). El joc ja hi apunta: comprovat a l'APK del 23/12/2026. Està fixat a la 36 (*Project Settings → Player → Target API Level*), i Google n'acostuma a demanar una de nova cada agost. **Abans de pujar-lo a la 37:** a l'Android 17, el joc haurà de demanar el permís `ACCESS_LOCAL_NETWORK`, i sense això el mode en línia deixarà de funcionar ([detalls](https://developer.android.com/privacy-and-security/local-network-permission)).
 - **Pes**: l'APK ocupa uns 40 MB, molt per sota del límit.
 
 El joc de Play i l'APK dels amics porten claus diferents: **no s'actualitzen l'un a l'altre**. Per passar a la versió de Play cal desinstal·lar l'APK, i es perd la partida.
@@ -169,7 +169,7 @@ COM VULGUIS
 Sense anuncis i sense compres. Les propines es guanyen jugant.
 ```
 
-El joc en línia no hi surt perquè el README diu que encara està en construcció: afegeix-lo quan estigui acabat.
+El joc en línia no hi surt: afegeix-lo quan l'hagis provat bé entre mòbils.
 
 ⚠️ No s'ha pogut comprovar que la fitxa es pugui fer en català com a idioma principal: mira-ho a la llista d'idiomes en crear l'aplicació.
 
