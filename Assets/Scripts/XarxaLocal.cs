@@ -28,21 +28,19 @@ public static class XarxaLocal
 
     static List<Adreca> llista;
     static float seguent;
-    static bool falla;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { llista = null; seguent = 0f; falla = false; }
+    static void ResetStatics() { llista = null; seguent = 0f; }
 
     // les adreces d'aquest mòbil a les xarxes locals; null = no s'ha pogut saber. Només des del fil principal
     public static List<Adreca> Adreces()
     {
-        if (falla || (llista != null && Time.realtimeSinceStartup < seguent)) return llista;
+        if (Time.realtimeSinceStartup < seguent) return llista;
         seguent = Time.realtimeSinceStartup + Cada;
         try { llista = Demana(); }
         catch (Exception e)
         {
-            falla = true;
-            llista = null;
+            llista = null; // potser està canviant de xarxa: es torna a provar d'aquí a 3 segons
             Debug.LogWarning("No es pot saber la xarxa del mòbil: " + e.Message);
         }
         return llista;

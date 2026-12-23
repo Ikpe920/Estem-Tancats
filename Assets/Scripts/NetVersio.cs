@@ -62,19 +62,20 @@ public class VersioAuthenticator : NetworkAuthenticator
     {
         if (conn is LocalConnectionToClient) { ServerAccept(conn); return; } // el mateix joc
         conn.Send(new VersioMessage { versio = NumeroVersio.Meva });
+        StartCoroutine(Fora(conn, 10f)); // si no diu mai la versió, que no ocupi un lloc
     }
 
     void OnClientVersio(NetworkConnectionToClient conn, VersioMessage msg)
     {
         if (conn.isAuthenticated) return;
         if (msg.versio.numero == NetVersio.Protocol) ServerAccept(conn);
-        else StartCoroutine(Fora(conn)); // ell mateix marxa quan rep el nostre número; si no ho fa, el traiem
+        else StartCoroutine(Fora(conn, 1f)); // ell mateix marxa quan rep el nostre número; si no ho fa, el traiem
     }
 
-    static IEnumerator Fora(NetworkConnectionToClient conn)
+    static IEnumerator Fora(NetworkConnectionToClient conn, float segons)
     {
-        yield return new WaitForSecondsRealtime(1f);
-        if (NetworkServer.connections.TryGetValue(conn.connectionId, out NetworkConnectionToClient c) && c == conn) conn.Disconnect();
+        yield return new WaitForSecondsRealtime(segons);
+        if (!conn.isAuthenticated && NetworkServer.connections.TryGetValue(conn.connectionId, out NetworkConnectionToClient c) && c == conn) conn.Disconnect();
     }
 
     // ---------- CLIENT ----------

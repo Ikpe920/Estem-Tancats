@@ -316,6 +316,8 @@ public class EstemNetworkManager : NetworkManager
 
     public override void OnClientChangeScene(string newSceneName, SceneOperation sceneOperation, bool customHandling)
     {
+        // ens fa canviar d'escena sense haver dit la versió: és un joc d'abans d'haver-hi el número (com a OnLobbyInfo)
+        if (!NetworkServer.active && avisVersio == null && (NetworkClient.connection == null || !NetworkClient.connection.isAuthenticated)) AltraVersio(0);
         base.OnClientChangeScene(newSceneName, sceneOperation, customHandling);
         // el client que s'hi ha unit comença una partida neta (l'amfitrió ja ho ha fet a StartGame)
         if (newSceneName == SceneNames.Game) NetGame.RunEnded = false;

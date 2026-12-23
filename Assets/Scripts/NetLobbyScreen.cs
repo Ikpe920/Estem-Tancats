@@ -135,7 +135,7 @@ public class NetLobbyScreen : MonoBehaviour
         createBtn = EndScreenUI.CreateButton(browserPage, "CREAR SALA", new Vector2(0.3f, tactil ? 0.07f : 0.2f), new Vector2(420f, tactil ? 116f : 86f), UIStyle.Green, ShowCreate);
         byIpBtn = EndScreenUI.CreateButton(browserPage, "Per IP...", new Vector2(0.53f, tactil ? 0.07f : 0.2f), new Vector2(280f, tactil ? 116f : 72f), OnlineCol, ShowByIp);
         backBtn = EndScreenUI.CreateButton(browserPage, "Tornar", new Vector2(0.72f, tactil ? 0.07f : 0.2f), new Vector2(260f, tactil ? 116f : 72f), BackCol, () => Close(true));
-        Label(browserPage, "Cal ser a la mateixa xarxa (o en una VPN com ZeroTier o Radmin). Si no surt cap sala, el tallafocs ha de deixar passar\n"
+        Label(browserPage, (Plataforma.Mobil ? "Cal ser tots al mateix Wi-Fi." : "Cal ser a la mateixa xarxa (o en una VPN com ZeroTier o Radmin).") + " Si no surt cap sala, el tallafocs ha de deixar passar\n"
               + "els ports UDP " + NetGame.Port + " i " + NetGame.DiscoveryPort + "; també us podeu unir amb la IP de l'amfitrió.",
               24f, new Vector2(0.5f, tactil ? 0.177f : 0.085f), new Vector2(1700f, tactil ? 70f : 80f), new Color(1f, 0.95f, 0.88f, 0.65f), false);
         LinkRows(0);
@@ -508,7 +508,7 @@ public class NetLobbyScreen : MonoBehaviour
         }
 
         // al mòbil, l'amfitrió pot canviar de Wi-Fi amb la sala oberta: la seva IP, sempre al dia
-        if (Plataforma.Mobil && shown == State.Hosting && Time.unscaledTime >= nextIp)
+        if (Plataforma.Mobil && shown == State.Hosting && Time.unscaledTime >= nextIp && XarxaLocal.Adreces() != null)
         {
             nextIp = Time.unscaledTime + 3f;
             SetText(hostIpText, HostIpLine());
