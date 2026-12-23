@@ -2,7 +2,7 @@
 
 Última actualització: 23 de desembre de 2026
 
-**En resum:** el joc no demana cap compte, no té anuncis ni compres, i els seus autors no recullen dades teves. El que es guarda es queda al teu dispositiu. El motor del joc (Unity) pot enviar a Unity dades tècniques i informes d'error.
+**En resum:** el joc no demana cap compte, no té anuncis ni compres, i els seus autors no recullen dades teves. El que es guarda es queda al teu dispositiu.
 
 ## Què es guarda al teu dispositiu
 
@@ -20,10 +20,6 @@ El joc en línia no passa per cap servidor nostre: els dispositius es connecten 
 - Els jugadors connectats s'intercanvien el que cal per jugar (el xef triat, la posició, els trets, els punts...) i, com en qualsevol connexió, els seus dispositius veuen l'adreça IP de l'altre.
 
 No hi ha xat ni veu. Si no obres el joc en línia, res d'això no s'envia.
-
-## Dades tècniques per a Unity
-
-El joc està fet amb Unity, i té activat el diagnòstic del motor. Quan hi ha connexió a internet, Unity pot rebre informes d'error i dades tècniques del dispositiu i del rendiment. Els autors del joc no les fan servir. Unity les tracta segons la seva política: <https://unity.com/legal/privacy-policy>.
 
 ## Permisos
 

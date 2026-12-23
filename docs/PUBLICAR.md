@@ -112,12 +112,12 @@ Als comptes personals creats després del 13/11/2023, abans de publicar per a to
 ### 2.5 Els formularis (*App content*)
 
 - **Política de privacitat**: cal un enllaç públic, encara que el joc no reculli res. Serveix [`docs/PRIVADESA.md`](PRIVADESA.md) a GitHub, **després d'omplir-hi el contacte**.
-- **Seguretat de les dades**: abans, decideix què fas amb el diagnòstic de Unity (just a sota). Amb el diagnòstic apagat, la resposta prevista és que el joc no recull ni comparteix dades: el que es guarda es queda al mòbil, i el joc en línia va directament d'un dispositiu a l'altre, sense servidor. Si es queda encès, cal declarar informes d'error i diagnòstics. ⚠️ Llegeix les definicions del formulari abans de contestar: el responsable de la resposta ets tu.
+- **Seguretat de les dades**: el diagnòstic de Unity està apagat (just a sota), i per tant la resposta prevista és que el joc no recull ni comparteix dades: el que es guarda es queda al mòbil, i el joc en línia va directament d'un dispositiu a l'altre, sense servidor. ⚠️ Llegeix les definicions del formulari abans de contestar: el responsable de la resposta ets tu.
 - **Anuncis**: no. **Compres**: no (les propines es guanyen jugant).
 - **Classificació per edats**: un qüestionari (IARC). Digues la veritat: violència de dibuixos animats, sense sang; referències a l'alcohol (el Borratxo, el Sommelier, la Barra, el Celler, i plats com el Vermut o la Ratafia); es pot jugar amb altres persones en xarxa, sense xat, però amb un nom de sala que escriu l'amfitrió.
 - **Públic objectiu**: si marques edats de menys de 13 anys, s'apliquen també les normes per a famílies, més estrictes.
 
-**El diagnòstic de Unity.** El projecte té el diagnòstic del motor activat i està vinculat a Unity Cloud: el joc pot enviar informes d'error i dades tècniques del mòbil a Unity. Ningú no ho fa servir. Per apagar-ho: *Project Settings → Diagnostics*, desactiva-ho (o posa `m_EngineDiagnosticsEnabled: 0` a `ProjectSettings/UnityConnectSettings.asset`), genera un APK nou i treu l'apartat «Dades tècniques per a Unity» de la política de privacitat.
+**El diagnòstic de Unity.** Està apagat (*Project Settings → Diagnostics*, i `submitAnalytics` a `ProjectSettings.asset`): el joc no ha d'enviar a Unity ni informes d'error ni dades tècniques. Si algun dia s'activa, o s'hi afegeixen anuncis o estadístiques, cal declarar-ho aquí i a la política de privacitat.
 
 ### 2.6 La fitxa de la botiga
 
