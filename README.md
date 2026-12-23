@@ -175,6 +175,8 @@ Tots els menús es fan servir amb el dit, i el botó d'enrere de l'Android torna
 
 A **Opcions → Rendiment i bateria** es pot triar entre 60 i 30 fotogrames per segon, la resolució del joc (100% o 80%) i un mesurador a la pantalla. Al mòbil, el filtre de pel·lícula antiga comença apagat; es pot encendre a Opcions o a la pausa.
 
+Si surts del joc, et truquen o bloqueges el mòbil, la partida es pausa sola. En línia no: els altres continuen jugant, i si trigues més d'uns 10 segons es perd la connexió (si ets l'amfitrió, la partida s'acaba per a tothom: millor que la sala la creï un ordinador). Al menú principal, el botó d'enrere dues vegades tanca el joc.
+
 ### Opcions i accessibilitat
 
 A **Opcions** (menú principal) hi ha: volum general, música i efectes de so per separat, filtre de pel·lícula antiga, vibració del comandament, pantalla completa, dificultat i tutorial, i les pàgines de Controls, Accessibilitat i Crèdits.
@@ -245,7 +247,7 @@ Scripts principals:
 - `ActManager`: el canvi d'acte (fons, dificultat i clients de cada sala).
 - `BoonManager`: els plats (tries un plat cada cop que puges de nivell; els caps deixen un cofre amb dos plats) i la pantalla de triar-los. `NewDishes`: les especialitats noves i els plats estrella (`Evo`). `XpCoin`: les monedes d'experiència que deixen els clients.
 - `SetBonuses`: els conjunts de plats.
-- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador; `FontsControls`: d'on surten (teclat i ratolí, comandament, pantalla tàctil). `ControlsTactils`: els joysticks i els botons de la pantalla del mòbil; `Vibracio`: la vibració del telèfon.
+- `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador; `FontsControls`: d'on surten (teclat i ratolí, comandament, pantalla tàctil). `ControlsTactils`: els joysticks i els botons de la pantalla del mòbil; `Vibracio`: la vibració del telèfon. `CicleVida`: què passa en sortir del joc i tornar-hi (desar, pantalla encesa, connexió).
 - `CoopLobbyScreen`, `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (la sala on s'uneix el J2, fer-lo sortir en començar la partida, i els cors, l'etiqueta i la recàrrega de l'habilitat del company). Els plats del J2 els porta un segon `BoonManager` (`BoonManager.CreateFor`).
 - `NetGame`, `EstemNetworkManager`, `NetPlayer` i `NetLobbyScreen`: el cooperatiu en línia (la porta d'entrada que fan servir els menús, el gestor de xarxa de Mirror, el xef de cada jugador a la xarxa i la sala d'espera).
 - `Enemy`: els clients. `EnemyVariants` en fa els clients especials.

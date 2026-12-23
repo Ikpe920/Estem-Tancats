@@ -168,7 +168,8 @@ public class NetPause : MonoBehaviour
 
     // client de mòbil que surt del joc: es diu a l'amfitrió que ja no atura ningú (si no, els altres s'esperarien 'Expire').
     // Ha de sortir ara mateix (potser ja no hi ha cap més fotograma): directe al transport i pel canal no fiable, que no
-    // espera el final del fotograma. Uns quants cops, per si se'n perd algun
+    // espera el final del fotograma. Uns quants cops, per si se'n perd algun. Si té un plat a mig triar es diu igualment:
+    // el joc continua, però l'amfitrió no canvia de sala fins que torna o caduca
     public static void AvisaQueMarxo()
     {
         if (NetworkServer.active || !NetworkClient.isConnected || instance == null) return;
@@ -179,7 +180,7 @@ public class NetPause : MonoBehaviour
             using (NetworkWriterPooled msg = NetworkWriterPool.Get())
             using (NetworkWriterPooled paquet = NetworkWriterPool.Get())
             {
-                NetworkMessages.Pack(new NetBusyMsg { state = None, pending = false }, msg);
+                NetworkMessages.Pack(new NetBusyMsg { state = None, pending = BoonManager.AnyBusy }, msg);
                 Batcher b = new Batcher(Transport.active.GetBatchThreshold(Channels.Unreliable));
                 b.AddMessage(msg.ToArraySegment(), NetworkTime.localTime);
                 if (!b.GetBatch(paquet)) return;

@@ -216,7 +216,7 @@ public class EstemNetworkManager : NetworkManager
         bool host = NetworkServer.active;
         string msg = host ? "Has estat massa estona fora del joc: la partida s'ha acabat per a tothom"
                           : "Has estat massa estona fora del joc i s'ha perdut la connexió";
-        if (host && !loading && (!teniaCompanys || scene != SceneNames.Game || NetGame.RunEnded))
+        if (host && (!teniaCompanys || (!loading && (scene != SceneNames.Game || NetGame.RunEnded))))
         {
             // ningú no hi perd res: la sala (o la pantalla final, o la partida que jugàvem sols) continua oberta
             foreach (NetworkConnectionToClient c in new List<NetworkConnectionToClient>(NetworkServer.connections.Values))
