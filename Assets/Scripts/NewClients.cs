@@ -231,13 +231,16 @@ public class ScreenFlash : MonoBehaviour
         instance.flashMul = Accessibility.Flashes ? 1f : 0.3f;
         instance.duration = seconds;
         instance.until = Time.time + seconds;
+        instance.img.enabled = true;
     }
 
     void Update()
     {
+        if (!img.enabled) return;
         float left = until - Time.time;
         float a = left <= 0f ? 0f : Mathf.Clamp01(left / duration);
         img.color = new Color(1f, 1f, 0.95f, 0.92f * a * a * flashMul); // accessibilitat: flaixos suaus
+        if (left <= 0f) img.enabled = false; // que no es dibuixi una capa transparent de pantalla sencera tota la partida
     }
 }
 

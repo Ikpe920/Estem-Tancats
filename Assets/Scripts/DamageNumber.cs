@@ -16,7 +16,13 @@ public class DamageNumber : MonoBehaviour
     static readonly Stack<DamageNumber> pool = new Stack<DamageNumber>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetPool() { pool.Clear(); recent.Clear(); }
+    static void ResetPool() { pool.Clear(); recent.Clear(); actius = 0; }
+
+    // al mòbil, un topall de números alhora a la pantalla (els crítics en tenen més)
+    const int MaxMobil = 24, MaxMobilCrit = 40;
+    static int actius;
+    void OnEnable() { actius++; }
+    void OnDisable() { actius--; }
 
     private TextMeshPro tmp;
     private Vector3 start;
@@ -51,6 +57,8 @@ public class DamageNumber : MonoBehaviour
                 return;
             }
         }
+
+        if (Plataforma.Mobil && actius >= (isCrit ? MaxMobilCrit : MaxMobil)) return;
 
         // una mica d'atzar perquè els números d'una explosió no es tapin entre ells
         Vector2 p = pos + new Vector2(Random.Range(-0.35f, 0.35f), Random.Range(0f, 0.25f));

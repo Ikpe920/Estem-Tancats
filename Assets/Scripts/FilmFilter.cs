@@ -18,9 +18,10 @@ public class FilmFilter : MonoBehaviour
 
     static FilmFilter instance;
 
+    // al mòbil, si no s'ha triat mai, comença apagat: són unes quantes capes de pantalla sencera
     public static bool Enabled
     {
-        get { return PlayerPrefs.GetInt(Key, 1) == 1; }
+        get { return PlayerPrefs.GetInt(Key, Plataforma.Mobil ? 0 : 1) == 1; }
         set
         {
             PlayerPrefs.SetInt(Key, value ? 1 : 0);
