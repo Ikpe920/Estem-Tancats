@@ -477,6 +477,9 @@ public class BoonManager : MonoBehaviour
 
                 if (!picking && kb.hKey.wasPressedThisFrame) ChooseHeal();
                 if (!picking && kb.rKey.wasPressedThisFrame) TryReroll();
+
+                // el botó d'enrere del mòbil: desmarca el que hi hagi marcat
+                if (!picking && AmbDit && kb.escapeKey.wasPressedThisFrame) RefreshPadTexts();
             }
 
             // comandament: creu o joystick per moure's per les cartes, A per agafar, X per curar, Y per canviar
@@ -526,6 +529,40 @@ public class BoonManager : MonoBehaviour
         return PlayerRef.IsCoop && !NetGame.Active ? GamepadInput.ActivePad : Gamepad.current;
     }
 
+    // ---------- AMB EL DIT ----------
+    // el primer toc marca la carta (es fa gran i surt "TRIAR"); el segon la tria. Curar-se, igual.
+    private bool curarTocat;
+    private int cartaTocada = -1; // la que ha marcat el dit (la que marca el comandament no compta)
+    bool AmbDit => !IsSecondary && GamepadInput.Mode == GamepadInput.ControlMode.Tactil;
+
+    void TocaCarta(int i, Boon b)
+    {
+        if (!Plataforma.Tactil || cartaTocada == i) { Choose(b); return; }
+        if (!PrimerToc()) return;
+        SetPadFocus(i);
+        cartaTocada = i;
+        if (i < cardFx.Count && cardFx[i] != null) cardFx[i].transform.SetAsLastSibling(); // marcada és més gran: per sobre de les del costat
+        if (curarTocat) { curarTocat = false; RefreshHealButton(); }
+    }
+
+    void TocaCurar()
+    {
+        if (!Plataforma.Tactil || curarTocat) { ChooseHeal(); return; }
+        if (!PrimerToc()) return;
+        SetPadFocus(-1);
+        cartaTocada = -1;
+        curarTocat = true;
+        RefreshHealButton();
+    }
+
+    bool PrimerToc()
+    {
+        if (picking || Time.unscaledTime < offerUnlockAt) return false; // acaben de sortir
+        offerUnlockAt = Time.unscaledTime + 0.25f; // un doble toc sense voler no tria res
+        AudioManager.Play("ui_click");
+        return true;
+    }
+
     // els textos d'ajuda diuen els botons del comandament (el company només en té)
     bool PadUI => IsSecondary || GamepadInput.UsingGamepad;
 
@@ -539,9 +576,13 @@ public class BoonManager : MonoBehaviour
     // els textos d'ajuda diuen les tecles o els botons del comandament, segons amb què es jugui
     void RefreshPadTexts()
     {
+        if (AmbDit) SetPadFocus(-1); // el que havia marcat el comandament no compta com a primer toc
+        curarTocat = false;
+        cartaTocada = -1;
         if (subtitleText != null)
             subtitleText.text = PadUI
                 ? "Creueta: triar · " + GamepadInput.South() + ": agafar · " + GamepadInput.West() + ": curar · " + GamepadInput.North() + ": canviar"
+                : AmbDit ? "Toca un plat per mirar-lo i torna-hi a tocar per triar-lo"
                 : "Clica un plat o prem la seva tecla";
         if (subtitleText != null) subtitleText.text = TablesText() + "  ·  " + subtitleText.text;
         RefreshHealButton();
@@ -684,6 +725,7 @@ public class BoonManager : MonoBehaviour
         cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         cs.referenceResolution = new Vector2(1920f, 1080f);
         cs.matchWidthOrHeight = 0.5f;
+        if (Plataforma.Tactil) cs.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         string warn = IsSecondary
             ? PlayerControls.LabelFor(OwnerIndex) + " · NIVELL " + level + "\n<size=60%>ARA TRIA EL TEU PLAT</size>"
             : "PUJA DE NIVELL!\n<size=60%>NIVELL " + level + " · ARA TRIARÀS UN PLAT</size>";
@@ -1573,10 +1615,37 @@ public class BoonManager : MonoBehaviour
     static readonly Color InkSoft = new Color(0.45f, 0.33f, 0.26f, 1f); // tinta de la descripció
     static readonly Color Gold = new Color(1f, 0.8f, 0.3f, 1f);
 
+    // La interfície dels plats es mesura en píxels de la pantalla. La d'un mòbil és petita i en té molts: els topalls en
+    // píxels la deixarien minúscula. Al mòbil es mesura com si la zona segura fos d'uns 1600x900, i el canvas ho amplia.
+    const float AmpliacioTactil = 1.2f;
+    private float escala;  // píxels de pantalla per píxel d'aquí (0: encara no s'ha mirat)
+    private bool tactil;
+
+    float Escala
+    {
+        get
+        {
+            if (escala <= 0f)
+            {
+                tactil = Plataforma.Tactil;
+                escala = tactil ? Mathf.Max(0.1f, Mathf.Min(Screen.width / 1920f, Screen.height / 1080f) * AmpliacioTactil) : 1f;
+            }
+            return escala;
+        }
+    }
+
+    float Ample { get { float e = Escala; return tactil ? Screen.safeArea.width / e : Screen.width; } }
+    float Alt { get { float e = Escala; return tactil ? Screen.safeArea.height / e : Screen.height; } }
+
+    // al mòbil: els botons de baix (uns 110 píxels de referència) i el cartell del títol; les cartes, al mig del que queda
+    const float BotoTactilH = 92f, MargeBaix = 28f;
+    int MidaTitol => Mathf.RoundToInt(Mathf.Clamp(Mathf.Max(240f, Alt) * 0.045f, 22f, 52f));
+    float PeuTitol => Mathf.Max(240f, Alt) * 0.02f + MidaTitol * 2.9f;
+
     // "píxel" de la interfície: marcs i detalls es dibuixen amb múltiples d'aquest valor
     float PixelUnit()
     {
-        return Mathf.Max(2f, Mathf.Round(Mathf.Max(240f, Screen.height) / 270f));
+        return Mathf.Max(2f, Mathf.Round(Mathf.Max(240f, Alt) / 270f));
     }
 
     // ---- petites eines per muntar la interfície ----
@@ -1927,9 +1996,9 @@ public class BoonManager : MonoBehaviour
         if (panel == null) return;
 
         // esborra les cartes de l'oferta anterior
-        for (int i = panel.transform.childCount - 1; i >= 0; i--)
+        for (int i = Cos.childCount - 1; i >= 0; i--)
         {
-            GameObject child = panel.transform.GetChild(i).gameObject;
+            GameObject child = Cos.GetChild(i).gameObject;
             if (child.name.StartsWith("Carta"))
             {
                 child.SetActive(false); // així no es veu un parpelleig d'un fotograma
@@ -1939,14 +2008,25 @@ public class BoonManager : MonoBehaviour
 
         picking = false;
         cardFx.Clear();
+        curarTocat = false;
+        cartaTocada = -1;
+        if (AmbDit) padFocus = -1; // cartes noves: cap de marcada
 
         // les cartes es dimensionen segons la pantalla (el Canvas treballa en píxels)
-        float sw = Mathf.Max(320f, Screen.width);
-        float sh = Mathf.Max(240f, Screen.height);
+        float sw = Mathf.Max(320f, Ample);
+        float sh = Mathf.Max(240f, Alt);
         float w = Mathf.Clamp(sw * 0.17f, 150f, 320f);
         float h = Mathf.Clamp(sh * 0.42f, 190f, 460f);
         float gap = w * 0.07f;
         float cardY = sh * 0.10f; // les cartes van una mica amunt, els serveis queden a sota
+        if (tactil)
+        {
+            // més grans, i centrades entre el títol i els botons
+            w = Mathf.Clamp((sw - 80f) / (picked.Length * 1.07f), 150f, 320f);
+            h = Mathf.Clamp(sh * 0.58f, 190f, 560f);
+            gap = w * 0.07f;
+            cardY = (MargeBaix + BotoTactilH - PeuTitol) * 0.5f;
+        }
 
         float totalW = picked.Length * w + (picked.Length - 1) * gap;
 
@@ -1962,11 +2042,11 @@ public class BoonManager : MonoBehaviour
         float u = PixelUnit();
         float edge = u;                          // gruix del marc
         float pad = u * 2f;
-        float hh = Mathf.Round(h * 0.46f);       // alçada de la capçalera
+        float hh = Mathf.Round(h * (tactil ? 0.40f : 0.46f)); // alçada de la capçalera
         float iconSize = hh * 0.8f;
-        float keyH = u * 7f;
+        float keyH = u * (tactil ? 14f : 7f);
         int titleSize = Mathf.RoundToInt(Mathf.Clamp(w * 0.105f, 15f, 30f));
-        int descSize = Mathf.RoundToInt(Mathf.Clamp(w * 0.078f, 12f, 22f));
+        int descSize = Mathf.RoundToInt(tactil ? Mathf.Clamp(w * 0.09f, 14f, 28f) : Mathf.Clamp(w * 0.078f, 12f, 22f));
         int tagSize = Mathf.RoundToInt(Mathf.Clamp(w * 0.05f, 9f, 15f));
 
         Vector2 top = new Vector2(0.5f, 1f);
@@ -1974,7 +2054,7 @@ public class BoonManager : MonoBehaviour
 
         // arrel: invisible, rep els clics, i DishCardFx la mou i l'escala
         GameObject card = new GameObject("Carta" + index, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CanvasGroup), typeof(DishCardFx));
-        card.transform.SetParent(panel.transform, false);
+        card.transform.SetParent(Cos, false);
 
         RectTransform rt = card.GetComponent<RectTransform>();
         rt.anchorMin = mid;
@@ -1993,7 +2073,7 @@ public class BoonManager : MonoBehaviour
         nav.mode = Navigation.Mode.None;
         btn.navigation = nav;
         Boon chosen = boon;
-        btn.onClick.AddListener(() => Choose(chosen));
+        btn.onClick.AddListener(() => TocaCarta(index, chosen));
 
         // ombra dura (desplaçada), marc i paper
         Box(card.transform, "Ombra", new Color(0f, 0f, 0f, 0.5f), Vector2.zero, Vector2.one,
@@ -2128,15 +2208,15 @@ public class BoonManager : MonoBehaviour
             Label(ribFace.rectTransform, ribbon, tagSize, TextAlignmentOptions.Center, Ink, true, false);
         }
 
-        // la tecla per triar-lo (1, 2, 3...), com una tecla de teclat
+        // la tecla per triar-lo (1, 2, 3...), com una tecla de teclat; al mòbil, una franja que diu què fa el proper toc
         RectTransform keyRt = MakeFixed(card.transform, "Tecla", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, edge + pad), new Vector2(keyH, keyH));
+            new Vector2(0f, edge + pad), new Vector2(tactil ? w - 2f * (edge + pad) : keyH, keyH));
         Image keyFrame = keyRt.gameObject.AddComponent<Image>();
         keyFrame.color = Frame;
         keyFrame.raycastTarget = false;
         Image keyFace = Box(keyRt, "Cara", Paper, Vector2.zero, Vector2.one,
             new Vector2(u * 0.5f, u * 1.5f), new Vector2(-u * 0.5f, -u * 0.5f));
-        Label(keyFace.rectTransform, (index + 1).ToString(), keyH * 0.6f, TextAlignmentOptions.Center, Ink, true, false);
+        TextMeshProUGUI keyText = Label(keyFace.rectTransform, tactil && !IsSecondary ? DishCardFx.TextToca : (index + 1).ToString(), keyH * 0.6f, TextAlignmentOptions.Center, Ink, true, false);
 
         // animació: entrada, plat que floteja i ressalt en passar-hi el ratolí
         DishCardFx fx = card.GetComponent<DishCardFx>();
@@ -2148,6 +2228,15 @@ public class BoonManager : MonoBehaviour
         fx.delay = index * 0.07f;
         fx.lift = u * 3f;
         fx.bob = u * 0.8f;
+        if (tactil)
+        {
+            fx.creix = 0.12f; // la marcada es llegeix més bé
+            if (!IsSecondary) // el J2 tria amb el comandament
+            {
+                fx.franja = keyFace;
+                fx.franjaText = keyText;
+            }
+        }
         fx.Own(tex);
         fx.Init();
         cardFx.Add(fx);
@@ -2169,7 +2258,7 @@ public class BoonManager : MonoBehaviour
         uiCanvas.sortingOrder = 100; // per sobre del HUD i de les fletxes, per sota del tutorial i la pausa
         CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-        scaler.scaleFactor = 1f;
+        scaler.scaleFactor = Escala;
         // les cartes d'un company no es poden clicar amb el ratolí (el ratolí és del J1)
         if (IsSecondary) canvasGo.GetComponent<GraphicRaycaster>().enabled = false;
         return uiCanvas;
@@ -2193,7 +2282,12 @@ public class BoonManager : MonoBehaviour
         bg.color = new Color(0.06f, 0.04f, 0.06f, 0.86f);
 
         panel = panelGo;
+        cos = ZonaSegura.Dins(panelGo.transform);
     }
+
+    // on van les cartes, el títol i els botons (al mòbil, la zona segura; si no, el panell mateix)
+    private Transform cos;
+    Transform Cos => cos != null ? cos : panel.transform;
 
     // ---------- EL TÍTOL ("Tria un plat") ----------
 
@@ -2203,16 +2297,16 @@ public class BoonManager : MonoBehaviour
         if (panel == null) return;
         if (titleText != null) return;
 
-        float sw = Mathf.Max(320f, Screen.width);
-        float sh = Mathf.Max(240f, Screen.height);
+        float sw = Mathf.Max(320f, Ample);
+        float sh = Mathf.Max(240f, Alt);
         float u = PixelUnit();
-        int size = Mathf.RoundToInt(Mathf.Clamp(sh * 0.045f, 22f, 52f));
-        float bannerH = size * 2.5f;
-        float bannerW = Mathf.Clamp(sh * 0.9f, 360f, sw * 0.8f);
+        int size = MidaTitol;
+        float bannerH = size * (tactil ? 2.9f : 2.5f);
+        float bannerW = Mathf.Clamp(sh * (tactil ? 1.1f : 0.9f), 360f, sw * 0.8f);
         Vector2 top = new Vector2(0.5f, 1f);
 
         // un cartell granat amb filets daurats
-        RectTransform ban = MakeFixed(panel.transform, "Titol", top, top, new Vector2(0f, -sh * 0.04f), new Vector2(bannerW, bannerH));
+        RectTransform ban = MakeFixed(Cos, "Titol", top, top, new Vector2(0f, -sh * (tactil ? 0.02f : 0.04f)), new Vector2(bannerW, bannerH));
         Image banFrame = ban.gameObject.AddComponent<Image>();
         banFrame.color = Frame;
         banFrame.raycastTarget = false;
@@ -2226,8 +2320,8 @@ public class BoonManager : MonoBehaviour
 
         RectTransform subRt = MakeRect(ban, "Subtitol", Vector2.zero, new Vector2(1f, 0f),
             new Vector2(u * 4f, u * 4f), new Vector2(-u * 4f, bannerH * 0.34f));
-        subtitleText = Label(subRt, "Clica un plat o prem la seva tecla", size * 0.4f, TextAlignmentOptions.Center,
-            new Color(0.95f, 0.8f, 0.5f), false, false);
+        subtitleText = Label(subRt, "Clica un plat o prem la seva tecla", size * (tactil ? 0.5f : 0.4f), TextAlignmentOptions.Center,
+            new Color(0.95f, 0.8f, 0.5f), false, tactil);
 
         // una paella a cada costat del cartell
         Sprite deco = Resources.Load<Sprite>("Dishes/paella_mixta");
@@ -2254,15 +2348,16 @@ public class BoonManager : MonoBehaviour
         if (panel == null) return;
         if (healButton != null) return;
 
-        float sw = Mathf.Max(320f, Screen.width);
-        float sh = Mathf.Max(240f, Screen.height);
+        float sw = Mathf.Max(320f, Ample);
+        float sh = Mathf.Max(240f, Alt);
         float u = PixelUnit();
         float w = Mathf.Clamp(sw * 0.34f, 280f, 560f);
         float h = Mathf.Clamp(sh * 0.08f, 46f, 80f);
         float y = -sh * 0.30f; // a sota de les cartes
+        if (tactil) { h = BotoTactilH; y = -sh * 0.5f + MargeBaix + h * 0.5f; }
 
         GameObject go = new GameObject("BotoCurar", typeof(RectTransform), typeof(Image), typeof(Button));
-        go.transform.SetParent(panel.transform, false);
+        go.transform.SetParent(Cos, false);
 
         RectTransform rt = go.GetComponent<RectTransform>();
         rt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -2290,7 +2385,7 @@ public class BoonManager : MonoBehaviour
         colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.7f);
         colors.fadeDuration = 0.08f;
         btn.colors = colors;
-        btn.onClick.AddListener(ChooseHeal);
+        btn.onClick.AddListener(TocaCurar);
 
         TextMeshProUGUI label = Label(face.rectTransform, "", Mathf.Clamp(h * 0.34f, 13f, 26f),
             TextAlignmentOptions.Center, Color.white, true, true);
@@ -2308,6 +2403,7 @@ public class BoonManager : MonoBehaviour
         healButton.interactable = !full;
         healLabel.text = full
             ? "Cors plens"
+            : AmbDit ? (curarTocat ? "Torna-hi a tocar per curar-te" : "Curar " + healAmount + (healAmount > 1 ? " cors" : " cor") + " en lloc d'un plat")
             : "Curar " + healAmount + (healAmount > 1 ? " cors" : " cor") + " en lloc d'un plat (" + (PadUI ? GamepadInput.West() : "H") + ")";
         healLabel.color = full ? new Color(0.62f, 0.62f, 0.62f, 1f) : Color.white;
     }
@@ -2318,15 +2414,16 @@ public class BoonManager : MonoBehaviour
         if (panel == null) return;
         if (rerollButton != null) return;
 
-        float sw = Mathf.Max(320f, Screen.width);
-        float sh = Mathf.Max(240f, Screen.height);
+        float sw = Mathf.Max(320f, Ample);
+        float sh = Mathf.Max(240f, Alt);
         float u = PixelUnit();
         float w = Mathf.Clamp(sw * 0.34f, 280f, 560f);
         float h = Mathf.Clamp(sh * 0.08f, 46f, 80f);
         float y = -sh * 0.30f - h * 1.2f; // just a sota del botó de curar
+        if (tactil) { h = BotoTactilH; y = -sh * 0.5f + MargeBaix + h * 0.5f; } // al mòbil, al costat
 
         GameObject go = new GameObject("BotoCanviar", typeof(RectTransform), typeof(Image), typeof(Button));
-        go.transform.SetParent(panel.transform, false);
+        go.transform.SetParent(Cos, false);
 
         RectTransform rt = go.GetComponent<RectTransform>();
         rt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -2368,12 +2465,19 @@ public class BoonManager : MonoBehaviour
 
         bool hidden = rerollsPerOffer <= 0;
         rerollButton.gameObject.SetActive(!hidden);
+        if (tactil && healButton != null) // de costat; si no es pot canviar, curar-se al mig
+        {
+            RectTransform hr = (RectTransform)healButton.transform, rr = (RectTransform)rerollButton.transform;
+            float x = hidden ? 0f : (hr.sizeDelta.x + 24f) * 0.5f;
+            hr.anchoredPosition = new Vector2(-x, hr.anchoredPosition.y);
+            rr.anchoredPosition = new Vector2(x, rr.anchoredPosition.y);
+        }
         if (hidden) return;
 
         bool can = rerollsLeft > 0 && CanReroll();
         rerollButton.interactable = can;
         rerollLabel.text = rerollsLeft > 0
-            ? "Canviar les cartes (" + (PadUI ? GamepadInput.North() : "R") + ") · " + rerollsLeft + (rerollsLeft > 1 ? " canvis" : " canvi")
+            ? "Canviar les cartes" + (AmbDit ? "" : " (" + (PadUI ? GamepadInput.North() : "R") + ")") + " · " + rerollsLeft + (rerollsLeft > 1 ? " canvis" : " canvi")
             : "Cap canvi restant";
         rerollLabel.color = can ? Color.white : new Color(0.62f, 0.62f, 0.62f, 1f);
     }
@@ -2398,13 +2502,15 @@ public class BoonManager : MonoBehaviour
     {
         // el comptador
         Canvas canvas = UiCanvas();
-        float fs = Mathf.Max(15f, Screen.height * 0.021f);
-        RectTransform cr = MakeFixed(canvas.transform, "ComptadorPlats", new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(16f, -Mathf.Max(52f, Screen.height * 0.058f)), new Vector2(fs * 26f, fs * 1.5f));
+        Transform zona = ZonaSegura.Dins(canvas.transform);
+        float fs = tactil ? 19f : Mathf.Max(15f, Alt * 0.021f);
+        // al mòbil, entre els cors (més grans, mira HUD) i el botó PLATS
+        RectTransform cr = MakeFixed(zona, "ComptadorPlats", new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(16f, tactil ? -68f : -Mathf.Max(52f, Screen.height * 0.058f)), new Vector2(fs * 26f, fs * 1.5f));
         collectionCounter = Label(cr, "", fs, TextAlignmentOptions.Left, Gold, true, false);
         collectionCounter.textWrappingMode = TextWrappingModes.NoWrap;
         UIStyle.Outline(collectionCounter);
-        BuildXpBar(canvas);
+        BuildXpBar(canvas, zona);
 
         // la làmina: un canvas propi per sobre de tot (també de la pausa)
         GameObject cgo = new GameObject("ColleccioPlats", typeof(Canvas));
@@ -2412,10 +2518,11 @@ public class BoonManager : MonoBehaviour
         Canvas c = cgo.GetComponent<Canvas>();
         c.renderMode = RenderMode.ScreenSpaceOverlay;
         c.sortingOrder = 650;
+        if (tactil) cgo.AddComponent<CanvasScaler>().scaleFactor = Escala; // (per defecte, mida constant en píxels)
         Box(cgo.transform, "Fosc", new Color(0f, 0f, 0f, 0.62f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
         float u = PixelUnit();
-        Vector2 size = new Vector2(Mathf.Max(480f, Screen.width * 0.74f), Mathf.Max(320f, Screen.height * 0.82f));
+        Vector2 size = new Vector2(Mathf.Max(480f, Ample * (tactil ? 0.8f : 0.74f)), Mathf.Max(320f, Alt * (tactil ? 0.88f : 0.82f)));
         Vector2 mid = new Vector2(0.5f, 0.5f);
         RectTransform sheet = MakeFixed(cgo.transform, "Lamina", mid, mid, Vector2.zero, size);
         Image fr = sheet.gameObject.AddComponent<Image>();
@@ -2424,11 +2531,11 @@ public class BoonManager : MonoBehaviour
         Box(sheet, "Fons", new Color(0.24f, 0.16f, 0.11f, 1f), Vector2.zero, Vector2.one, new Vector2(u * 1.5f, u * 1.5f), new Vector2(-u * 1.5f, -u * 1.5f));
         Box(sheet, "Vora", Gold, new Vector2(0f, 1f), Vector2.one, new Vector2(u * 4f, -u * 4f - u), new Vector2(-u * 4f, -u * 4f));
 
-        float titleH = Mathf.Max(28f, Screen.height * 0.05f);
+        float titleH = Mathf.Max(28f, Alt * 0.05f);
         RectTransform title = MakeFixed(sheet, "Titol", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -u * 6f), new Vector2(size.x, titleH));
         collectionTitle = Label(title, "ELS TEUS PLATS", titleH * 0.75f, TextAlignmentOptions.Center, Gold, true, false);
 
-        float hintH = Mathf.Max(18f, Screen.height * 0.025f);
+        float hintH = Mathf.Max(18f, Alt * 0.025f);
         RectTransform hint = MakeFixed(sheet, "Ajuda", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, u * 4f), new Vector2(size.x, hintH));
         Label(hint, "Deixa anar per tornar al joc", hintH * 0.8f, TextAlignmentOptions.Center, new Color(1f, 0.92f, 0.8f, 0.7f), false, false);
 
@@ -2443,13 +2550,14 @@ public class BoonManager : MonoBehaviour
     private RectTransform xpFill;
     private TextMeshProUGUI xpLabel;
 
-    void BuildXpBar(Canvas canvas)
+    void BuildXpBar(Canvas canvas, Transform zona)
     {
-        float h = Mathf.Max(12f, Screen.height * 0.016f);
+        float h = Mathf.Max(12f, Alt * 0.016f);
         Image bg = Box(canvas.transform, "BarraExperiencia", new Color(0.08f, 0.05f, 0.04f, 0.85f), Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, h));
         Image fill = Box(bg.rectTransform, "Ple", Gold, Vector2.zero, new Vector2(0f, 1f), new Vector2(0f, 2f), new Vector2(0f, -2f));
         xpFill = fill.rectTransform;
-        RectTransform lr = MakeFixed(canvas.transform, "NivellXef", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, h + 2f), new Vector2(200f, h * 1.8f));
+        RectTransform lr = MakeFixed(zona, "NivellXef", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(tactil ? 100f : 12f, h + 2f), // al mòbil, lluny de la cantonada rodona
+            new Vector2(200f, h * 1.8f));
         xpLabel = Label(lr, "", h * 1.3f, TextAlignmentOptions.BottomLeft, Gold, true, false);
         xpLabel.textWrappingMode = TextWrappingModes.NoWrap;
         UIStyle.Outline(xpLabel);
@@ -2473,10 +2581,11 @@ public class BoonManager : MonoBehaviour
         foreach (KeyValuePair<Boon, int> kv in taken) dishes += kv.Value;
         int sets = 0;
         foreach (SetBonus set in SetBonuses.All) if (SetBonuses.Has(set.id, OwnerIndex)) sets++;
-        string key = GamepadInput.UsingGamepad ? GamepadInput.SelectButton() : "Tab";
+        // amb el dit hi ha el botó PLATS just a sota
+        string key = GamepadInput.UsingGamepad ? GamepadInput.SelectButton() : AmbDit ? null : "Tab";
         collectionCounter.text = dishes == 0 ? "" :
             "Esp. " + SpecialtiesUsed + "/" + maxSpecialties + " · Compl. " + SidesUsed + "/" + maxSides + (sets > 0 ? "  ·  " + sets + (sets == 1 ? " conjunt" : " conjunts") : "")
-            + "   <color=#FFFFFFAA><size=80%>[" + key + "]</size></color>";
+            + (key != null ? "   <color=#FFFFFFAA><size=80%>[" + key + "]</size></color>" : "");
     }
 
     // mantenint premut Tab / Select es veu la làmina sencera
@@ -2509,8 +2618,8 @@ public class BoonManager : MonoBehaviour
             Destroy(takenStrip.GetChild(i).gameObject);
 
         float u = PixelUnit();
-        float sh = Mathf.Max(240f, Screen.height);
-        float s = Mathf.Round(Mathf.Clamp(sh * 0.06f, 36f, 68f));
+        float sh = Mathf.Max(240f, Alt);
+        float s = Mathf.Round(tactil ? Mathf.Clamp(sh * 0.08f, 36f, 80f) : Mathf.Clamp(sh * 0.06f, 36f, 68f));
         float gap = u;
         int perRow = Mathf.Max(1, Mathf.FloorToInt(takenStrip.sizeDelta.x / (s + gap)));
         Vector2 tl = new Vector2(0f, 1f);

@@ -410,8 +410,9 @@ public class BossIntroScreen : MonoBehaviour
         flicker = Box(canvasRt, "Parpelleig", Color.clear, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         flash = Box(canvasRt, "Flaix", Color.clear, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         string skipKey = GamepadInput.UsingGamepad ? GamepadInput.South() : "Enter";
-        string skipText = NetGame.IsPuppetWorld ? "L'amfitrió la pot saltar" : skipKey + " · Saltar";
-        skip = Text(canvasRt, skipText, 24f, Vector2.zero, new Vector2(300f, 40f), new Color(1f, 1f, 1f, 0.7f), false);
+        string skipText = NetGame.IsPuppetWorld ? "L'amfitrió la pot saltar"
+            : GamepadInput.Mode == GamepadInput.ControlMode.Tactil ? "Toca per saltar" : skipKey + " · Saltar";
+        skip = Text(ZonaSegura.Dins(canvasRt), skipText, Plataforma.Tactil ? 34f : 24f, Vector2.zero, new Vector2(300f, 40f), new Color(1f, 1f, 1f, 0.7f), false);
         RectTransform skrt = skip.rectTransform;
         skrt.anchorMin = skrt.anchorMax = new Vector2(1f, 0f);
         skrt.anchoredPosition = new Vector2(-170f, 60f);

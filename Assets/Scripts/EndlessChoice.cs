@@ -12,6 +12,7 @@ public class EndlessChoice : MonoBehaviour
     private Action<bool> answer;
     private bool wasPaused;
     private bool done;
+    private float obertA;
 
     // obre la pregunta; quan es respon, crida 'onAnswer' (true = continuar en mode infinit)
     public static System.Collections.IEnumerator Ask(Action<bool> onAnswer)
@@ -25,6 +26,7 @@ public class EndlessChoice : MonoBehaviour
 
     void Awake()
     {
+        obertA = Time.unscaledTime;
         wasPaused = Time.timeScale == 0f;
         Time.timeScale = 0f;
         GamepadInput.CustomScreens++; // es controla sola: A continuar, B acabar
@@ -40,7 +42,8 @@ public class EndlessChoice : MonoBehaviour
         if ((kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) ||
             (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)))
             Choose(true);
-        else if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))
+        // (al mòbil, Esc és el gest d'enrere: no fa res, que acabaria la partida sense voler)
+        else if ((kb != null && !Plataforma.Tactil && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))
             Choose(false);
     }
 
@@ -49,6 +52,7 @@ public class EndlessChoice : MonoBehaviour
     void Choose(bool keepGoing)
     {
         if (done) return;
+        if (Plataforma.Tactil && Time.unscaledTime < obertA + 0.5f) return; // el dit encara estava jugant
         done = true;
         if (!wasPaused) Time.timeScale = 1f;
         Destroy(gameObject);
@@ -74,18 +78,21 @@ public class EndlessChoice : MonoBehaviour
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
         bg.GetComponent<Image>().color = new Color(0.06f, 0.04f, 0.06f, 0.88f);
 
-        Transform p = bg.transform;
+        bool tactil = Plataforma.Tactil;
+        Transform p = ZonaSegura.Dins(bg.transform);
         EndScreenUI.CreateText(p, "Titol", "HAS SOBREVISCUT AL SERVEI!", 86f, new Vector2(0.5f, 0.74f),
             new Vector2(1700f, 130f), new Color(1f, 0.8f, 0.3f), true);
         TextMeshProUGUI body = EndScreenUI.CreateText(p, "Text",
             "Pots acabar aquí, o fer <b>HORES EXTRES</b> (mode infinit):\ncada onada és una hora, passa la nit i el dia, les sales continuen canviant,\ncada cop és més difícil i els caps tornen enfurismats. Els punts continuen sumant.",
-            36f, new Vector2(0.5f, 0.52f), new Vector2(1500f, 220f), Color.white);
+            tactil ? 40f : 36f, new Vector2(0.5f, 0.52f), new Vector2(1500f, 220f), Color.white);
         body.raycastTarget = false;
 
-        EndScreenUI.CreateButton(p, "Acabar aquí", new Vector2(0.38f, 0.28f), new Vector2(380f, 84f),
+        Vector2 mida = tactil ? new Vector2(430f, 130f) : new Vector2(380f, 84f);
+        EndScreenUI.CreateButton(p, "Acabar aquí", new Vector2(0.38f, 0.28f), mida,
             new Color(0.30f, 0.30f, 0.35f), () => Choose(false));
-        EndScreenUI.CreateButton(p, "Hores extres", new Vector2(0.62f, 0.28f), new Vector2(380f, 84f),
+        EndScreenUI.CreateButton(p, "Hores extres", new Vector2(0.62f, 0.28f), mida,
             new Color(0.55f, 0.25f, 0.6f), () => Choose(true));
+        if (GamepadInput.Mode == GamepadInput.ControlMode.Tactil) return; // es toquen els botons: no cal cap ajuda
         string helpLine = GamepadInput.UsingGamepad
             ? GamepadInput.South() + " per continuar  ·  " + GamepadInput.East() + " per acabar"
             : "Enter per continuar  ·  Esc per acabar";

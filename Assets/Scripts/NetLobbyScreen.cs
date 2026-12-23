@@ -38,12 +38,14 @@ public class NetLobbyScreen : MonoBehaviour
     private GameObject pendingSelect;     // el botó que es marcarà quan ja no hi hagi perill de clic doble
     private bool dirty;
     private bool fieldWasFocused;
+    private float fieldUntil;
     private float statusUntil;
     private float startLockUntil;
     private float nextListRefresh;
     private string connectingTo = "";
 
-    private TextMeshProUGUI statusText;
+    const float StatusY = 0.87f; // al mòbil, on surten els avisos
+    private TextMeshProUGUI statusText, titleText;
     // pàgines
     private RectTransform browserPage, createPage, ipPage, connectingPage, lobbyPage;
     // llista de sales
@@ -107,18 +109,20 @@ public class NetLobbyScreen : MonoBehaviour
         root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
         root.offsetMin = root.offsetMax = Vector2.zero;
         bg.GetComponent<Image>().color = Panel;
+        root = ZonaSegura.Dins(root);
+        bool tactil = Plataforma.Tactil; // al mòbil: botons de 110 píxels o més, i els camps de text a dalt (a sota hi surt el teclat)
 
-        TextMeshProUGUI title = Label(root, "JUGAR EN LÍNIA", 80f, new Vector2(0.5f, 0.9f), new Vector2(1600f, 110f), UIStyle.Gold, true);
+        TextMeshProUGUI title = titleText = Label(root, "JUGAR EN LÍNIA", tactil ? 64f : 80f, new Vector2(0.5f, tactil ? 0.95f : 0.9f), new Vector2(1600f, tactil ? 80f : 110f), UIStyle.Gold, true);
         UIStyle.Outline(title, 0.25f);
-        statusText = Label(root, "", 30f, new Vector2(0.5f, 0.815f), new Vector2(1500f, 56f), ErrorCol, true);
+        statusText = Label(root, "", 30f, new Vector2(0.5f, tactil ? StatusY : 0.815f), new Vector2(1500f, tactil ? 50f : 56f), ErrorCol, true);
 
         // ---------- LES SALES DE LA XARXA ----------
         browserPage = Page(root, "Sales");
-        Label(browserPage, "Sales a la teva xarxa (un jugador per ordinador, fins a 4):", 30f, new Vector2(0.5f, 0.74f), new Vector2(1500f, 50f), Soft, false);
+        Label(browserPage, "Sales a la teva xarxa (un jugador per " + (tactil ? "dispositiu" : "ordinador") + ", fins a 4):", 30f, new Vector2(0.5f, tactil ? 0.815f : 0.74f), new Vector2(1500f, tactil ? 40f : 50f), Soft, false);
         for (int i = 0; i < MaxRows; i++)
         {
             int captured = i;
-            Button b = EndScreenUI.CreateButton(browserPage, "Sala", new Vector2(0.5f, 0.655f - i * 0.08f), new Vector2(1000f, 70f), RowCol, () => JoinRow(captured));
+            Button b = EndScreenUI.CreateButton(browserPage, "Sala", new Vector2(0.5f, tactil ? 0.735f - i * 0.113f : 0.655f - i * 0.08f), new Vector2(1000f, tactil ? 110f : 70f), RowCol, () => JoinRow(captured));
             rowBtns[i] = b;
             rowLabels[i] = b.GetComponentInChildren<TextMeshProUGUI>();
             rowLabels[i].richText = true;
@@ -127,54 +131,57 @@ public class NetLobbyScreen : MonoBehaviour
             b.gameObject.SetActive(false);
         }
         emptyText = Label(browserPage, "", 30f, new Vector2(0.5f, 0.5f), new Vector2(1400f, 160f), new Color(1f, 1f, 1f, 0.7f), false);
-        createBtn = EndScreenUI.CreateButton(browserPage, "CREAR SALA", new Vector2(0.3f, 0.2f), new Vector2(420f, 86f), UIStyle.Green, ShowCreate);
-        byIpBtn = EndScreenUI.CreateButton(browserPage, "Per IP...", new Vector2(0.53f, 0.2f), new Vector2(280f, 72f), OnlineCol, ShowByIp);
-        backBtn = EndScreenUI.CreateButton(browserPage, "Tornar", new Vector2(0.72f, 0.2f), new Vector2(260f, 72f), BackCol, () => Close(true));
+        createBtn = EndScreenUI.CreateButton(browserPage, "CREAR SALA", new Vector2(0.3f, tactil ? 0.07f : 0.2f), new Vector2(420f, tactil ? 116f : 86f), UIStyle.Green, ShowCreate);
+        byIpBtn = EndScreenUI.CreateButton(browserPage, "Per IP...", new Vector2(0.53f, tactil ? 0.07f : 0.2f), new Vector2(280f, tactil ? 116f : 72f), OnlineCol, ShowByIp);
+        backBtn = EndScreenUI.CreateButton(browserPage, "Tornar", new Vector2(0.72f, tactil ? 0.07f : 0.2f), new Vector2(260f, tactil ? 116f : 72f), BackCol, () => Close(true));
         Label(browserPage, "Cal ser a la mateixa xarxa (o en una VPN com ZeroTier o Radmin). Si no surt cap sala, el tallafocs ha de deixar passar\n"
               + "els ports UDP " + NetGame.Port + " i " + NetGame.DiscoveryPort + "; també us podeu unir amb la IP de l'amfitrió.",
-              24f, new Vector2(0.5f, 0.085f), new Vector2(1700f, 80f), new Color(1f, 0.95f, 0.88f, 0.65f), false);
+              24f, new Vector2(0.5f, tactil ? 0.177f : 0.085f), new Vector2(1700f, tactil ? 70f : 80f), new Color(1f, 0.95f, 0.88f, 0.65f), false);
         LinkRows(0);
 
         // ---------- CREAR SALA ----------
         createPage = Page(root, "CrearSala");
-        Label(createPage, "Posa un nom a la sala (el veuran els altres):", 34f, new Vector2(0.5f, 0.62f), new Vector2(1400f, 60f), Soft, false);
-        nameField = BuildField(createPage, new Vector2(0.5f, 0.51f), new Vector2(720f, 86f), "Nom de la sala", RoomDiscovery.MaxNameLength, CreateRoom);
-        createOkBtn = EndScreenUI.CreateButton(createPage, "CREAR", new Vector2(0.41f, 0.36f), new Vector2(320f, 86f), UIStyle.Green, CreateRoom);
-        createCancelBtn = EndScreenUI.CreateButton(createPage, "Cancel·lar", new Vector2(0.59f, 0.36f), new Vector2(300f, 72f), BackCol, ShowBrowser);
+        Label(createPage, "Posa un nom a la sala (el veuran els altres):", 34f, new Vector2(0.5f, tactil ? 0.93f : 0.62f), new Vector2(1400f, 60f), Soft, false);
+        nameField = BuildField(createPage, new Vector2(0.5f, tactil ? 0.81f : 0.51f), new Vector2(tactil ? 1000f : 720f, tactil ? 112f : 86f), "Nom de la sala", RoomDiscovery.MaxNameLength, CreateRoom);
+        createOkBtn = EndScreenUI.CreateButton(createPage, "CREAR", new Vector2(0.41f, tactil ? 0.57f : 0.36f), new Vector2(320f, tactil ? 116f : 86f), UIStyle.Green, CreateRoom);
+        createCancelBtn = EndScreenUI.CreateButton(createPage, "Cancel·lar", new Vector2(0.59f, tactil ? 0.57f : 0.36f), new Vector2(300f, tactil ? 116f : 72f), BackCol, ShowBrowser);
         Link(createOkBtn, null, createCancelBtn, null, null);
         Link(createCancelBtn, createOkBtn, null, null, null);
 
         // ---------- PER IP ----------
         ipPage = Page(root, "PerIP");
-        Label(ipPage, "Escriu la IP de l'amfitrió (la veu a la seva sala):", 34f, new Vector2(0.5f, 0.62f), new Vector2(1400f, 60f), Soft, false);
-        ipField = BuildField(ipPage, new Vector2(0.5f, 0.51f), new Vector2(720f, 86f), "IP de l'amfitrió (p. ex. 192.168.1.20)", 64, Join);
-        joinBtn = EndScreenUI.CreateButton(ipPage, "UNIR-SE", new Vector2(0.41f, 0.36f), new Vector2(320f, 86f), OnlineCol, Join);
-        ipCancelBtn = EndScreenUI.CreateButton(ipPage, "Cancel·lar", new Vector2(0.59f, 0.36f), new Vector2(300f, 72f), BackCol, ShowBrowser);
+        Label(ipPage, "Escriu la IP de l'amfitrió (la veu a la seva sala):", 34f, new Vector2(0.5f, tactil ? 0.93f : 0.62f), new Vector2(1400f, 60f), Soft, false);
+        ipField = BuildField(ipPage, new Vector2(0.5f, tactil ? 0.81f : 0.51f), new Vector2(tactil ? 1000f : 720f, tactil ? 112f : 86f), "IP de l'amfitrió (p. ex. 192.168.1.20)", 64, Join);
+        // al mòbil, un teclat amb el punt a mà. A l'Android el numèric només deixa escriure un punt: el de les adreces web
+        if (tactil) ipField.keyboardType = Application.platform == RuntimePlatform.IPhonePlayer
+            ? TouchScreenKeyboardType.NumbersAndPunctuation : TouchScreenKeyboardType.URL;
+        joinBtn = EndScreenUI.CreateButton(ipPage, "UNIR-SE", new Vector2(0.41f, tactil ? 0.57f : 0.36f), new Vector2(320f, tactil ? 116f : 86f), OnlineCol, Join);
+        ipCancelBtn = EndScreenUI.CreateButton(ipPage, "Cancel·lar", new Vector2(0.59f, tactil ? 0.57f : 0.36f), new Vector2(300f, tactil ? 116f : 72f), BackCol, ShowBrowser);
         Link(joinBtn, null, ipCancelBtn, null, null);
         Link(ipCancelBtn, joinBtn, null, null, null);
 
         // ---------- CONNECTANT ----------
         connectingPage = Page(root, "Connectant");
         connectingText = Label(connectingPage, "", 40f, new Vector2(0.5f, 0.5f), new Vector2(1500f, 120f), Color.white, true);
-        cancelConnectBtn = EndScreenUI.CreateButton(connectingPage, "Cancel·lar", new Vector2(0.5f, 0.2f), new Vector2(300f, 72f), BackCol, Leave);
+        cancelConnectBtn = EndScreenUI.CreateButton(connectingPage, "Cancel·lar", new Vector2(0.5f, 0.2f), new Vector2(300f, tactil ? 116f : 72f), BackCol, Leave);
         Link(cancelConnectBtn, null, null, null, null);
 
         // ---------- A LA SALA ----------
         lobbyPage = Page(root, "Sala");
-        roomTitle = Label(lobbyPage, "", 50f, new Vector2(0.5f, 0.74f), new Vector2(1500f, 70f), UIStyle.Gold, true);
+        roomTitle = Label(lobbyPage, "", 50f, new Vector2(0.5f, tactil ? 0.78f : 0.74f), new Vector2(1500f, 70f), UIStyle.Gold, true);
         UIStyle.Outline(roomTitle, 0.2f);
         for (int i = 0; i < slotTexts.Length; i++)
         {
-            Vector2 at = new Vector2(0.5f, 0.645f - i * 0.07f);
+            Vector2 at = new Vector2(0.5f, tactil ? 0.67f - i * 0.095f : 0.645f - i * 0.07f);
             UIStyle.Panel(lobbyPage, "FonsJugador", at, at, new Vector2(-480f, -32f), new Vector2(480f, 32f));
             slotTexts[i] = Label(lobbyPage, "", 34f, at, new Vector2(920f, 60f), Color.white, false);
             slotTexts[i].richText = true;
         }
-        chefBtn = EndScreenUI.CreateButton(lobbyPage, "Canviar de xef", new Vector2(0.5f, 0.325f), new Vector2(380f, 72f), OnlineCol, PickChef);
-        startBtn = EndScreenUI.CreateButton(lobbyPage, "COMENÇAR", new Vector2(0.5f, 0.225f), new Vector2(420f, 86f), UIStyle.Green, StartGame);
-        waitText = Label(lobbyPage, "", 32f, new Vector2(0.5f, 0.225f), new Vector2(1400f, 60f), new Color(0.6f, 1f, 0.65f), true);
-        hostIpText = Label(lobbyPage, "", 24f, new Vector2(0.5f, 0.15f), new Vector2(1600f, 40f), new Color(1f, 0.95f, 0.88f, 0.7f), false);
-        leaveBtn = EndScreenUI.CreateButton(lobbyPage, "Sortir", new Vector2(0.5f, 0.075f), new Vector2(300f, 72f), BackCol, Leave);
+        chefBtn = EndScreenUI.CreateButton(lobbyPage, "Canviar de xef", new Vector2(0.5f, tactil ? 0.07f : 0.325f), new Vector2(380f, tactil ? 116f : 72f), OnlineCol, PickChef);
+        startBtn = EndScreenUI.CreateButton(lobbyPage, "COMENÇAR", tactil ? new Vector2(0.8f, 0.07f) : new Vector2(0.5f, 0.225f), new Vector2(420f, tactil ? 116f : 86f), UIStyle.Green, StartGame);
+        waitText = Label(lobbyPage, "", 32f, tactil ? new Vector2(0.8f, 0.07f) : new Vector2(0.5f, 0.225f), tactil ? new Vector2(600f, 110f) : new Vector2(1400f, 60f), new Color(0.6f, 1f, 0.65f), true);
+        hostIpText = Label(lobbyPage, "", 24f, new Vector2(0.5f, tactil ? 0.22f : 0.15f), new Vector2(1600f, 40f), new Color(1f, 0.95f, 0.88f, 0.7f), false);
+        leaveBtn = EndScreenUI.CreateButton(lobbyPage, "Sortir", tactil ? new Vector2(0.2f, 0.07f) : new Vector2(0.5f, 0.075f), new Vector2(300f, tactil ? 116f : 72f), BackCol, Leave);
         leaveLabel = leaveBtn.GetComponentInChildren<TextMeshProUGUI>();
 
         Refresh();
@@ -298,6 +305,14 @@ public class NetLobbyScreen : MonoBehaviour
             connectingPage.gameObject.SetActive(s == State.Connecting);
             lobbyPage.gameObject.SetActive(s == State.Hosting || s == State.Connected);
 
+            // al mòbil, quan s'escriu, el camp va on hi hauria el títol (el teclat tapa la meitat de sota)
+            if (Plataforma.Tactil)
+            {
+                bool camp = offline && offlinePage != OfflinePage.Browser;
+                titleText.gameObject.SetActive(!camp);
+                statusText.rectTransform.anchorMin = statusText.rectTransform.anchorMax = new Vector2(0.5f, camp ? 0.71f : StatusY);
+            }
+
             // només es busquen sales mentre es mira la llista
             if (offline && offlinePage == OfflinePage.Browser)
             {
@@ -321,7 +336,14 @@ public class NetLobbyScreen : MonoBehaviour
                     hostIpText.text = host ? HostIpLine() : "";
                     leaveLabel.text = host ? "Tancar la sala" : "Sortir";
                     startLockUntil = 0f;
-                    if (host)
+                    if (Plataforma.Tactil) // els botons en una fila
+                    {
+                        Link(leaveBtn, null, chefBtn, null, null);
+                        Link(chefBtn, leaveBtn, host ? startBtn : null, null, null);
+                        Link(startBtn, chefBtn, null, null, null);
+                        pendingSelect = host ? startBtn.gameObject : chefBtn.gameObject;
+                    }
+                    else if (host)
                     {
                         Link(chefBtn, null, null, null, startBtn);
                         Link(startBtn, null, null, chefBtn, leaveBtn);
@@ -452,7 +474,7 @@ public class NetLobbyScreen : MonoBehaviour
         catch (Exception e) { Debug.LogWarning("No s'ha pogut saber la IP local: " + e.Message); }
 
         string adv = RoomDiscovery.Advertising ? "" : "No s'ha pogut anunciar la sala a la xarxa.  ";
-        if (ips.Count == 0) return adv + "Per unir-se per IP: mira la teva IP a la configuració de xarxa (al mateix ordinador, localhost).";
+        if (ips.Count == 0) return adv + "Per unir-se per IP: mira la teva IP a la configuració de xarxa" + (Plataforma.Tactil ? "." : " (al mateix ordinador, localhost).");
         return adv + "Per unir-se per IP: <b><color=#FFCC4D>" + string.Join("   ·   ", ips) + "</color></b>";
     }
 
@@ -499,7 +521,10 @@ public class NetLobbyScreen : MonoBehaviour
         {
             bool esc = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
             bool east = GamepadInput.ActivePad != null && GamepadInput.ActivePad.buttonEast.wasPressedThisFrame;
-            if (esc && (fieldFocused || fieldWasFocused))
+            // al mòbil, el botó de tornar tanca el teclat; si el mateix toc arriba tard, no surt de la pàgina
+            if (fieldFocused) fieldUntil = Time.unscaledTime + 0.3f;
+            bool justClosed = Plataforma.Tactil && Time.unscaledTime < fieldUntil;
+            if (esc && (fieldFocused || fieldWasFocused || justClosed))
             {
                 // Esc dins d'un camp de text només en surt
                 if (ipField != null) ipField.DeactivateInputField();

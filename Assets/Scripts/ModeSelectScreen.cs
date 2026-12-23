@@ -61,6 +61,8 @@ public class ModeSelectScreen : MonoBehaviour
         root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
         root.offsetMin = root.offsetMax = Vector2.zero;
         bg.GetComponent<Image>().color = Panel;
+        root = ZonaSegura.Dins(root);
+        float alt = Plataforma.Tactil ? 116f : 72f; // l'alçada dels botons de sota
 
         TextMeshProUGUI title = EndScreenUI.CreateText(root, "Titol", "QUÈ SERVIM AVUI?", 80f, new Vector2(0.5f, 0.86f), new Vector2(1600f, 110f), UIStyle.Gold, true);
         UIStyle.Outline(title, 0.25f);
@@ -86,12 +88,12 @@ public class ModeSelectScreen : MonoBehaviour
             DailyChallenge.RecordLine(), () => { Close(false); if (menu != null) menu.PlayDaily(); });
         cards = new[] { (RectTransform)normal.transform, (RectTransform)rush.transform, (RectTransform)daily.transform };
 
-        Button back = EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.30f, 0.30f, 0.35f), () => Close(true));
+        Button back = EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, alt), new Color(0.30f, 0.30f, 0.35f), () => Close(true));
         // en línia: a baix a la dreta, sota el repte del dia
-        Button online = EndScreenUI.CreateButton(root, "JUGAR EN LÍNIA", new Vector2(0.8f, 0.1f), new Vector2(420f, 72f), new Color(0.18f, 0.36f, 0.58f),
+        Button online = EndScreenUI.CreateButton(root, "JUGAR EN LÍNIA", new Vector2(0.8f, 0.1f), new Vector2(420f, alt), new Color(0.18f, 0.36f, 0.58f),
             () => { Close(false); if (menu != null) menu.PlayOnline(); });
         // cooperatiu local: a baix a l'esquerra, sota El Servei
-        Button coop = EndScreenUI.CreateButton(root, "JUGAR COOPERATIU", new Vector2(0.2f, 0.1f), new Vector2(420f, 72f), new Color(0.55f, 0.32f, 0.15f),
+        Button coop = EndScreenUI.CreateButton(root, "JUGAR COOPERATIU", new Vector2(0.2f, 0.1f), new Vector2(420f, alt), new Color(0.55f, 0.32f, 0.15f),
             () => { Close(false); if (menu != null) menu.PlayLocalCoop(); });
         this.root = root;
         firstPage = new GameObject[] { normal.gameObject, rush.gameObject, back.gameObject, daily.gameObject, online.gameObject, coop.gameObject };
@@ -142,7 +144,7 @@ public class ModeSelectScreen : MonoBehaviour
             }
             buttons[i] = b;
         }
-        Button back = EndScreenUI.CreateButton(menusPage, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, 72f), new Color(0.30f, 0.30f, 0.35f), HideMenus);
+        Button back = EndScreenUI.CreateButton(menusPage, "Tornar", new Vector2(0.5f, 0.1f), new Vector2(300f, Plataforma.Tactil ? 116f : 72f), new Color(0.30f, 0.30f, 0.35f), HideMenus);
         for (int i = 0; i < buttons.Length; i++)
             Link(buttons[i], null, null, i > 0 ? buttons[i - 1] : null, i < buttons.Length - 1 ? buttons[i + 1] : back);
         Link(back, null, null, buttons[buttons.Length - 1], null);
@@ -172,7 +174,7 @@ public class ModeSelectScreen : MonoBehaviour
 
     Button Card(RectTransform root, Vector2 anchor, Color color, string sprite, string name, string desc, string record, UnityEngine.Events.UnityAction onClick)
     {
-        Button b = EndScreenUI.CreateButton(root, "", anchor, new Vector2(560f, 560f), color, onClick);
+        Button b = EndScreenUI.CreateButton(root, "", anchor, new Vector2(Plataforma.Tactil ? 530f : 560f, 560f), color, onClick);
         Transform t = b.transform;
 
         Sprite sp = Resources.Load<Sprite>(sprite);

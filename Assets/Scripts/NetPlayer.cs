@@ -377,8 +377,9 @@ public class NetNotice : MonoBehaviour
         g.interactable = false;
 
         Vector2 at = new Vector2(0.5f, 0.86f);
-        UIStyle.Panel(go.transform, "Fons", at, at, new Vector2(-420f, -42f), new Vector2(420f, 42f));
-        TextMeshProUGUI t = EndScreenUI.CreateText(go.transform, "Text", text, 40f, at, new Vector2(820f, 80f), color, true);
+        Transform zona = ZonaSegura.Dins(go.transform);
+        UIStyle.Panel(zona, "Fons", at, at, new Vector2(-420f, -42f), new Vector2(420f, 42f));
+        TextMeshProUGUI t = EndScreenUI.CreateText(zona, "Text", text, 40f, at, new Vector2(820f, 80f), color, true);
         t.raycastTarget = false;
 
         current = go.AddComponent<NetNotice>();

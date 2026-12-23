@@ -171,6 +171,8 @@ Al telèfon els controls surten a la pantalla, sempre dins de la zona segura:
 
 A **Opcions → Controls tàctils** (només al mòbil): apuntat automàtic (el xef apunta i dispara sol al client més proper), mida, transparència, controls per a esquerrans i vibració. Si connectes un comandament i el fas servir, els controls s'amaguen; tornen en tocar la pantalla.
 
+Tots els menús es fan servir amb el dit, i el botó d'enrere de l'Android torna a la pantalla anterior. Els plats es trien amb dos tocs: el primer els marca i el segon els tria. Al cooperatiu local, el J2 necessita un comandament Bluetooth.
+
 ### Opcions i accessibilitat
 
 A **Opcions** (menú principal) hi ha: volum general, música i efectes de so per separat, filtre de pel·lícula antiga, vibració del comandament, pantalla completa, dificultat i tutorial, i les pàgines de Controls, Accessibilitat i Crèdits.

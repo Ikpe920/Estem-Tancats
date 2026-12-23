@@ -87,17 +87,18 @@ public static class NetGameState
         waitBanner = new GameObject("EsperaAmfitrio", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
         Canvas cv = waitBanner.GetComponent<Canvas>();
         cv.renderMode = RenderMode.ScreenSpaceOverlay;
-        cv.sortingOrder = 500;
+        cv.sortingOrder = Plataforma.Tactil ? 85 : 500; // al mòbil, per sota dels controls: el botó de PAUSA (per sortir) s'ha de veure
         UnityEngine.UI.CanvasScaler sc = waitBanner.GetComponent<UnityEngine.UI.CanvasScaler>();
         sc.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
         sc.referenceResolution = new Vector2(1920f, 1080f);
+        if (Plataforma.Tactil) sc.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand;
         GameObject dim = new GameObject("Fosc", typeof(RectTransform), typeof(UnityEngine.UI.Image));
         dim.transform.SetParent(waitBanner.transform, false);
         RectTransform drt = (RectTransform)dim.transform;
         drt.anchorMin = Vector2.zero; drt.anchorMax = Vector2.one; drt.offsetMin = drt.offsetMax = Vector2.zero;
         dim.GetComponent<UnityEngine.UI.Image>().color = new Color(0f, 0f, 0f, 0.6f);
         GameObject tg = new GameObject("Text", typeof(RectTransform));
-        tg.transform.SetParent(waitBanner.transform, false);
+        tg.transform.SetParent(ZonaSegura.Dins(waitBanner.transform), false);
         TMPro.TextMeshProUGUI tx = tg.AddComponent<TMPro.TextMeshProUGUI>();
         tx.text = "HEU SOBREVISCUT!\n<size=60%>L'amfitrió està decidint si continueu en mode infinit...</size>";
         tx.fontSize = 64f;

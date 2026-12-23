@@ -70,6 +70,15 @@ public class WinCutscene : MonoBehaviour
         root.SetAsLastSibling();
         root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
         root.offsetMin = root.offsetMax = Vector2.zero;
+        if (Plataforma.Tactil)
+        {
+            // l'escena està pensada per a 1920x1080: s'engrandeix fins a omplir la pantalla i es retalla per dalt
+            // (si no, en una pantalla més ampla la porta del fons no queda on surten els personatges)
+            Rect vista = ((RectTransform)transform).rect;
+            root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0f);
+            root.sizeDelta = new Vector2(1920f, 1080f);
+            root.localScale = Vector3.one * Mathf.Max(1f, vista.width / 1920f, vista.height / 1080f);
+        }
         Image bg = r.GetComponent<Image>();
         bg.sprite = bgSprite;
         bg.raycastTarget = true; // que els botons de sota no rebin clics mentre dura
