@@ -234,6 +234,12 @@ Al menú principal, a dalt a la dreta, surt la versió i, a l'Android, el númer
 
 Per publicar una versió bona (v1.1...): *Actions → Publicar una versió → Run workflow*. Com repartir el joc i com pujar-lo a Google Play: [docs/PUBLICAR.md](docs/PUBLICAR.md). Política de privacitat: [docs/PRIVADESA.md](docs/PRIVADESA.md).
 
+### Windows, Linux i Mac automàtics
+
+Alhora que l'APK, GitHub genera també el joc per a ordinador (`.github/workflows/ordinador.yml`) i el penja a la release **ordinador**: <https://github.com/Ikpe920/Estem-Tancats/releases/tag/ordinador>. Fa servir els mateixos secrets de Unity, i també es pot llançar a mà a *Actions → Joc per a ordinador → Run workflow*. Si en falla un dels tres, no se'n penja cap.
+
+Cal descomprimir el fitxer sencer abans d'obrir el joc. El primer cop, el Windows i el Mac avisen que no en coneixen l'autor: al Windows, *Més informació → Executa igualment*; al Mac, *Configuració del Sistema → Privacitat i seguretat → Obrir igualment*.
+
 ## Estructura
 
 ```
