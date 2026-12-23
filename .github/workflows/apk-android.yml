@@ -1,6 +1,7 @@
 # Genera l'APK d'Android i el penja a la release "mobil" (sempre la mateixa pàgina, amb l'última versió).
 # Corre quan es fusiona alguna cosa a main que canviï el joc, o a mà: Actions > APK d'Android > Run workflow.
-# Els secrets que necessita són al README ("APK automàtic").
+# Els secrets que necessita són al README ("APK automàtic"). Com es genera i se signa: construir-android.yml.
+# Per a una versió bona (v1.1...), publicar-versio.yml.
 name: APK d'Android
 
 on:
@@ -11,6 +12,7 @@ on:
       - 'Packages/**'
       - 'ProjectSettings/**'
       - '.github/workflows/apk-android.yml'
+      - '.github/workflows/construir-android.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,84 +23,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  secrets:
-    name: Mirar els secrets
-    runs-on: ubuntu-latest
-    outputs:
-      hi-son: ${{ steps.mira.outputs.hi-son }}
-    steps:
-      - id: mira
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          falten=""
-          for s in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD ANDROID_KEYSTORE_BASE64; do
-            [ -n "${!s}" ] || falten="$falten $s"
-          done
-          if [ -n "$falten" ]; then
-            echo "::warning::No es genera l'APK. Falten aquests secrets:$falten"
-            echo "hi-son=no" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # la clau s'ha de poder obrir: si no, fallaria al cap de mitja hora
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/clau" \
-            && keytool -list -keystore "$RUNNER_TEMP/clau" -storepass android -alias androiddebugkey > /dev/null \
-            || { echo "::error::ANDROID_KEYSTORE_BASE64 no és una clau debug.keystore vàlida"; exit 1; }
-          echo "hi-son=si" >> "$GITHUB_OUTPUT"
-
   apk:
-    name: Generar l'APK
-    needs: secrets
-    if: needs.secrets.outputs.hi-son == 'si'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - name: Fer lloc al disc
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # la carpeta Library de Unity: el primer cop s'ha de fer tota; després va més de pressa
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: Library
-          key: Library-Android-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.sha }}
-          restore-keys: |
-            Library-Android-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
-
-      - uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          targetPlatform: Android
-          buildName: EstemTancats
-          androidExportType: androidPackage
-          # la versió és la del projecte: així aquest APK i els fets amb Unity s'instal·len l'un sobre l'altre
-          versioning: None
-          # la clau de proves de l'Android; la contrasenya i el nom són els de sèrie, no són cap secret
-          androidKeystoreName: proves.keystore
-          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          androidKeystorePass: android
-          androidKeyaliasName: androiddebugkey
-          androidKeyaliasPass: android
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: apk
-          path: build/Android/EstemTancats.apk
-          if-no-files-found: error
-          retention-days: 14
+    name: APK
+    uses: ./.github/workflows/construir-android.yml
+    secrets: inherit
+    with:
+      tipus: apk
 
   publicar:
     name: Penjar-lo a la release
     needs: apk
+    if: needs.apk.outputs.codi != '' # si falten secrets no hi ha APK
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -108,11 +43,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          CODI: ${{ needs.apk.outputs.codi }}
         run: |
           gh run download "$GITHUB_RUN_ID" --name apk --dir .
           {
             echo "Última versió de prova per a Android. S'actualitza sola."
             echo
+            echo "- Número (surt al menú del joc, entre parèntesis): $CODI"
             echo "- Commit: $GITHUB_SHA"
             echo "- Generat: $(TZ=Europe/Madrid date '+%d/%m/%Y %H:%M')"
           } > notes.md

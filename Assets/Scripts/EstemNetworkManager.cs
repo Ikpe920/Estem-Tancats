@@ -54,6 +54,7 @@ public class EstemNetworkManager : NetworkManager
     private string joinAddress = "";
     private bool raiseNextFrame;   // tornar a avisar el menú quan Mirror hagi acabat de tancar
     private bool timedOut;         // el client ha deixat de rebre res de l'amfitrió (no l'ha tancat ell)
+    private string avisVersio;     // l'amfitrió té una altra versió del joc: el que es dirà en tancar
     private bool menuAfterLoad;    // la connexió s'ha perdut mentre es carregava el joc: en acabar, al menú
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -90,6 +91,7 @@ public class EstemNetworkManager : NetworkManager
         kcp.Port = NetGame.Port;
         EstemNetworkManager m = go.AddComponent<EstemNetworkManager>();
         m.transport = kcp;
+        m.authenticator = go.AddComponent<VersioAuthenticator>(); // només s'hi entra amb la mateixa versió del joc
         m.playerPrefab = null;
         m.autoCreatePlayer = false;              // els jugadors els afegim a mà (OnClientSceneChanged)
         m.maxConnections = PlayerRef.MaxPlayers; // l'amfitrió també compta
@@ -119,6 +121,8 @@ public class EstemNetworkManager : NetworkManager
     public override void Update()
     {
         base.Update();
+        // (aquí i no quan arriba el missatge: Mirror encara n'està llegint)
+        if (avisVersio != null && !leaving && NetworkClient.active && !NetworkServer.active) NetworkClient.Disconnect();
         if (raiseNextFrame)
         {
             raiseNextFrame = false;
@@ -163,6 +167,7 @@ public class EstemNetworkManager : NetworkManager
         clientConnected = false;
         gotLobbyInfo = false;
         timedOut = false;
+        avisVersio = null;
         menuAfterLoad = false;
         NetGame.RunEnded = false;
         joinAddress = string.IsNullOrWhiteSpace(address) ? "localhost" : address.Trim();
@@ -311,6 +316,8 @@ public class EstemNetworkManager : NetworkManager
 
     public override void OnClientChangeScene(string newSceneName, SceneOperation sceneOperation, bool customHandling)
     {
+        // ens fa canviar d'escena sense haver dit la versió: és un joc d'abans d'haver-hi el número (com a OnLobbyInfo)
+        if (!NetworkServer.active && avisVersio == null && (NetworkClient.connection == null || !NetworkClient.connection.isAuthenticated)) AltraVersio(0);
         base.OnClientChangeScene(newSceneName, sceneOperation, customHandling);
         // el client que s'hi ha unit comença una partida neta (l'amfitrió ja ho ha fet a StartGame)
         if (newSceneName == SceneNames.Game) NetGame.RunEnded = false;
@@ -483,6 +490,12 @@ public class EstemNetworkManager : NetworkManager
         NetGame.RaiseLobbyChanged();
     }
 
+    // el client ha trobat l'amfitrió; encara falta comparar les versions (VersioAuthenticator)
+    public void ClientHaConnectat() { clientConnected = true; }
+
+    // l'amfitrió té una altra versió del joc: es tanca al proper Update i OnClientDisconnect ho explica
+    public void AltraVersio(int laSeva) { avisVersio = NetVersio.Avis(laSeva); }
+
     public override void OnClientConnect()
     {
         base.OnClientConnect(); // es posa "a punt" (sense jugador: encara som a la sala)
@@ -494,6 +507,12 @@ public class EstemNetworkManager : NetworkManager
     void OnLobbyInfo(LobbyInfoMessage msg)
     {
         if (NetworkServer.active) return; // l'amfitrió ja té les dades de veritat
+        // ens explica la sala sense haver dit la versió: és un joc d'abans d'haver-hi el número
+        if (NetworkClient.connection == null || !NetworkClient.connection.isAuthenticated)
+        {
+            if (avisVersio == null) AltraVersio(0);
+            return;
+        }
         gotLobbyInfo = true;
         LobbyPlayers = msg.players;
         GameStarted = msg.started;
@@ -513,8 +532,9 @@ public class EstemNetworkManager : NetworkManager
         if (leaving || NetworkServer.active) return;
 
         // no l'hem tancat nosaltres: s'explica al menú
-        if (!clientConnected) NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
-        else if (!gotLobbyInfo) NetGame.StatusMessage = "No s'ha pogut entrar a la partida (potser ja és plena o just s'acaba d'acabar)";
+        if (avisVersio != null) NetGame.StatusMessage = avisVersio;
+        else if (!clientConnected) NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
+        else if (!gotLobbyInfo) NetGame.StatusMessage = "No s'ha pogut entrar a la sala (potser és plena, s'ha acabat o és d'una altra versió del joc)";
         else if (timedOut) NetGame.StatusMessage = "S'ha perdut la connexió amb l'amfitrió";
         else NetGame.StatusMessage = "L'amfitrió ha tancat la partida";
         leaving = true;

@@ -1,0 +1,113 @@
+# Publica una versió bona del joc (v1.1, v1.2...) en una release pròpia, amb l'APK per als amics.
+# Si hi ha els secrets de la clau de Google Play, genera també l'AAB (queda a l'execució, a "Artifacts").
+# Només a mà: Actions > Publicar una versió > Run workflow. Com es fa tot: docs/PUBLICAR.md
+name: Publicar una versió
+
+on:
+  workflow_dispatch:
+    inputs:
+      versio:
+        description: "La versió nova, només números i punts (p. ex. 1.1)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-versio
+  cancel-in-progress: false
+
+jobs:
+  mirar:
+    name: Mirar la versió
+    runs-on: ubuntu-latest
+    outputs:
+      versio: ${{ steps.mira.outputs.versio }}
+      play: ${{ steps.mira.outputs.play }}
+    steps:
+      - id: mira
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSIO: ${{ inputs.versio }}
+          PLAY_CLAU: ${{ secrets.ANDROID_PLAY_KEYSTORE_BASE64 }}
+          PLAY_PASS: ${{ secrets.ANDROID_PLAY_KEYSTORE_PASS }}
+        run: |
+          n='(0|[1-9][0-9]{0,2})'
+          if ! [[ "$VERSIO" =~ ^$n\.$n(\.$n)?$ ]]; then
+            echo "::error::La versió ha de ser com 1.1 o 1.1.2: només números i punts, sense la v"
+            exit 1
+          fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Les versions només es publiquen des de la branca main"
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/v$VERSIO" > /dev/null 2>&1; then
+            echo "::error::La versió v$VERSIO ja existeix: tria un número més alt"
+            exit 1
+          fi
+          if [ -n "$PLAY_CLAU" ] && [ -n "$PLAY_PASS" ]; then
+            play=si
+          elif [ -z "$PLAY_CLAU$PLAY_PASS" ]; then
+            play=no
+            echo "::notice::Sense l'AAB de Google Play: no hi ha els secrets ANDROID_PLAY_KEYSTORE_BASE64 i ANDROID_PLAY_KEYSTORE_PASS"
+          else
+            echo "::error::Dels secrets de Google Play només n'hi ha un: calen ANDROID_PLAY_KEYSTORE_BASE64 i ANDROID_PLAY_KEYSTORE_PASS"
+            exit 1
+          fi
+          {
+            echo "versio=$VERSIO"
+            echo "play=$play"
+          } >> "$GITHUB_OUTPUT"
+
+  # signat amb la mateixa clau que l'APK de prova: s'instal·la a sobre sense perdre la partida
+  apk:
+    name: APK
+    needs: mirar
+    uses: ./.github/workflows/construir-android.yml
+    secrets: inherit
+    with:
+      tipus: apk
+      versio: ${{ needs.mirar.outputs.versio }}
+      obligatori: true
+
+  publicar:
+    name: Crear la release
+    needs: [mirar, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read # per baixar l'APK del pas anterior
+    steps:
+      - name: Baixar l'APK i crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSIO: ${{ needs.mirar.outputs.versio }}
+          CODI: ${{ needs.apk.outputs.codi }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name apk --dir .
+          {
+            echo "Estem Tancats per a Android (8.0 o més nou)."
+            echo
+            echo "Baixa **EstemTancats.apk** al mòbil i obre'l. Si ja tenies el joc, s'actualitza sense perdre la partida."
+            echo
+            echo "- Versió: v$VERSIO ($CODI)"
+            echo "- Commit: $GITHUB_SHA"
+          } > notes.md
+          # sempre el mateix nom de fitxer: així l'enllaç releases/latest/download/EstemTancats.apk serveix per sempre
+          gh release create "v$VERSIO" EstemTancats.apk --target "$GITHUB_SHA" --latest \
+            --title "Estem Tancats v$VERSIO" --notes-file notes.md
+
+  # després de l'APK, i no alhora: aprofita la carpeta Library i no fa servir la llicència de Unity dos cops
+  aab:
+    name: AAB (Google Play)
+    needs: [mirar, apk]
+    if: needs.mirar.outputs.play == 'si'
+    uses: ./.github/workflows/construir-android.yml
+    secrets: inherit
+    with:
+      tipus: aab
+      versio: ${{ needs.mirar.outputs.versio }}
+      obligatori: true
