@@ -213,6 +213,18 @@ El menú de pausa també permet canviar el filtre i la vibració i tornar a veur
 
 Per fer el build: *File → Build Profiles*. Les escenes ja estan a la llista en aquest ordre: MainMenu, Story, Game, GameOver i Win.
 
+### APK automàtic (Android)
+
+Cada cop que es fusiona a `main` un canvi del joc, GitHub genera l'APK (`.github/workflows/apk-android.yml`) i el penja a la release **mobil**: <https://github.com/Ikpe920/Estem-Tancats/releases/tag/mobil>. També es pot llançar a mà a *Actions → APK d'Android → Run workflow*.
+
+Necessita quatre secrets del repositori (*Settings → Secrets and variables → Actions*); si en falta algun, no genera res i ho avisa:
+
+| Secret | Què és |
+|---|---|
+| `UNITY_LICENSE` | Tot el text del fitxer `C:\ProgramData\Unity\Unity_lic.ulf` |
+| `UNITY_EMAIL` i `UNITY_PASSWORD` | El compte de Unity |
+| `ANDROID_KEYSTORE_BASE64` | La clau que signa l'APK, en base64: contrasenya `android` i àlies `androiddebugkey`. Si es canvia, cal desinstal·lar el joc del mòbil un cop. Un APK fet amb Unity en un ordinador té una altra clau i no s'instal·la a sobre |
+
 ## Estructura
 
 ```
