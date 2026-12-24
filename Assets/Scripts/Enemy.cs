@@ -58,6 +58,12 @@ public class Enemy : MonoBehaviour
     public bool canBeKnockedBack = true;
     [HideInInspector] public bool isBoss;   // el posa el WaveSpawner: els caps tenen més "suc" als impactes
     [HideInInspector] public bool externalMovement;
+    // les proves dels caps (BossProves):
+    [System.NonSerialized] public bool isDecoy;         // un doble del cap: ho sembla en tot, però no compta com a cap viu
+    [System.NonSerialized] public float harmlessUntil;  // fins llavors, tocar-lo no fa mal
+    public bool Invisible => spriteRenderer != null && !spriteRenderer.enabled; // un cap que ha desaparegut: ni fletxa
+    // rep cada cop ja calculat; si torna true, el cop es veu i se sent igual, però no treu vida
+    [System.NonSerialized] public System.Func<Enemy, int, bool> hitFilter;
     private Vector2 knockbackVelocity;
     private float knockbackUntil;
     private float frozenUntil;
@@ -409,7 +415,7 @@ public class Enemy : MonoBehaviour
 
     void AttackTell()
     {
-        if (isBoss || isShooter || dead || player == null) return;
+        if (isBoss || isShooter || dead || player == null || Time.time < harmlessUntil) return;
         if (tellIcon != null && tellIcon.enabled)
         {
             float left = tellUntil - Time.time;
@@ -495,7 +501,8 @@ public class Enemy : MonoBehaviour
             dealt *= 2;
             DamageKind.ShowWeak(this);
         }
-        health -= dealt;
+        bool absorbed = hitFilter != null && hitFilter(this, dealt);
+        if (!absorbed) health -= dealt;
         ForceHitFlash();
         if (health > 0) AudioManager.Play(crit ? "crit" : "hit"); // si mor, ja sona la mort
 
@@ -509,7 +516,7 @@ public class Enemy : MonoBehaviour
         // dibuix animat: s'aixafa amb el cop i rebota
         if (health > 0) Squash.Hit(gameObject, isBoss ? (crit ? 0.18f : 0.1f) : (crit ? 0.4f : 0.28f));
 
-        if (health <= 0)
+        if (health <= 0 && !dead)
         {
             dead = true;
             AudioManager.Play(isBoss ? "explosion" : "enemy_die");
@@ -561,6 +568,14 @@ public class Enemy : MonoBehaviour
         Destroy(gameObject);
     }
 
+    // fora el fred, el foc i el flaix que porti a sobre (un cap amb dobles no s'ha de poder reconèixer)
+    public void ClearStatus()
+    {
+        slowUntil = frozenUntil = hitFlashUntil = 0f;
+        EnemyBurn burn = GetComponent<EnemyBurn>();
+        if (burn != null) Destroy(burn);
+    }
+
     public void ForceHitFlash()
     {
         if (dead) return;
@@ -610,7 +625,7 @@ public class Enemy : MonoBehaviour
     void OnCollisionStay2D(Collision2D collision)
     {
         // primer les comprovacions barates: aquest mètode es crida a cada pas de física per cada contacte
-        if (dead || IsPuppet || Time.time < nextDamageTime) return;
+        if (dead || IsPuppet || Time.time < nextDamageTime || Time.time < harmlessUntil) return;
         PlayerHealth ph = PlayerOfBody(collision); // el jugador que ha tocat (en cooperatiu, pot ser qualsevol)
         if (ph != null && !ph.IsDown)
         {

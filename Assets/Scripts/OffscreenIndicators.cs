@@ -79,7 +79,7 @@ public class OffscreenIndicators : MonoBehaviour
                 foreach (Enemy e in Enemy.All)
                 {
                     if (used >= MaxArrows) break;
-                    if (e == null || e.isBoss != (pass == 0)) continue;
+                    if (e == null || e.isBoss != (pass == 0) || e.Invisible) continue;
 
                     Vector3 sp = cam.WorldToScreenPoint(e.transform.position);
                     if (sp.x >= 0f && sp.x <= screen.x && sp.y >= 0f && sp.y <= screen.y) continue; // es veu

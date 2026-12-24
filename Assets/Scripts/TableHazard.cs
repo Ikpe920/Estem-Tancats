@@ -37,7 +37,7 @@ public class TableHazard : MonoBehaviour
             }
 
             if (respawnAt[i] == 0f) respawnAt[i] = Time.time + 15f;
-            else if (Time.time >= respawnAt[i])
+            else if (Time.time >= respawnAt[i] && !HazardManager.Paused)
             {
                 // si hi ha algú just on ha de sortir, no l'encaixem dins la taula: ho tornem a provar d'aquí a un moment
                 if (!SpotFree(spots[i])) { respawnAt[i] = Time.time + 1f; continue; }
