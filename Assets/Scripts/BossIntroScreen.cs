@@ -53,14 +53,14 @@ public class BossIntroScreen : MonoBehaviour
     {
         switch (t)
         {
-            case BossType.Critic: return "Llança ventalls d'estrelles i et salta a sobre: surt del cercle de la NOTA FINAL";
-            case BossType.Borratxo: return "Carrega en línia recta i deixa cervesa que rellisca: ataca'l quan queda marejat";
-            case BossType.Cuiner: return "Llançaflames i paelles que esclaten: no et quedis davant seu";
-            case BossType.Pallas: return "Es teletransporta deixant bombes i fa ploure bitllets: mira on trepitges";
-            case BossType.Inspector: return "Espirals de paperassa i segells; a la 2a fase et tanca trossos de la sala";
-            case BossType.TvCritic: return "Surt dels focus, aparta't del flaix de la càmera i compte amb el públic";
-            case BossType.Sommelier: return "Ampolles que cauen on ets, vi que frena i taps de suro disparats";
-            case BossType.Gelater: return "Els gelats et frenen i els cercles et glacen: fes el dash per sortir-ne";
+            case BossType.Critic: return "LA CRÍTICA ESCRITA: trepitja tots els plats daurats abans que s'acabi el temps";
+            case BossType.Borratxo: return "Aparta't de l'última càrrega: si s'estavella a la paret, queda marejat";
+            case BossType.Cuiner: return "COMANDA!: recorda l'ordre de les rajoles i ves-hi abans que es cremi la resta";
+            case BossType.Pallas: return "Es fa passar per uns quants: al de debò li cauen monedes. No disparis als falsos!";
+            case BossType.Inspector: return "UN, DOS, TRES, PICA PARET!: quan cridi QUIETS!, no et moguis gens";
+            case BossType.TvCritic: return "REPOSICIÓ!: repeteix les proves dels altres caps, i més de pressa";
+            case BossType.Sommelier: return "NEGRE O BLANC?: corre a la franja del vi que demana, negre o blanc";
+            case BossType.Gelater: return "Planta ninots de neu que et tiren boles: trenca'ls tots abans que es fonguin";
             case BossType.Ghost: return "Quan es fa invisible costa tocar-lo: aparta't del seu crit i compte amb les còpies";
         }
         return "";

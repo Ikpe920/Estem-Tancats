@@ -24,6 +24,7 @@ public class WindHazard : MonoBehaviour
 
         while (true)
         {
+            while (HazardManager.Paused) yield return null; // una prova d'un cap: espera
             Vector2 dir = Directions[Random.Range(0, Directions.Length)];
 
             // 1. avís
@@ -41,6 +42,7 @@ public class WindHazard : MonoBehaviour
             {
                 t += Time.deltaTime;
                 float ramp = Mathf.Clamp01(t / 0.5f) * Mathf.Clamp01((gustTime - t) / 0.5f);
+                if (HazardManager.Paused) break; // la ràfega para de cop
                 Push(dir * force * ramp);
                 Streaks(dir, 0.08f); // prou ratlles sense omplir l'escena d'objectes
                 yield return null;

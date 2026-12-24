@@ -16,7 +16,8 @@ public class OrbitingOlives : MonoBehaviour
     public int count = 0;            // olives que giren
     public float radius = 1.6f;
     public float degreesPerSecond = 200f;
-    public int damage = 1;
+    public int damage = Damage1;
+    public const int Damage1 = 1;
 
     private readonly List<Transform> olives = new List<Transform>();
     private readonly Dictionary<Enemy, float> nextHit = new Dictionary<Enemy, float>();
@@ -85,8 +86,10 @@ public class OrbitingOlives : MonoBehaviour
 // ---------- ROMESCO ----------
 public class RomescoWave : MonoBehaviour
 {
-    public float radius = 2.5f;
-    public int damage = 2;
+    public float radius = Radius1;
+    public int damage = Damage1;
+    public const float Radius1 = 2.5f, RadiusStep = 0.6f; // el nivell 1, i el que suma cada nivell
+    public const int Damage1 = 2, DamageStep = 1;
 
     private PlayerHealth health;
     private int lastLives = -1;
@@ -193,6 +196,7 @@ public class PanelletsRing : MonoBehaviour
 public class KillBurst : MonoBehaviour
 {
     public float chance = 0.3f;
+    public static float Chance(int level) { return 0.3f + 0.15f * (level - 1); } // 30%, 45%, 60%, 75%
     public float radius = 1.4f;
 
     private PlayerShooting shooting;

@@ -73,27 +73,28 @@ public static class SetBonuses
         return null;
     }
 
+    // els números dels textos són els del codi de cada efecte (busca SetBonuses.Has(SetId.X)): si en canvies un, canvia l'altre
     public static readonly SetBonus[] All =
     {
-        new SetBonus(SetId.FrostBlast, "Calçots gelats", "Les explosions deixen una zona gelada", BoonType.Explosive, BoonType.SlowOnHit),
-        new SetBonus(SetId.Shockwave, "Traca", "Les explosions empenyen els clients", BoonType.Explosive, BoonType.MultiShot),
-        new SetBonus(SetId.FullFan, "Paella exprés", "Tots els projectils del ventall fan el dany complet", BoonType.FireRate, BoonType.MultiShot),
-        new SetBonus(SetId.DashRefund, "Dash picant", "Cremar un client amb el dash recarrega'l 0,4 s", BoonType.DashDamage, BoonType.DashCooldown),
-        new SetBonus(SetId.Carajillo, "Cigaló", "Un crític et deixa disparar de seguida", BoonType.Crit, BoonType.FireRate),
-        new SetBonus(SetId.CritBlast, "Calçotada crítica", "Les explosions crítiques són un 60% més grans", BoonType.Crit, BoonType.Explosive),
-        new SetBonus(SetId.Dart, "Bunyols exprés", "Els projectils travessen 1 client més", BoonType.ProjectileSpeed, BoonType.Pierce),
-        new SetBonus(SetId.Aftermeal, "Sobretaula", "En curar-te per clients, 4 s de tret un 40% més ràpid", BoonType.HealOnKills, BoonType.FireRate),
-        new SetBonus(SetId.BounceDamage, "Mandonguilles amb sípia", "Cada rebot fa el tret +1 de dany", BoonType.Ricochet, BoonType.Pierce),
-        new SetBonus(SetId.SpicyOlives, "Aperitiu picant", "Les olives fan el doble de mal", BoonType.Orbit, BoonType.DashDamage),
-        new SetBonus(SetId.Castanyada, "Castanyada", "El dash llença 4 panellets més", BoonType.DashRing, BoonType.DashCooldown),
-        new SetBonus(SetId.Revenge, "Salsa de revenja", "L'ona de romesco és el doble de gran", BoonType.HitWave, BoonType.Invulnerability),
-        new SetBonus(SetId.Revetlla, "Revetlla", "Els clients sempre esclaten en morir", BoonType.KillBurst, BoonType.Explosive),
-        new SetBonus(SetId.PicaPica, "Pica-pica", "Un ganivet més cap enrere a cada tret", BoonType.BackKnives, BoonType.MultiShot),
-        new SetBonus(SetId.SopaPedra, "Sopa de pedra", "Els tolls de sopa frenen els clients", BoonType.Soup, BoonType.Bombs),
-        new SetBonus(SetId.Brindis, "Brindis", "Les bombolles de cava fan el doble de mal", BoonType.Cava, BoonType.Crit),
-        new SetBonus(SetId.Barbacoa, "Barbacoa", "Les flames de l'escalivada fan el doble de mal", BoonType.Flame, BoonType.DashDamage),
-        new SetBonus(SetId.Berenar, "Berenar", "Els pastissos fan el doble de mal", BoonType.PieRain, BoonType.Tortilla),
-        new SetBonus(SetId.Embotits, "Embotits", "El fuet fa el doble de mal i empeny", BoonType.Whip, BoonType.BackKnives),
+        new SetBonus(SetId.FrostBlast, "Calçots gelats", "Les explosions deixen gel a terra 3 s: qui el trepitja va més a poc a poc", BoonType.Explosive, BoonType.SlowOnHit),
+        new SetBonus(SetId.Shockwave, "Traca", "Les explosions també empenyen els clients", BoonType.Explosive, BoonType.MultiShot),
+        new SetBonus(SetId.FullFan, "Paella exprés", "Els trets dels costats del ventall fan un 60% més de dany", BoonType.FireRate, BoonType.MultiShot),
+        new SetBonus(SetId.DashRefund, "Dash picant", "Per cada client que toques amb el dash, el recuperes 0,4 s abans", BoonType.DashDamage, BoonType.DashCooldown),
+        new SetBonus(SetId.Carajillo, "Cigaló", "Després d'un crític, el tret següent surt gairebé a l'instant", BoonType.Crit, BoonType.FireRate),
+        new SetBonus(SetId.CritBlast, "Calçotada crítica", "Si explota un tret crític, l'explosió és un 60% més gran", BoonType.Crit, BoonType.Explosive),
+        new SetBonus(SetId.Dart, "Bunyols exprés", "Cada tret travessa 1 client més", BoonType.ProjectileSpeed, BoonType.Pierce),
+        new SetBonus(SetId.Aftermeal, "Sobretaula", "Quan la Botifarra et cura, dispares un 40% més ràpid durant 4 s", BoonType.HealOnKills, BoonType.FireRate),
+        new SetBonus(SetId.BounceDamage, "Mandonguilles amb sípia", "Cada cop que un tret rebota, fa 1 més de dany", BoonType.Ricochet, BoonType.Pierce),
+        new SetBonus(SetId.SpicyOlives, "Aperitiu picant", "Les olives fan el doble de dany", BoonType.Orbit, BoonType.DashDamage),
+        new SetBonus(SetId.Castanyada, "Castanyada", "Cada dash llança 4 panellets més", BoonType.DashRing, BoonType.DashCooldown),
+        new SetBonus(SetId.Revenge, "Salsa de revenja", "L'ona del Romesco arriba el doble de lluny", BoonType.HitWave, BoonType.Invulnerability),
+        new SetBonus(SetId.Revetlla, "Revetlla", "Tots els clients que despatxes esclaten, no només alguns", BoonType.KillBurst, BoonType.Explosive),
+        new SetBonus(SetId.PicaPica, "Pica-pica", "Cada tret llança un ganivet més cap enrere", BoonType.BackKnives, BoonType.MultiShot),
+        new SetBonus(SetId.SopaPedra, "Sopa de pedra", "Els clients que trepitgen la sopa van a la meitat de velocitat", BoonType.Soup, BoonType.Bombs),
+        new SetBonus(SetId.Brindis, "Brindis", "Les bombolles del Cava fan el doble de dany", BoonType.Cava, BoonType.Crit),
+        new SetBonus(SetId.Barbacoa, "Barbacoa", "Les flames de l'Escalivada fan el doble de dany", BoonType.Flame, BoonType.DashDamage),
+        new SetBonus(SetId.Berenar, "Berenar", "Els pastissos fan el doble de dany", BoonType.PieRain, BoonType.Tortilla),
+        new SetBonus(SetId.Embotits, "Embotits", "El fuet fa el doble de dany i empeny els clients", BoonType.Whip, BoonType.BackKnives),
     };
 
     // cada jugador té els seus conjunts (cooperatiu local); sense dir de qui, són els del jugador 1

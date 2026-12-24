@@ -120,6 +120,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (Mirror) return; // en línia ho decideix l'amfitrió (arriba per NetPlayerSync)
         if (lives <= 0 || IsDown) return; // a terra ja no el toquen
+        if (Time.time < HazardManager.quietUntil) return; // QUIETS! (la Inspectora): només pot fer mal la multa
         if (GodMode) return;
         if (Time.time < nextDamageTime || Time.time < safeUntil) return; // encara és invulnerable
         if (Time.time < revivedUntil) return; // acaba de reviscolar

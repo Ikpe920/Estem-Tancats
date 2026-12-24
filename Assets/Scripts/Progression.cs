@@ -126,12 +126,30 @@ public static class Progression
             case Difficulty.Facil: return "+1 cor, clients més fluixos · ×0,75 propines";
             case Difficulty.Dificil: return "Més clients, més forts i més ràpids · ×1,5 propines";
         }
-        return "Com sempre";
+        return "Comença suau i es va complicant";
     }
 
     public static float EnemyHealthMul => Difficulty == Difficulty.Facil ? 0.75f : Difficulty == Difficulty.Dificil ? 1.35f : 1f;
     public static float EnemySpeedMul => Difficulty == Difficulty.Facil ? 0.9f : Difficulty == Difficulty.Dificil ? 1.12f : 1f;
     public static float EnemyCountMul => Difficulty == Difficulty.Dificil ? 1.25f : 1f;
+    // ---------- LA RAMPA: fàcil al principi, difícil al final ----------
+    // Les primeres onades són més suaus que els números de cada sala, i a mesura que avances s'hi acosten.
+    // Només per als clients: els caps no canvien. Compta l'onada de debò (de 40), no la durada de la partida: el repte del dia (15 onades) és la part fàcil.
+
+    const float RampClients = 30f; // onada on els clients ja van a plena força
+
+    // 1 = tota l'ajuda, 0 = cap. A DIFÍCIL, l'ajuda és la meitat
+    static float Help(float wave, float from, float to)
+    {
+        float left = 1f - Mathf.InverseLerp(from, to, wave);
+        return left * (Difficulty == Difficulty.Dificil ? 0.5f : 1f);
+    }
+
+    static float ClientHelp(int wave) { return Help(wave, 1f, RampClients); }
+
+    public static float ClientHealthRamp(int wave) { return 1f - 0.3f * ClientHelp(wave); }
+    public static float ClientSpeedRamp(int wave) { return 1f - 0.12f * ClientHelp(wave); }
+
     public static int ExtraHearts => Difficulty == Difficulty.Facil ? 1 : 0;
     public static float TipsMul => Difficulty == Difficulty.Facil ? 0.75f : Difficulty == Difficulty.Dificil ? 1.5f : 1f;
 

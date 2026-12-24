@@ -33,7 +33,8 @@ jobs:
   publicar:
     name: Penjar-lo a la release
     needs: apk
-    if: needs.apk.outputs.codi != '' # si falten secrets no hi ha APK
+    # si falten secrets no hi ha APK; i des d'una altra branca només es prova, no es publica
+    if: needs.apk.outputs.codi != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

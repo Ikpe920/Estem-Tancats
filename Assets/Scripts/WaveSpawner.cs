@@ -164,7 +164,7 @@ public class WaveSpawner : MonoBehaviour
     }
 
     // l'onada que compta per a la vida i la velocitat dels clients (als caps seguits, la del cap de debò)
-    int DifficultyWave => BossRush.Active ? currentWave * bossEveryNWaves : currentWave;
+    public int DifficultyWave => BossRush.Active ? currentWave * bossEveryNWaves : currentWave;
 
     IEnumerator WaveLoop()
     {
@@ -451,7 +451,7 @@ public class WaveSpawner : MonoBehaviour
     {
         foreach (Enemy e in EnemiesCopy())
         {
-            if (e == null || e == currentBoss || e.isBoss) continue;
+            if (e == null || e == currentBoss || (e.isBoss && !e.isDecoy)) continue;
             Destroy(e.gameObject);
         }
     }
@@ -575,6 +575,66 @@ public class WaveSpawner : MonoBehaviour
         return e;
     }
 
+    // un doble d'un cap (QUIN ÉS EL DE DEBÒ?): el mateix en tot, també el que se n'envia als convidats, però sense cervell.
+    // Qui el fa li posa el hitFilter: mai no es mor de debò (ni punts, ni experiència, ni baixes)
+    public Enemy SpawnDecoy(Enemy real, GameObject prefab, Vector2 pos, Vector3 scale)
+    {
+        if (real == null || prefab == null) return null;
+        GameObject go = Instantiate(prefab, pos, Quaternion.identity);
+        Enemy e = go.GetComponent<Enemy>();
+        if (e == null) { Destroy(go); return null; }
+        BossMelee melee = go.GetComponent<BossMelee>();
+        BossAttack attack = go.GetComponent<BossAttack>();
+        if (melee != null) melee.enabled = false;
+        if (attack != null) attack.enabled = false;
+
+        go.name = real.name;
+        e.isBoss = e.isDecoy = true;
+        e.externalMovement = true;
+        e.canBeKnockedBack = false;
+        e.NetKey = Codex.ClientKey(real);
+        e.weakness = real.weakness;
+        e.spriteFront = real.spriteFront;
+        e.spriteBack = real.spriteBack;
+        go.transform.localScale = scale;
+        SpriteRenderer sr = go.GetComponent<SpriteRenderer>(), rsr = real.GetComponent<SpriteRenderer>();
+        if (sr != null && rsr != null) { sr.sprite = rsr.sprite; sr.flipX = rsr.flipX; }
+        if (real.BaseTint != Color.white) e.SetTint(real.BaseTint);
+        e.NetApply(real.CurrentHealth, real.MaxHealth, false);
+        Rigidbody2D erb = go.GetComponent<Rigidbody2D>();
+        if (erb != null) erb.constraints = RigidbodyConstraints2D.FreezeAll;
+        return e;
+    }
+
+    // un ninot de neu del Gelater: quiet, no fa mal si el toques, i amb la vida d'uns quants clients d'aquesta onada
+    public Enemy SpawnNinot(Vector2 pos, Sprite sprite, float clients)
+    {
+        GameObject prefab = null;
+        if (enemyTypes != null)
+            foreach (EnemyType t in enemyTypes)
+            {
+                Enemy en = t.prefab != null ? t.prefab.GetComponent<Enemy>() : null;
+                if (en != null && !en.isShooter) { prefab = t.prefab; break; }
+            }
+        if (prefab == null) return null;
+        Enemy e = Instantiate(prefab, pos, Quaternion.identity).GetComponent<Enemy>();
+        e.name = "Ninot";
+        e.NetKey = "Ninot"; // no és cap client del Bestiari
+        e.OverrideStats(Mathf.RoundToInt(3f * clients), 0f); // 3: la vida d'un client normal
+        ApplyWaveDifficulty(e);
+        e.points = 5;
+        e.externalMovement = true;
+        e.canBeKnockedBack = false;
+        e.harmlessUntil = float.MaxValue;
+        e.spriteFront = e.spriteBack = sprite;
+        SpriteRenderer sr = e.GetComponent<SpriteRenderer>();
+        if (sr != null && sprite != null) sr.sprite = sprite;
+        e.transform.localScale = Vector3.one * 1.8f;
+        Rigidbody2D erb = e.GetComponent<Rigidbody2D>();
+        if (erb != null) erb.constraints = RigidbodyConstraints2D.FreezeAll;
+        return e;
+    }
+
     // el client que camina més ràpid (no tirador) de la llista: el VIP en fa servir l'aspecte
     public GameObject FastestWalkerPrefab()
     {
@@ -618,13 +678,14 @@ public class WaveSpawner : MonoBehaviour
         }
 
         healthMul *= Progression.EnemyHealthMul; // dificultat triada
+        healthMul *= Progression.ClientHealthRamp(DifficultyWave); // les primeres onades, més suaus
         // com més nivell de xef tens (més plats), més aguanten els clients: +7% de vida i una mica més ràpids per nivell
         int chefLevel = boonManager != null ? boonManager.ChefLevel : 0;
         // el mateix sostre suau per al nivell de xef: fins al nivell 12 un 7% per nivell, després cada cop menys
         healthMul *= 1f + 0.07f * Soft(chefLevel, 12f);
         speedBonus += 0.012f * Mathf.Min(chefLevel, 15);
         e.ApplyActDifficulty(healthMul, speedBonus);
-        e.speed *= Progression.EnemySpeedMul;
+        e.speed *= Progression.EnemySpeedMul * Progression.ClientSpeedRamp(DifficultyWave);
 
         // els tiradors disparen més sovint a les onades altes
         if (e.isShooter)
@@ -674,6 +735,11 @@ public class WaveSpawner : MonoBehaviour
         // ara els caps van sols (sense clients): són més durs
         if (e != null) e.OverrideStats(Mathf.RoundToInt(e.maxHealth * 1.4f), e.speed);
 
+        // els caps amb prova aguanten més i ataquen menys: la gràcia és jugar les proves (BossProves).
+        // Ni el Fantasma ni el menú Infernal en tenen: es queden com eren
+        if (e != null && info.type != BossType.Ghost && !(BossRush.Active && BossRush.Variant == BossRush.Menu.Infernal))
+            e.OverrideStats(Mathf.RoundToInt(e.maxHealth * ProvaXifres.VidaCap), e.speed);
+
         // caps seguits, menú del xef: tal com diu la descripció, els caps són més durs
         if (e != null && BossRush.Active && BossRush.Furious)
             e.OverrideStats(Mathf.RoundToInt(e.maxHealth * 1.3f), e.speed * 1.1f);
@@ -713,6 +779,7 @@ public class WaveSpawner : MonoBehaviour
         {
             brain.shotPrefab = info.projectilePrefab != null ? info.projectilePrefab : ShotPrefab();
             brain.spawner = this;
+            brain.bodyPrefab = info.prefab;
         }
         e.weakness = DamageKind.WeaknessOf(info.type);
     }
@@ -778,7 +845,7 @@ public class WaveSpawner : MonoBehaviour
 
     static bool AnyBossAlive()
     {
-        foreach (Enemy e in Enemy.All) if (e != null && e.isBoss && !e.IsDead) return true;
+        foreach (Enemy e in Enemy.All) if (e != null && e.isBoss && !e.isDecoy && !e.IsDead) return true;
         return false;
     }
 

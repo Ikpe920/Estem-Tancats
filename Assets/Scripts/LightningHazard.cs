@@ -16,6 +16,7 @@ public class LightningHazard : MonoBehaviour
 
         while (true)
         {
+            while (HazardManager.Paused) yield return null; // una prova d'un cap: espera
             StartCoroutine(Strike(PickTarget()));
 
             // a les últimes onades cauen més sovint

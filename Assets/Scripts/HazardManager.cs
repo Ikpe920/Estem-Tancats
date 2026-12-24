@@ -7,6 +7,16 @@ public class HazardManager : MonoBehaviour
     public static Vector2 ArenaSize = new Vector2(30f, 20f);
     public static Vector2 ArenaCenter = Vector2.zero;
 
+    // mentre un cap fa una prova, els perills de la sala esperen: no en comença cap de nou ni molesten els que
+    // ja hi són (cada perill mira 'Paused'). L'allarga el cap a cada fotograma; s'acaba sol
+    public static float pausedUntil;
+    public static bool Paused => Time.time < pausedUntil;
+    // i mentre crida QUIETS! res no fa mal a cap jugador, ni els cops que ja estaven avisats (PlayerHealth.TakeDamage)
+    public static float quietUntil;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPause() { pausedUntil = quietUntil = 0f; }
+
     private int applied = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]

@@ -62,6 +62,7 @@ public class BarrelRollHazard : MonoBehaviour
         yield return new WaitForSeconds(4f);
         while (true)
         {
+            while (HazardManager.Paused) yield return null; // una prova d'un cap: espera
             StartCoroutine(Roll());
             yield return new WaitForSeconds(RoomHazardUtil.Pace(6.5f, 3.8f));
         }
@@ -153,6 +154,7 @@ public class WineLeakHazard : MonoBehaviour
         yield return new WaitForSeconds(2f);
         while (true)
         {
+            while (HazardManager.Paused) yield return null; // una prova d'un cap: espera
             Vector2 p = Random.value < 0.4f ? RoomHazardUtil.PlayerPos + Random.insideUnitCircle * 2f : HazardFx.RandomPoint(2f);
             // el raig de vi cau d'una bóta del sostre: unes gotes i el toll
             for (int i = 0; i < 4; i++) { Fx.Ripple(p + Random.insideUnitCircle * 0.4f, 0.5f, new Color(0.65f, 0.12f, 0.28f)); yield return new WaitForSeconds(0.12f); }
@@ -170,6 +172,7 @@ public class IcicleHazard : MonoBehaviour
         yield return new WaitForSeconds(3f);
         while (true)
         {
+            while (HazardManager.Paused) yield return null; // una prova d'un cap: espera
             Vector2 p = Random.value < 0.6f ? RoomHazardUtil.PlayerPos : HazardFx.RandomPoint(2f);
             StartCoroutine(Fall(p));
             if (Random.value < 0.4f) StartCoroutine(Fall(HazardFx.RandomPoint(2f)));
@@ -253,6 +256,7 @@ public class ColdAirHazard : MonoBehaviour
             EnemyEffectTimers tm = EnemyEffectTimers.Of(ph.gameObject);
             float moved = Vector2.Distance(pt.position, tm.coldLast);
             tm.coldLast = pt.position;
+            if (HazardManager.Paused) { tm.coldStill = 0f; continue; } // una prova pot demanar quedar-se quiet
             tm.coldStill = moved < 0.01f ? tm.coldStill + Time.deltaTime : Mathf.Max(0f, tm.coldStill - Time.deltaTime * 3f);
             if (tm.coldStill > 1.2f && Random.value < Time.deltaTime * 3f) Fx.Snowflake((Vector2)pt.position + Random.insideUnitCircle * 0.6f + Vector2.up * 0.6f);
             if (tm.coldStill > 2.2f)
@@ -327,11 +331,12 @@ public class TomatoHazard : MonoBehaviour
         yield return new WaitForSeconds(5f);
         while (true)
         {
+            while (HazardManager.Paused) yield return null; // una prova d'un cap: espera
             Transform victim = RoomHazardUtil.PickPlayer(); // tota la tanda va cap al mateix jugador
             HazardFx.Popup(RoomHazardUtil.PosOf(victim) + Vector2.up * 2f, "BUUUU!", new Color(1f, 0.5f, 0.4f), 0.9f);
             AudioManager.Play("voice_1", 0.8f, 0.6f);
             int n = Random.Range(3, 6);
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < n && !HazardManager.Paused; i++)
             {
                 Vector2 to = RoomHazardUtil.PosOf(victim) + Random.insideUnitCircle * (i == 0 ? 0.3f : 3f);
                 StartCoroutine(Throw(to));
@@ -387,6 +392,7 @@ public class FallingLightHazard : MonoBehaviour
         yield return new WaitForSeconds(7f);
         while (true)
         {
+            while (HazardManager.Paused) yield return null; // una prova d'un cap: espera
             Vector2 p = Random.value < 0.5f ? RoomHazardUtil.PlayerPos : HazardFx.RandomPoint(2f);
             StartCoroutine(Drop(p));
             yield return new WaitForSeconds(RoomHazardUtil.Pace(7f, 4.5f));
