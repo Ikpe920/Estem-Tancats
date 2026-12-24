@@ -21,14 +21,19 @@ public class CameraFollow : MonoBehaviour
     public float coopMaxZoom = 1.45f;  // com a molt, la vista es fa aquestes vegades més gran per veure tothom
     public float coopMargin = 2.2f;    // marge (unitats) al voltant dels jugadors
     public float zoomSmooth = 3f;      // com de pressa s'obre i es tanca la vista
-    private float baseSize;            // la mida de la vista d'una partida sola
+    private float sceneSize;           // la mida de la vista de l'escena (la de l'ordinador)
+    private float baseSize;            // la d'una partida sola: al mòbil, més tancada (Plataforma.Vista)
 
     void Awake()
     {
         Instance = this;
         baseZ = transform.position.z;
         cam = GetComponent<Camera>();
-        if (cam != null) baseSize = cam.orthographicSize;
+        if (cam != null)
+        {
+            sceneSize = cam.orthographicSize;
+            cam.orthographicSize = baseSize = sceneSize * Plataforma.Vista;
+        }
     }
 
     void Start()
@@ -95,7 +100,8 @@ public class CameraFollow : MonoBehaviour
     // cooperatiu: obre la vista just el que cal perquè tots els jugadors drets hi càpiguen (amb marge)
     void UpdateZoom(bool coop)
     {
-        if (cam == null || !cam.orthographic || baseSize <= 0f) return;
+        if (cam == null || !cam.orthographic || sceneSize <= 0f) return;
+        baseSize = sceneSize * Plataforma.Vista; // es pot canviar a Opcions a mitja partida
         if (coop && PlayerHealth.IsDying) return; // durant la caiguda final la vista no canvia
         float want = baseSize;
         if (coop)
@@ -113,7 +119,7 @@ public class CameraFollow : MonoBehaviour
             {
                 float needH = (max.y - min.y) * 0.5f + coopMargin;
                 float needW = ((max.x - min.x) * 0.5f + coopMargin) / Mathf.Max(0.1f, cam.aspect);
-                want = Mathf.Clamp(Mathf.Max(needH, needW), baseSize, baseSize * coopMaxZoom);
+                want = Mathf.Clamp(Mathf.Max(needH, needW), baseSize, sceneSize * coopMaxZoom);
             }
         }
         else if (Mathf.Approximately(cam.orthographicSize, baseSize)) return; // una partida sola: no es toca res

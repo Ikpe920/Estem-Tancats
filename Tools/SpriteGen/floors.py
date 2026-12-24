@@ -182,23 +182,41 @@ def cambra():
 
 
 def plato():
-    """Plató de televisió: escaquer blanc i negre, cinta adhesiva per marcar i cables."""
+    """Plató de televisió: terra lluent de grans plaques lila fosc, amb filets daurats i marques de cinta."""
     r = random.Random(9)
-    im = Image.new('RGB', (N, N), (30, 30, 34))
+    im = Image.new('RGB', (N, N), (46, 38, 66))
     d = ImageDraw.Draw(im)
-    s = 32
+    s = 64
     for y in range(0, N, s):
         for x in range(0, N, s):
-            if ((x // s) + (y // s)) % 2 == 0:
-                d.rectangle([x, y, x + s - 1, y + s - 1], fill=(222, 218, 210))
-                d.line([x, y, x + s - 1, y], fill=(240, 236, 228))
-            else:
-                d.line([x, y, x + s - 1, y], fill=(48, 48, 54))
-    for (x, y) in ((40, 60), (180, 150), (110, 220)):  # creus de cinta groga
-        d.line([x - 8, y - 8, x + 8, y + 8], fill=(240, 200, 40), width=3)
-        d.line([x - 8, y + 8, x + 8, y - 8], fill=(240, 200, 40), width=3)
-    pts = [(0, 100), (60, 110), (120, 96), (190, 120), (256, 100)]  # un cable
-    d.line(pts, fill=(20, 20, 24), width=3)
+            clar = ((x // s) + (y // s)) % 2 == 0
+            base = jitter((92, 78, 118) if clar else (80, 67, 104), r, 2)
+            d.rectangle([x + 1, y + 1, x + s - 2, y + s - 2], fill=base)
+            up = tuple(v + 14 for v in base)
+            d.line([x + 1, y + 1, x + s - 2, y + 1], fill=up)
+            d.line([x + 1, y + 1, x + 1, y + s - 2], fill=up)
+            d.line([x + 1, y + s - 2, x + s - 2, y + s - 2], fill=tuple(v - 12 for v in base))
+            for k, w in ((14, 5), (23, 2)):  # el reflex dels focus: dues ratlles en diagonal, a tots igual
+                for t in range(w):
+                    d.line([x + k + t, y + 34, x + k + t + 24, y + 10], fill=tuple(v + 7 for v in base))
+    for y in range(0, N, s):  # botons daurats a les cantonades de les plaques
+        for x in range(0, N, s):
+            for dx in (0, N):
+                for dy in (0, N):
+                    cx, cy = x + dx, y + dy
+                    d.polygon([(cx - 5, cy), (cx, cy - 5), (cx + 5, cy), (cx, cy + 5)], fill=(150, 116, 62), outline=(58, 44, 52))
+                    d.point((cx - 1, cy - 2), fill=(206, 172, 104))
+    # una estrella encastada, com les dels passejos de la fama
+    import math
+    for (cx, cy) in ((96, 160), (224, 32)):
+        pts = []
+        for i in range(10):
+            a, rr = -math.pi / 2 + i * math.pi / 5, 19 if i % 2 == 0 else 8
+            pts.append((round(cx + math.cos(a) * rr), round(cy + math.sin(a) * rr)))
+        d.polygon(pts, fill=(132, 104, 84), outline=(60, 48, 70))
+    for (x, y) in ((32, 96), (160, 224)):  # marques de cinta: on s'ha de posar cadascú
+        for a, b in (((x - 8, y), (x + 8, y)), ((x, y), (x, y + 9))):
+            d.line([a, b], fill=(196, 176, 150), width=3)
     return im
 
 

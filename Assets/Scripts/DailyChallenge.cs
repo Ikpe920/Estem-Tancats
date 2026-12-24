@@ -9,7 +9,7 @@ using UnityEngine;
 // Superar-lo dona propines (només el primer cop de cada dia) i compta per a les medalles.
 public static class DailyChallenge
 {
-    public enum Rule { NomesRars, UnSolCor, ClientsRapids, TotEspecial, SenseDash, PaellaCalenta, FestaElit }
+    public enum Rule { NomesRars, UnSolCor, ClientsRapids, TotEspecial, SenseDash, FestaElit }
     public const int Waves = 15;
 
     public static bool Active;
@@ -30,7 +30,6 @@ public static class DailyChallenge
             case Rule.ClientsRapids: return "CLIENTS AMB PRESSA";
             case Rule.TotEspecial: return "TOT ÉS ESPECIAL";
             case Rule.SenseDash: return "SENSE DASH";
-            case Rule.PaellaCalenta: return "PAELLA CALENTA";
             case Rule.FestaElit: return "FESTA D'ELIT";
         }
         return "";
@@ -45,7 +44,6 @@ public static class DailyChallenge
             case Rule.ClientsRapids: return "Els clients van un 30% més ràpids";
             case Rule.TotEspecial: return "Cada onada té un esdeveniment";
             case Rule.SenseDash: return "No pots fer el dash";
-            case Rule.PaellaCalenta: return "La paella s'escalfa el doble de ràpid";
             case Rule.FestaElit: return "Molts més clients d'elit";
         }
         return "";
@@ -66,13 +64,11 @@ public static class DailyChallenge
         if (spawner != null) spawner.finalWave = Waves;
         PlayerHealth h = PlayerRef.Health;
         PlayerMovement m = PlayerRef.Movement;
-        PlayerShooting s = PlayerRef.Shooting;
         switch (Today)
         {
             case Rule.UnSolCor: if (h != null) h.SetMaxLives(1); break;
             case Rule.ClientsRapids: Enemy.speedMultiplier *= 1.3f; break;
             case Rule.SenseDash: if (m != null) m.dashCooldown = 99999f; break;
-            case Rule.PaellaCalenta: if (s != null) s.heatPerSecond *= 2f; break;
         }
     }
 

@@ -56,8 +56,8 @@ jobs:
           if gh release view mobil > /dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/mobil" -f sha="$GITHUB_SHA" -F force=true > /dev/null
             gh release upload mobil EstemTancats.apk --clobber
-            gh release edit mobil --notes-file notes.md
+            gh release edit mobil --prerelease=false --notes-file notes.md
           else
-            gh release create mobil EstemTancats.apk --target "$GITHUB_SHA" --prerelease \
+            gh release create mobil EstemTancats.apk --target "$GITHUB_SHA" --latest=false \
               --title "Android: última versió de prova" --notes-file notes.md
           fi

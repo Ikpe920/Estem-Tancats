@@ -65,6 +65,29 @@ public static class Plataforma
         set { Desa("mobil_escala80", value); }
     }
 
+    // ---------- LA VISTA ----------
+
+    // Al mòbil la pantalla és petita: la càmera s'acosta perquè els personatges es vegin més grans.
+    // 0 = com a l'ordinador, 1 = grans (per defecte), 2 = molt grans
+    static int midaPersonatges = -1; // encara no s'ha llegit
+    public static int MidaPersonatges
+    {
+        get
+        {
+            if (midaPersonatges < 0) midaPersonatges = Mathf.Clamp(PlayerPrefs.GetInt("mobil_personatges", 1), 0, 2);
+            return midaPersonatges;
+        }
+        set
+        {
+            midaPersonatges = Mathf.Clamp(value, 0, 2);
+            PlayerPrefs.SetInt("mobil_personatges", midaPersonatges);
+            PlayerPrefs.Save();
+        }
+    }
+
+    // quant de món es veu, comparat amb l'ordinador (0,76 = els personatges surten un 32% més grans)
+    public static float Vista => !Tactil || MidaPersonatges == 0 ? 1f : MidaPersonatges == 1 ? 0.76f : 0.66f;
+
     static void Desa(string clau, bool valor)
     {
         PlayerPrefs.SetInt(clau, valor ? 1 : 0);

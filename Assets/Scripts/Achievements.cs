@@ -54,7 +54,6 @@ public static class Achievements
         // ---- el xef ----
         new Medal("tier4", "Mestre de l'habilitat", "Porta l'habilitat del xef al nivell IV", 100),
         new Medal("abil100", "Cent cops d'habilitat", "Fes servir l'habilitat 100 vegades", 60),
-        new Medal("overheat", "Massa calent!", "Encalla la paella per primer cop", 10),
         new Medal("outfit", "De gala", "Compra un vestit", 30),
         new Medal("allchefs", "Brigada completa", "Desbloqueja tots els xefs", 150),
         // ---- secrets i esdeveniments ----

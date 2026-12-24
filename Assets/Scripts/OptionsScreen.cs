@@ -88,7 +88,7 @@ public class OptionsScreen : MonoBehaviour
     private GameObject mainPage, controlsPage, creditsPage, accessPage, touchPage, perfPage;
     private Button shakeButton, flashButton, bigTextButton, warnButton;
     private Button autoAimButton, sizeButton, alphaButton, leftyButton, phoneVibrationButton; // controls tàctils
-    private Button fpsButton, scaleButton, meterButton; // rendiment (mòbil)
+    private Button fpsButton, charSizeButton, scaleButton, meterButton; // rendiment (mòbil)
     private TextMeshProUGUI masterText, musicText, sfxText;
     private Button filmButton, vibrationButton, fullscreenButton, difficultyButton, tutorialButton, firstButton;
     const float AltTactil = 114f;  // l'alçada dels botons al mòbil
@@ -217,7 +217,7 @@ public class OptionsScreen : MonoBehaviour
         filmButton = ToggleRow(p, "Filtre de pel·lícula antiga", y, () => { FilmFilter.Enabled = !FilmFilter.Enabled; RefreshAll(); }); y -= dy;
         difficultyButton = ToggleRow(p, "Dificultat", y, NextDifficulty); y -= dy;
         tutorialButton = ToggleRow(p, "Tutorial", y, () => { TutorialHints.Done = !TutorialHints.Done; RefreshAll(); }); y -= dy;
-        SetText(ToggleRow(p, "Rendiment i bateria", y, () => Show(perfPage)), "Obrir");
+        SetText(ToggleRow(p, "Pantalla i rendiment", y, () => Show(perfPage)), "Obrir");
         columna = -1;
 
         Vector2 size = new Vector2(350f, AltTactil);
@@ -268,8 +268,9 @@ public class OptionsScreen : MonoBehaviour
 
     void BuildPerf(Transform p)
     {
-        Title(p, "RENDIMENT");
+        Title(p, "PANTALLA I RENDIMENT");
         float y = 0.74f, dy = 0.135f;
+        charSizeButton = ToggleRow(p, "Mida dels personatges", y, () => { Plataforma.MidaPersonatges = (Plataforma.MidaPersonatges + 1) % 3; RefreshAll(); }); y -= dy;
         fpsButton = ToggleRow(p, "Fotogrames per segon", y, () => { Plataforma.Fps30 = !Plataforma.Fps30; RefreshAll(); }); y -= dy;
         scaleButton = ToggleRow(p, "Resolució del joc", y, () => { Plataforma.Escala80 = !Plataforma.Escala80; RefreshAll(); }); y -= dy;
         meterButton = ToggleRow(p, "Mesurador a la pantalla", y, () => { MesuradorRendiment.Opcio = !MesuradorRendiment.Opcio; RefreshAll(); }); y -= dy;
@@ -359,6 +360,7 @@ public class OptionsScreen : MonoBehaviour
         SetText(alphaButton, ControlsTactils.OpcioTransparencia + "%");
         SetText(leftyButton, ControlsTactils.OpcioEsquerrans ? "Sí" : "No");
         SetText(phoneVibrationButton, GamepadInput.Vibration ? "Sí" : "No");
+        SetText(charSizeButton, Plataforma.MidaPersonatges == 0 ? "Normal (es veu més)" : Plataforma.MidaPersonatges == 1 ? "Grans" : "Molt grans");
         SetText(fpsButton, Plataforma.Fps30 ? "30 (menys bateria)" : "60 (més fluid)");
         SetText(scaleButton, Plataforma.Escala80 ? "80% (més ràpid)" : "100%");
         SetText(meterButton, MesuradorRendiment.Opcio ? "Sí" : "No");
