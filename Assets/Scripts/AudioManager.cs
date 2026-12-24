@@ -145,7 +145,8 @@ public class AudioManager : MonoBehaviour
         if (playing.Count >= MaxBusy && LowPriority.Contains(name)) return;
 
         lastPlayed[name] = now;
-        if (NetFx.Relaying) NetFx.Send(NetFxKind.Sound, Vector2.zero, default, volume, pitch, default, name);
+        // en línia, els altres senten la partida, però no els clics dels nostres menús
+        if (NetFx.Relaying && !name.StartsWith("ui_", System.StringComparison.Ordinal)) NetFx.Send(NetFxKind.Sound, Vector2.zero, default, volume, pitch, default, name);
 
         AudioSource s = voices[nextVoice];
         nextVoice = (nextVoice + 1) % voices.Length;
@@ -270,10 +271,33 @@ public class AudioManager : MonoBehaviour
 
     void Update()
     {
+        CallaSiNoEsMira();
+        // per si de cas: fora d'un fos, la font que no toca ha d'estar aturada
+        if (musicNow != null && fade == null)
+        {
+            AudioSource altra = musicNow == musicA ? musicB : musicA;
+            if (altra.isPlaying) altra.Stop();
+        }
+
         // amb el menú de pausa obert, la música baixa una mica
         if (musicNow == null || fade != null) return;
         float target = MusicVolume * GameSettings.MusicVolume * (MusicGain.TryGetValue(musicName ?? "", out float g) ? g : 1f);
         if (PauseMenu.IsOpen) target *= 0.4f;
         musicNow.volume = Mathf.MoveTowards(musicNow.volume, target, Time.unscaledDeltaTime);
+    }
+
+    // A l'ordinador, la finestra que no té el focus calla. En línia el joc continua corrent al fons, i amb dues
+    // finestres obertes se sentien alhora la música del menú d'una i la de la partida de l'altra.
+    private bool callat; // (només es fa servir a la build d'ordinador)
+
+    void CallaSiNoEsMira()
+    {
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        bool calla = !Application.isFocused;
+        if (calla == callat) return;
+        callat = calla;
+        foreach (AudioSource v in voices) v.mute = calla;
+        musicA.mute = musicB.mute = calla;
+#endif
     }
 }
