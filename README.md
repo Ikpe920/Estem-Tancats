@@ -3,7 +3,17 @@
 Joc d'acció 2D (*roguelite* d'onades) fet amb Unity. Ets el xef d'un restaurant que ja ha tancat, però els clients no marxen. Te'ls has de treure de sobre a cops de menjar, sala per sala, fins a la teulada.
 
 - **40 onades** repartides en **8 sales**: la Sala, la Barra, la Cuina, la Terrassa, la Teulada, el Celler, la Cambra frigorífica i el Plató.
-- **8 caps, un cada 5 onades** (un al final de cada sala): el Crític gastronòmic (5), el Borratxo de la barra (10), el Xef renegat (15), el Client VIP (20), la Inspectora (25), el Sommelier (30), el Gelater boig (35) i, al final, la Crítica de la tele (40). A les onades de cap només hi ha el cap. Cada cap té atacs propis, una **2a fase** a mitja vida i un **punt feble** (un tipus de mal que li fa el doble, que surt al cartell de presentació).
+- **8 caps, un cada 5 onades** (un al final de cada sala): el Crític gastronòmic (5), el Borratxo de la barra (10), el Xef renegat (15), el Client VIP (20), la Inspectora (25), el Sommelier (30), el Gelater boig (35) i, al final, la Crítica de la tele (40). A les onades de cap només hi ha el cap. Cada cap té atacs propis, una **prova** (vegeu més avall), una **2a fase** a mitja vida i un **punt feble** (un tipus de mal que li fa el doble, que surt al cartell de presentació).
+- **Les proves dels caps**: després de cada ronda d'atacs, cada cap fa jugar un minijoc. Superar-lo el deixa marejat uns 3 segons rebent ×2,5 de mal (és la manera ràpida de guanyar-lo, però a trets també cau); fallar-lo costa un cor per errada i 2 com a molt.
+  - Crític, **La crítica escrita**: trepitja els plats daurats abans que s'acabi el temps.
+  - Borratxo, **De cap a la paret**: aparta't de l'última càrrega perquè s'hi estavelli.
+  - Xef renegat, **Comanda!**: recorda l'ordre de les rajoles i ves-hi abans que cremi tota la resta.
+  - Client VIP, **Quin és el de debò?**: troba'l entre els dobles (li cauen monedes).
+  - Inspectora, **Un, dos, tres, pica paret!**: quan crida QUIETS!, no et moguis.
+  - Sommelier, **Negre o blanc?**: corre a la franja del vi que demana.
+  - Gelater, **Ninots de neu**: trenca'ls tots abans que es fonguin.
+  - Crítica de la tele, **Reposició!**: repeteix les dels altres, barrejades i un 15% més ràpides.
+  - El Fantasma i el menú Infernal (dos caps alhora) no en tenen.
 - **Un cap secret**: si en una partida trobes almenys 6 de les 8 **receptes perdudes** (una per sala: un pergamí que apareix 22 segons en alguna onada de la sala, com a molt tard a la 4a), després de l'onada 40 surt el **Fantasma del Restaurant**. Vèncer-lo desbloqueja el menú Fantasma del Menú degustació.
 - Cada cop que puges de nivell tries un **plat** (millora). Si en combines alguns, completes **conjunts** amb efectes especials.
 - Les **ratxes** (despatxar clients seguits, amb menys de 4 s entre l'un i l'altre i sense que et toquin) multipliquen els punts: +0,25 cada 5 clients, fins a ×3. El rècord es guarda.
@@ -263,7 +273,7 @@ Scripts principals:
 - `CoopLobbyScreen`, `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (la sala on s'uneix el J2, fer-lo sortir en començar la partida, i els cors, l'etiqueta i la recàrrega de l'habilitat del company). Els plats del J2 els porta un segon `BoonManager` (`BoonManager.CreateFor`).
 - `NetGame`, `EstemNetworkManager`, `NetPlayer` i `NetLobbyScreen`: el cooperatiu en línia (la porta d'entrada que fan servir els menús, el gestor de xarxa de Mirror, el xef de cada jugador a la xarxa i la sala d'espera).
 - `Enemy`: els clients. `EnemyVariants` en fa els clients especials.
-- `BossBrain`: el comportament de cada cap (atacs, 2a fase i punt feble), una classe per cap (`BossCriticBrain`, `BossDrunkBrain`...). `BossIntroScreen` és el cartell de presentació i `BossManager`, la barra de vida. Els scripts antics `BossMelee`, `BossCharger`, `BossSummoner`, `BossTeleporter` i `BossPhases` ja no es fan servir.
+- `BossBrain`: el comportament de cada cap (atacs, 2a fase i punt feble), una classe per cap (`BossCriticBrain`, `BossDrunkBrain`...). `BossProves` en té les proves (els seus números són a `ProvaXifres`). `BossIntroScreen` és el cartell de presentació i `BossManager`, la barra de vida. Els scripts antics `BossMelee`, `BossCharger`, `BossSummoner`, `BossTeleporter` i `BossPhases` ja no es fan servir.
 - `HazardManager` i `NewRoomHazards`: els perills de cada sala.
 - `ScoreManager` i `RunStats`: els punts, les ratxes i el rècord.
 - `AudioManager`: els efectes de so (`AudioManager.Play("nom")`) i la música de cada escena i cada acte. Els sons i la música es generen amb `Tools/AudioGen` (necessita `numpy`, i `ffmpeg` per a la música): `python3 cartoon_sfx.py ../../Assets/Resources/Audio/Sfx` i `python3 swing.py ../../Assets/Resources/Audio/Music` des d'aquella carpeta (més detalls al seu `README.md`).

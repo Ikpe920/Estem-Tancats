@@ -326,7 +326,8 @@ public class BossPuddle : MonoBehaviour
 }
 
 // ---------- EL QUE TENEN EN COMÚ TOTS ELS CAPS ----------
-public abstract class BossBrain : MonoBehaviour
+// (les proves de cada cap: BossProves.cs)
+public abstract partial class BossBrain : MonoBehaviour
 {
     public GameObject shotPrefab;
     public WaveSpawner spawner;
@@ -358,13 +359,19 @@ public abstract class BossBrain : MonoBehaviour
         enemy = GetComponent<Enemy>();
         rb = GetComponent<Rigidbody2D>();
         if (enemy != null) enemy.externalMovement = true;
+        escala = transform.localScale;
         fightStart = Time.time;
         nextTaunt = Time.time + 2.5f;
         Enemy.OnKilled += OnAnyKilled;
         StartCoroutine(Run());
     }
 
-    void OnDestroy() { Enemy.OnKilled -= OnAnyKilled; }
+    void OnDestroy()
+    {
+        Enemy.OnKilled -= OnAnyKilled;
+        NetejaProva(); // si se'n va a mitja prova (salt d'onada, sortir de l'escena), no en queda res
+        NetejaNinots(false);
+    }
 
     // el rècord de temps contra aquest cap (es veu al Bestiari)
     void OnAnyKilled(Enemy e)
@@ -381,7 +388,7 @@ public abstract class BossBrain : MonoBehaviour
                        record ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.95f, 0.85f), 2f);
         // si no queda cap altre cap viu, fora els seus trets i tolls (no et poden fer mal després de guanyar)
         bool otherBoss = false;
-        foreach (Enemy o in Enemy.All) if (o != null && o != e && o.isBoss && !o.IsDead) { otherBoss = true; break; }
+        foreach (Enemy o in Enemy.All) if (o != null && o != e && o.isBoss && !o.isDecoy && !o.IsDead) { otherBoss = true; break; }
         if (!otherBoss) ClearBattlefield();
         Achievements.OnBossKilled(e, Achievements.LastPlayerHit < fightStart);
         AudioManager.SetBossPhase2(false);
@@ -390,6 +397,8 @@ public abstract class BossBrain : MonoBehaviour
     // treu tots els trets dels enemics i els tolls dels caps (amb un "puf")
     public static void ClearBattlefield()
     {
+        NetejaProva();
+        NetejaNinots();
         int n = 0;
         foreach (EnemyProjectile ep in EnemyProjectile.ActiveCopy())
         {
@@ -403,9 +412,11 @@ public abstract class BossBrain : MonoBehaviour
 
     public static float BestTime(string clientKey) { return PlayerPrefs.GetFloat("boss_time_" + clientKey, 0f); }
 
-    IEnumerator Run()
+    // premiat: torna a començar marejat (li acaben de trencar tots els ninots)
+    IEnumerator Run(bool premiat = false)
     {
-        yield return new WaitForSeconds(1.2f); // un respir abans de començar
+        if (premiat) yield return StartCoroutine(Premi(ProvaXifres.MarejatNinots));
+        yield return new WaitForSeconds(premiat ? ProvaXifres.Respir : 1.2f); // un respir abans de començar
         while (true)
         {
             if (!Alive) { yield return null; continue; }
@@ -416,6 +427,8 @@ public abstract class BossBrain : MonoBehaviour
                 nextDesperate = Time.time + 9f;
                 yield return StartCoroutine(Desperate());
             }
+            // i, a cada ronda, la seva prova
+            if (Juga && Alive) yield return StartCoroutine(FesProva(Prova()));
             yield return null;
         }
     }
@@ -451,6 +464,7 @@ public abstract class BossBrain : MonoBehaviour
     void Update()
     {
         if (enemy == null || enemy.IsDead) return;
+        TickProves();
         if (Alive && Time.time >= nextTaunt && Taunts.Length > 0)
         {
             nextTaunt = Time.time + Random.Range(7f, 12f);
@@ -516,6 +530,7 @@ public abstract class BossBrain : MonoBehaviour
 
     protected IEnumerator Wait(float seconds)
     {
+        if (Juga && seconds >= 0.8f) seconds *= ProvaXifres.Pauses; // només les pauses de debò, no el ritme d'una ràfega
         float end = Time.time + seconds * (phase3 ? 0.6f : phase2 ? 0.75f : 1f);
         while (Time.time < end) yield return null;
     }
@@ -571,7 +586,7 @@ public abstract class BossBrain : MonoBehaviour
     // fa mal a un jugador (el dash ho esquiva; un jugador caigut no rep); torna si l'ha tocat
     public static bool HurtPlayer(PlayerHealth ph)
     {
-        if (ph == null || ph.IsDown) return false;
+        if (ph == null || ph.IsDown || Time.time < HazardManager.quietUntil) return false;
         PlayerMovement pm = ph.GetComponent<PlayerMovement>();
         if (pm != null && pm.DashInvulnerable) return false;
         ph.TakeDamage();
@@ -620,6 +635,7 @@ public abstract class BossBrain : MonoBehaviour
     public static bool HitPlayersInCone(Vector2 from, Vector2 dir, float range, float halfAngle, System.Action<PlayerHealth, PlayerMovement> act)
     {
         bool any = false;
+        if (Time.time < HazardManager.quietUntil) return false; // QUIETS!: res no toca ni empeny
         IReadOnlyList<PlayerHealth> all = PlayerRef.All;
         for (int i = 0; i < all.Count; i++)
         {
@@ -706,6 +722,8 @@ public abstract class BossBrain : MonoBehaviour
     {
         var list = new List<BossShotFx>();
         float baseA = Angle(aim);
+        // se'n treuen de dues en dues: si no, la del mig ja no aniria cap a tu
+        if (n > 3) n = Mathf.Max(3, n - 2 * Mathf.RoundToInt(n * (1f - Amount) * 0.5f));
         for (int i = 0; i < n; i++)
         {
             float a = n > 1 ? baseA + (i - (n - 1) / 2f) * spread : baseA;
@@ -718,6 +736,7 @@ public abstract class BossBrain : MonoBehaviour
     protected List<BossShotFx> Ring(Sprite sprite, int n, float speed, float offset = -1f, float scale = 0.7f, Color? tint = null)
     {
         var list = new List<BossShotFx>();
+        n = Fewer(n, 6);
         if (offset < 0f) offset = Random.Range(0f, 360f);
         for (int i = 0; i < n; i++)
         {
@@ -759,15 +778,17 @@ public abstract class BossBrain : MonoBehaviour
     // punts al voltant del jugador (un sempre a sota)
     protected List<Vector2> SpotsAroundPlayer(int n, float spread)
     {
+        n = Fewer(n, 2);
         var spots = new List<Vector2> { PlayerPos };
         for (int i = 1; i < n; i++) spots.Add(ClampArena(PlayerPos + Random.insideUnitCircle * spread, 1.5f));
         return spots;
     }
 
     // llança una cosa en paràbola (una ampolla, una paella...): ombra a terra i, en caure, 'onLand'
-    protected IEnumerator Lob(Sprite sprite, Vector2 to, float time, float radius, Color warn, System.Action<Vector2> onLand)
+    protected IEnumerator Lob(Sprite sprite, Vector2 to, float time, float radius, Color warn, System.Action<Vector2> onLand, Vector2? desDe = null)
     {
-        Vector2 from = Pos + Vector2.up * 0.8f;
+        Vector2 from = desDe ?? Pos + Vector2.up * 0.8f;
+        float arc = desDe.HasValue ? 0f : 3f; // si cau del sostre, recte
         GameObject go = new GameObject("Llançament");
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
@@ -780,7 +801,7 @@ public abstract class BossBrain : MonoBehaviour
         for (float t = 0f; t < time; t += Time.deltaTime)
         {
             float k = t / time;
-            Vector2 p = Vector2.Lerp(from, to, k) + Vector2.up * Mathf.Sin(k * Mathf.PI) * 3f;
+            Vector2 p = Vector2.Lerp(from, to, k) + Vector2.up * Mathf.Sin(k * Mathf.PI) * arc;
             go.transform.position = p;
             go.transform.Rotate(0f, 0f, spin * Time.deltaTime);
             if (shadow != null) shadow.color = new Color(warn.r, warn.g, warn.b, WarnA(Mathf.Lerp(0.1f, 0.45f, k)));
@@ -845,7 +866,7 @@ public abstract class BossBrain : MonoBehaviour
     }
 
     // la línia d'avís d'una càrrega (segueix el jugador fins que es fixa)
-    protected IEnumerator AimLine(float time, float length, float width, Color color, System.Action<Vector2> done)
+    protected IEnumerator AimLine(float time, float length, float width, Color color, System.Action<Vector2> done, float fixa = 0.75f)
     {
         hold = true;
         Vector2 dir = ToPlayer;
@@ -853,7 +874,7 @@ public abstract class BossBrain : MonoBehaviour
         Destroy(line.gameObject, time + 0.3f);
         for (float t = 0f; t < time; t += Time.deltaTime)
         {
-            if (t < time * 0.75f) dir = ToPlayer; // l'últim moment ja no et segueix
+            if (t < time * fixa) dir = ToPlayer; // l'últim moment ja no et segueix
             line.transform.rotation = Quaternion.Euler(0f, 0f, Angle(dir));
             line.transform.position = Pos + dir * (length * 0.5f);
             line.color = new Color(color.r, color.g, color.b, WarnA(Mathf.Lerp(0.15f, 0.55f, t / time)));
@@ -866,10 +887,10 @@ public abstract class BossBrain : MonoBehaviour
     }
 
     // el cap queda marejat una estona (i rep més mal)
-    protected IEnumerator Dizzy(float seconds, string text)
+    protected IEnumerator Dizzy(float seconds, string text, float malMul = 1.5f)
     {
         hold = true;
-        if (enemy != null) enemy.damageMultiplier = 1.5f;
+        if (enemy != null) enemy.damageMultiplier = malMul;
         Say(text, new Color(1f, 0.95f, 0.5f), seconds);
         for (float t = 0f; t < seconds; t += 0.25f)
         {
@@ -948,6 +969,8 @@ public class BossCriticBrain : BossBrain
         yield return Wait(1.6f);
         if (Random.value < 0.4f) FlipStrafe();
     }
+
+    protected override IEnumerator Prova() { return ProvaPlats(phase2, 1f); }
 }
 
 // =====================================================================
@@ -973,6 +996,7 @@ public class BossDrunkBrain : BossBrain
         int charges = phase2 ? 3 : 1;
         for (int i = 0; i < charges && Alive; i++)
         {
+            if (Juga && i == charges - 1) break; // l'última és la seva prova
             Say(i == 0 ? "HIC!" : "I UNA ALTRA!", Beer, 0.8f);
             Vector2 dir = Vector2.right;
             yield return StartCoroutine(AimLine(i == 0 ? 0.8f : 0.5f, 10f, 1.2f, new Color(1f, 0.6f, 0.2f), d => dir = d));
@@ -981,7 +1005,9 @@ public class BossDrunkBrain : BossBrain
             yield return StartCoroutine(Charge(dir, 17f, 0.65f, Spill));
             Fx.Dust(Pos);
         }
-        yield return StartCoroutine(Dizzy(phase2 ? 0.8f : 1.2f, "@#!?"));
+        // DE CAP A LA PARET: si no toca ningú, s'hi estavella
+        if (Juga && Alive) yield return StartCoroutine(FesProva(ProvaCarrega(phase2, 1f, Spill)));
+        if (!Juga) yield return StartCoroutine(Dizzy(phase2 ? 0.8f : 1.2f, "@#!?"));
         if (!Alive) yield break;
 
         // ampolles de cervesa: cauen on ets i esclaten
@@ -1080,12 +1106,13 @@ public class BossChefBrain : BossBrain
             {
                 nextHelpers = Time.time + 14f;
                 Say("AJUDANTS!", new Color(1f, 0.8f, 0.4f));
-                spawner.SpawnMinions(Pos, 3);
+                spawner.SpawnMinions(Pos, Fewer(3, 1));
                 yield return Wait(0.8f);
             }
             var ring = new List<Vector2>();
             float off = Random.Range(0f, 360f);
-            for (int i = 0; i < 8; i++) ring.Add(ClampArena(Pos + Dir(off + i * 45f) * 3.2f, 1.5f));
+            int flames = Fewer(8, 4);
+            for (int i = 0; i < flames; i++) ring.Add(ClampArena(Pos + Dir(off + i * 360f / flames) * 3.2f, 1.5f));
             ring.Add(PlayerPos);
             yield return StartCoroutine(Telegraph(ring, 1.3f, new Color(1f, 0.35f, 0.1f), 1f, p =>
             {
@@ -1096,6 +1123,8 @@ public class BossChefBrain : BossBrain
         }
         yield return Wait(1.2f);
     }
+
+    protected override IEnumerator Prova() { return ProvaComanda(phase2, 1f); }
 }
 
 // =====================================================================
@@ -1178,16 +1207,18 @@ public class BossVipBrain : BossBrain
             yield return StartCoroutine(Teleport());
             Say("TOT PAGAT!", Money);
             float a = Random.Range(0f, 360f);
-            for (int i = 0; i < 14 && Alive; i++)
+            for (int i = 0, papers = Fewer(14, 6); i < papers && Alive; i++)
             {
                 a += 33f;
                 foreach (BossShotFx f in new[] { Shoot(bill, Dir(a), 5f, 0.75f), Shoot(bill, Dir(a + 180f), 5f, 0.75f) })
                     if (f != null) f.spin = 250f;
-                yield return new WaitForSeconds(0.1f);
+                yield return new WaitForSeconds(0.1f / Amount);
             }
         }
         yield return Wait(1.4f);
     }
+
+    protected override IEnumerator Prova() { return ProvaDobles(phase2, 1f); }
 }
 
 // =====================================================================
@@ -1212,7 +1243,7 @@ public class BossInspectorBrain : BossBrain
         hold = true;
         float a = Random.Range(0f, 360f);
         int arms = phase2 ? 3 : 2;
-        for (float t = 0f; t < 2.2f && Alive; t += 0.13f)
+        for (float t = 0f; t < 2.2f && Alive; t += 0.13f / Amount)
         {
             a += 19f;
             for (int k = 0; k < arms; k++)
@@ -1220,7 +1251,7 @@ public class BossInspectorBrain : BossBrain
                 BossShotFx f = Shoot(paper, Dir(a + k * 360f / arms), 5f, 0.7f);
                 if (f != null) f.spin = 300f;
             }
-            yield return new WaitForSeconds(0.13f);
+            yield return new WaitForSeconds(0.13f / Amount);
         }
         hold = false;
         yield return Wait(0.7f);
@@ -1283,6 +1314,8 @@ public class BossInspectorBrain : BossBrain
         yield return Wait(1.2f);
         if (Random.value < 0.5f) FlipStrafe();
     }
+
+    protected override IEnumerator Prova() { return ProvaPicaParet(phase2, 1f); }
 }
 
 // =====================================================================
@@ -1344,6 +1377,8 @@ public class BossSommelierBrain : BossBrain
         }
         yield return Wait(1.2f);
     }
+
+    protected override IEnumerator Prova() { return ProvaVins(phase2, 1f); }
 }
 
 // =====================================================================
@@ -1388,7 +1423,7 @@ public class BossGelaterBrain : BossBrain
         {
             hold = true;
             float a = Random.Range(0f, 360f);
-            for (float t = 0f; t < 2f && Alive; t += 0.12f)
+            for (float t = 0f; t < 2f && Alive; t += 0.12f / Amount)
             {
                 a += 27f;
                 for (int k = 0; k < 2; k++)
@@ -1397,7 +1432,7 @@ public class BossGelaterBrain : BossBrain
                     if (f != null) { f.trail = "neu"; f.slowOnHit = 0.3f; }
                 }
                 if (Random.value < 0.5f) Fx.Snowflake(PlayerPos + Random.insideUnitCircle * 4f + Vector2.up * 3f);
-                yield return new WaitForSeconds(0.12f);
+                yield return new WaitForSeconds(0.12f / Amount);
             }
             hold = false;
             foreach (BossShotFx f in Fan(ball, ToPlayer, 3, 30f, 4.5f, 0.95f))
@@ -1407,6 +1442,9 @@ public class BossGelaterBrain : BossBrain
         }
         yield return Wait(1.2f);
     }
+
+    // mentre en quedi algun de dret no en planta més (i ell segueix lluitant)
+    protected override IEnumerator Prova() { return HiHaNinots ? null : ProvaNinots(phase2, 1f, 15f); }
 }
 
 // =====================================================================
@@ -1461,13 +1499,13 @@ public class BossTvBrain : BossBrain
         yield return Wait(0.6f);
 
         // APLAUDIMENTS: el públic baixa a la pista
-        if (Alive && Time.time >= nextApplause && spawner != null)
+        if (Alive && Time.time >= nextApplause && spawner != null && !HiHaNinots) // el públic no s'ajunta amb els ninots
         {
             nextApplause = Time.time + (phase2 ? 10f : 14f);
             Say("APLAUDIMENTS!", new Color(1f, 0.8f, 0.3f), 1.4f);
             AudioManager.Play("wave_clear", 0.8f, 1.1f);
             Squash.Kick(gameObject, -0.15f, 0.2f);
-            spawner.SpawnMinions(Pos, phase2 ? 4 : 3);
+            spawner.SpawnMinions(Pos, Fewer(phase2 ? 4 : 3, 1));
         }
 
         // a la segona fase: un focus que et persegueix
@@ -1496,6 +1534,35 @@ public class BossTvBrain : BossBrain
         yield return Wait(1f);
         if (Random.value < 0.35f) FlipStrafe();
     }
+
+    // REPOSICIÓ!: l'examen final. Repeteix les proves dels altres caps, barrejades i sense repetir-ne cap
+    static readonly string[] Reposicions = { "EL CRÍTIC", "EL BORRATXO", "EL XEF RENEGAT", "EL CLIENT VIP", "LA INSPECTORA", "EL SOMMELIER", "EL GELATER" };
+    readonly List<int> bossa = new List<int>();
+
+    protected override IEnumerator Prova() { return HiHaNinots ? null : Reposicio(); } // primer, que s'acabin els ninots
+
+    IEnumerator Reposicio()
+    {
+        if (bossa.Count == 0) for (int i = 0; i < Reposicions.Length; i++) bossa.Add(i);
+        int k = Random.Range(0, bossa.Count), quina = bossa[k];
+        bossa.RemoveAt(k);
+        hold = true;
+        Crida("REPOSICIÓ: " + Reposicions[quina] + "!", new Color(1f, 0.6f, 0.8f), 1.3f);
+        AudioManager.Play("wave_clear", 0.8f, 1.2f);
+        yield return new WaitForSeconds(1.2f);
+        hold = false;
+        const float F = ProvaXifres.Tele;
+        switch (quina)
+        {
+            case 0: yield return StartCoroutine(ProvaPlats(phase2, F)); break;
+            case 1: yield return StartCoroutine(ProvaCarrega(phase2, F, null)); break;
+            case 2: yield return StartCoroutine(ProvaComanda(phase2, F)); break;
+            case 3: yield return StartCoroutine(ProvaDobles(phase2, F)); break;
+            case 4: yield return StartCoroutine(ProvaPicaParet(phase2, F)); break;
+            case 5: yield return StartCoroutine(ProvaVins(phase2, F)); break;
+            case 6: yield return StartCoroutine(ProvaNinots(phase2, F, 12f)); break;
+        }
+    }
 }
 
 // =====================================================================
@@ -1516,6 +1583,7 @@ public class BossGhostBrain : BossBrain
     protected override string[] Taunts => new[] { "Buuuu!", "Aquí no tanca ningú...", "El servei no s'acaba mai!", "Fa cent anys que espero!", "Qui ha tocat la meva recepta?" };
 
     static readonly Color Ecto = new Color(0.6f, 1f, 0.85f);
+    protected override bool TeProva => false; // el cap secret es queda com era
 
     protected override void Start()
     {

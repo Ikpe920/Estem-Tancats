@@ -229,6 +229,40 @@ def paper():
     return [p, lines, stamp]
 
 
+def ninot_neu():
+    """El ninot de neu del Gelater: dues boles, barret de cuiner, nas de pastanaga i un cucurutxo a la mà."""
+    arms = Part((120, 78, 48), None)
+    arms.tube([(17, 39), (9, 38), (8, 30)], 1.0).tube([(47, 39), (55, 38), (55, 31)], 1.0)
+    gloves = Part((250, 248, 242), (205, 200, 190))
+    gloves.ellipse(8, 28, 3.6, 3.4).ellipse(55, 29, 3.6, 3.4)
+    cone = Part((220, 160, 80), (180, 120, 50))
+    for i in range(8):
+        cone.rect(52.5 + i * 0.35, 20 + i, 57.5 - i * 0.35, 20 + i)
+    scoop = Part((250, 150, 175), (215, 105, 140), hi=WHITE).ellipse(55, 17, 4.4, 4)
+    body = Part((236, 246, 252), (176, 208, 230), hi=WHITE).ellipse(32, 48, 18, 13.5)
+    head = Part((236, 246, 252), (176, 208, 230), hi=WHITE).ellipse(32, 28, 13, 11.5)
+    buttons = Part((40, 34, 40), None, outline=False).ellipse(32, 47, 1.6, 1.6).ellipse(32, 53, 1.6, 1.6)
+    scarf = Part((214, 50, 58), (160, 32, 44)).ellipse(32, 38.5, 12, 3)
+    scarf.rect(37, 39, 42, 49)
+    # ulls de tros de pastis, enfadats
+    eyes = Part(WHITE, None).ellipse(27, 25.5, 3.2, 4.2).ellipse(37, 25.5, 3.2, 4.2)
+    pupils = Part(INK, None, outline=False).ellipse(28, 26.5, 1.7, 2.6).ellipse(36, 26.5, 1.7, 2.6)
+    brows = Part(INK, None, outline=False)
+    for d in (0, 1):
+        brows.line(22, 19 + d, 29, 22 + d).line(42, 19 + d, 35, 22 + d)
+    nose = Part((245, 140, 40), (205, 100, 20))
+    for i in range(9):
+        nose.rect(31 + i, 29.5 + i * 0.25, 31 + i, 32.5 - i * 0.12)
+    mouth = Part(INK, None, outline=False)
+    for (x, y) in ((25, 34), (27, 35), (29, 36), (32, 36), (35, 36), (37, 35)):
+        mouth.rect(x, y, x + 0.4, y)
+    puff = Part((252, 252, 250), (212, 214, 222))
+    puff.ellipse(24, 9.5, 6, 5.5).ellipse(40, 9.5, 6, 5.5).ellipse(32, 7.5, 8, 6)
+    puff.rect(23, 10, 41, 15)
+    band = Part((252, 252, 250), (212, 214, 222)).rect(22, 14, 42, 18)
+    return [arms, body, gloves, cone, scoop, scarf, head, buttons, nose, mouth, eyes, pupils, brows, puff, band]
+
+
 ITEMS = {
     'Resources/BossShots/Star': star,
     'Resources/BossShots/Bill': bill,
@@ -237,6 +271,7 @@ ITEMS = {
     'Resources/BossShots/Cork': cork,
     'Resources/BossShots/IceBall': iceball,
     'Resources/BossShots/Paper': paper,
+    'Resources/BossShots/NinotNeu': ninot_neu,
     'Resources/Projectiles/Pizza': pizza,
     'Resources/Projectiles/Bolso': handbag,
     'Sprites/Projectiles/Banana': banana,

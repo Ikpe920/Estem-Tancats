@@ -28,7 +28,7 @@ public class PropsHazard : MonoBehaviour
         while (true)
         {
             yield return new WaitForSeconds(10f);
-            if (transform.childCount < maxProps) TrySpawn();
+            if (transform.childCount < maxProps && !HazardManager.Paused) TrySpawn();
         }
     }
 

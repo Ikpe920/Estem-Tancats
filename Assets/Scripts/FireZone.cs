@@ -68,6 +68,7 @@ public class FireZone : MonoBehaviour
         float burnAge = age - warningTime;
         float flicker = 0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 6f, transform.position.x);
         float fade = Mathf.Clamp01((burnTime - burnAge) / 1f); // l'últim segon s'apaga
+        if (HazardManager.Paused) fade *= 0.25f; // una prova d'un cap: només queden brases, que no cremen
         sr.color = new Color(1f, 0.5f * flicker, 0.1f, 0.6f * fade);
         Fx.Flames(transform.position, Radius, fade);          // flames, brases i fum
         if (Random.value < 0.5f * fade) Fx.Flames(transform.position, Radius, fade);
@@ -79,7 +80,7 @@ public class FireZone : MonoBehaviour
         if (Mathf.Abs(p.y - c.y) > half.y) { drift.y = -drift.y; p.y = Mathf.Clamp(p.y, c.y - half.y, c.y + half.y); }
         transform.position = p;
 
-        if (Time.time >= nextTick)
+        if (Time.time >= nextTick && !HazardManager.Paused)
         {
             nextTick = Time.time + 0.3f;
             tick++;

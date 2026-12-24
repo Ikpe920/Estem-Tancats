@@ -11,7 +11,7 @@ public class FireHazard : MonoBehaviour
 
         while (true)
         {
-            if (transform.childCount < maxFires)
+            if (transform.childCount < maxFires && !HazardManager.Paused)
             {
                 SpriteRenderer sr = HazardFx.MakeCircle(HazardFx.RandomPoint(2.5f), 1.6f, new Color(1f, 0.2f, 0.1f, 0.12f), -3);
                 sr.gameObject.name = "Foc";
