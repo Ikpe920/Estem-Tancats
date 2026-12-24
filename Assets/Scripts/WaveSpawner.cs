@@ -675,9 +675,9 @@ public class WaveSpawner : MonoBehaviour
         // ara els caps van sols (sense clients): són més durs
         if (e != null) e.OverrideStats(Mathf.RoundToInt(e.maxHealth * 1.4f), e.speed);
 
-        // els primers caps, més suaus (Progression: la rampa)
+        // els primers caps, una mica més lents (Progression: la rampa)
         if (e != null)
-            e.OverrideStats(Mathf.RoundToInt(e.maxHealth * Progression.BossHealthRamp(DifficultyWave)), e.speed * Progression.BossSpeedRamp(DifficultyWave));
+            e.OverrideStats(e.maxHealth, e.speed * Progression.BossSpeedRamp(DifficultyWave)); // la vida no es toca
 
         // caps seguits, menú del xef: tal com diu la descripció, els caps són més durs
         if (e != null && BossRush.Active && BossRush.Furious)

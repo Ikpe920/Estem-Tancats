@@ -152,9 +152,9 @@ public static class Progression
     public static float ClientHealthRamp(int wave) { return 1f - 0.3f * ClientHelp(wave); }
     public static float ClientSpeedRamp(int wave) { return 1f - 0.12f * ClientHelp(wave); }
 
-    // els caps, a més, sempre una mica més fluixos que abans (també l'últim), menys a DIFÍCIL
-    static float BossBase => Difficulty == Difficulty.Dificil ? 1f : 0.9f;
-    public static float BossHealthRamp(int wave) { return BossBase - 0.25f * BossHelp(wave); }
+    // els caps tenen tota la vida: el que canvia és la batalla. Quantes bales, cercles i ajudants treuen
+    // (primer cap: 60%, últim: 85%; a DIFÍCIL, del 88% al 100%)
+    public static float BossAmountRamp(int wave) { return (Difficulty == Difficulty.Dificil ? 1f : 0.85f) - 0.25f * BossHelp(wave); }
     public static float BossSpeedRamp(int wave) { return 1f - 0.12f * BossHelp(wave); }
     public static float BossShotRamp(int wave) { return 1f - 0.15f * BossHelp(wave); }
     // les pauses entre atacs i els avisos a terra duren més: hi ha més temps per disparar i per apartar-se
