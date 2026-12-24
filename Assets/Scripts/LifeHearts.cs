@@ -16,8 +16,22 @@ public class LifeHearts : MonoBehaviour
 
     private readonly List<Image> hearts = new List<Image>();
 
+    // els cors del HUD de l'escena
+    public static LifeHearts Actual { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { Actual = null; }
+
+    // on va una cosa de mida 'mida' just a la dreta de l'últim cor
+    public Vector2 DespresDelsCors(float mida)
+    {
+        int max = playerHealth != null ? playerHealth.maxLives : baseHearts;
+        return offset + new Vector2((max - 1 - (baseHearts - 1) * 0.5f) * spacing + (size + mida) * 0.5f + 6f, 0f);
+    }
+
     void Awake()
     {
+        Actual = this;
         if (heartSprite == null) Debug.LogWarning("LifeHearts: assigna un sprite de cor!");
 
         int start = playerHealth != null ? playerHealth.maxLives : baseHearts;

@@ -209,18 +209,91 @@ public class RegenHeal : MonoBehaviour
     public float every = 50f;
     private float timer;
     private PlayerHealth health;
+    private MelMatoComptador comptador;
 
     void Awake() { health = GetComponent<PlayerHealth>(); }
 
     void Update()
     {
-        if (!DishUtil.Active) return; // ni en pausa ni mentre el xef cau
-        if (health == null || health.IsDown || health.CurrentLives >= health.maxLives) { timer = 0f; return; } // a terra no cura
-        timer += Time.deltaTime;
-        if (timer < every) return;
-        timer = 0f;
-        health.Heal(1);
-        HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.6f, "MEL I MATÓ! +1 cor", new Color(1f, 0.85f, 0.45f), 1.2f);
+        if (health == null) return;
+        bool full = health.CurrentLives >= health.maxLives;
+        // en pausa o mentre el xef cau, el compte s'espera
+        if (DishUtil.Active)
+        {
+            if (health.IsDown || full) timer = 0f; // a terra no cura
+            else timer += Time.deltaTime;
+            if (timer >= every)
+            {
+                timer = 0f;
+                health.Heal(1);
+                HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.6f, "MEL I MATÓ! +1 cor", new Color(1f, 0.85f, 0.45f), 1.2f);
+            }
+        }
+        if (comptador == null) comptador = MelMatoComptador.Crea(health);
+        if (comptador != null) comptador.Mostra(timer, every, full);
+    }
+
+    void OnDestroy() { if (comptador != null) Destroy(comptador.gameObject); }
+}
+
+// el comptador petit del Mel i mató, a la dreta dels cors: s'omple fins a la propera cura i diu els segons que falten
+// ("ple" amb tots els cors). Només el del jugador que té els cors al HUD.
+public class MelMatoComptador : MonoBehaviour
+{
+    const float Mida = 32f;
+    private LifeHearts cors;
+    private UnityEngine.UI.Image anell;
+    private TMPro.TextMeshProUGUI text;
+    private int mostrat = int.MinValue;
+
+    public static MelMatoComptador Crea(PlayerHealth health)
+    {
+        LifeHearts lh = LifeHearts.Actual;
+        if (lh == null || lh.playerHealth != health) return null;
+        GameObject go = new GameObject("MelMatoComptador", typeof(RectTransform));
+        go.transform.SetParent(lh.transform, false);
+        MelMatoComptador c = go.AddComponent<MelMatoComptador>();
+        c.cors = lh;
+        go.AddComponent<CanvasGroup>().alpha = 0.65f; // discret
+        c.Cercle("Fons", Mida, new Color(0.1f, 0.07f, 0.05f, 0.7f));
+        c.anell = c.Cercle("Mel", Mida - 4f, new Color(0.9f, 0.62f, 0.15f, 1f));
+        c.anell.type = UnityEngine.UI.Image.Type.Filled;
+        c.anell.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+        c.anell.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+
+        GameObject t = new GameObject("Text", typeof(RectTransform));
+        t.transform.SetParent(go.transform, false);
+        c.text = t.AddComponent<TMPro.TextMeshProUGUI>();
+        if (TMPro.TMP_Settings.defaultFontAsset != null) c.text.font = TMPro.TMP_Settings.defaultFontAsset;
+        c.text.fontSize = 16f;
+        c.text.alignment = TMPro.TextAlignmentOptions.Center;
+        c.text.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+        c.text.color = Color.white;
+        c.text.raycastTarget = false;
+        c.text.rectTransform.sizeDelta = new Vector2(Mida, Mida);
+        return c;
+    }
+
+    UnityEngine.UI.Image Cercle(string nom, float mida, Color color)
+    {
+        GameObject go = new GameObject(nom, typeof(RectTransform));
+        go.transform.SetParent(transform, false);
+        UnityEngine.UI.Image img = go.AddComponent<UnityEngine.UI.Image>();
+        img.sprite = HazardFx.Circle();
+        img.color = color;
+        img.raycastTarget = false;
+        img.rectTransform.sizeDelta = new Vector2(mida, mida);
+        return img;
+    }
+
+    public void Mostra(float fet, float total, bool ple)
+    {
+        ((RectTransform)transform).anchoredPosition = cors.DespresDelsCors(Mida);
+        anell.fillAmount = ple ? 0f : Mathf.Clamp01(fet / total);
+        int n = ple ? -1 : Mathf.CeilToInt(total - fet);
+        if (n == mostrat) return; // el text només es refà quan canvia
+        mostrat = n;
+        text.text = ple ? "ple" : n.ToString();
     }
 }
 
