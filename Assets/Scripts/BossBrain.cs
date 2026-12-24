@@ -514,8 +514,13 @@ public abstract class BossBrain : MonoBehaviour
 
     // ---------- EINES ----------
 
+    // l'onada que compta per a la dificultat (Progression: la rampa)
+    static int RampWave => WaveSpawner.Instance != null ? WaveSpawner.Instance.DifficultyWave : 40;
+
     protected IEnumerator Wait(float seconds)
     {
+        // les pauses de debò (no els temps curts de dins d'un atac) són més llargues als primers caps
+        if (seconds >= 0.8f) seconds *= Progression.BossRestRamp(RampWave);
         float end = Time.time + seconds * (phase3 ? 0.6f : phase2 ? 0.75f : 1f);
         while (Time.time < end) yield return null;
     }
@@ -674,7 +679,7 @@ public abstract class BossBrain : MonoBehaviour
         EnemyProjectile ep = s.GetComponent<EnemyProjectile>();
         if (ep != null) ep.lifetime = 6f;
         Rigidbody2D srb = s.GetComponent<Rigidbody2D>();
-        if (srb != null) srb.linearVelocity = dir * speed * DifficultyShotMul;
+        if (srb != null) srb.linearVelocity = dir * speed * DifficultyShotMul * Progression.BossShotRamp(RampWave);
         // els trets reaprofitats ja el tenen (net i apagat): s'encén en lloc d'afegir-ne un altre
         BossShotFx fx = s.GetComponent<BossShotFx>();
         if (fx == null) fx = s.AddComponent<BossShotFx>();
@@ -736,6 +741,7 @@ public abstract class BossBrain : MonoBehaviour
     // cercles d'avís a terra; quan s'acaba el temps, crida 'onBlast' a cada punt
     protected IEnumerator Telegraph(List<Vector2> spots, float radius, Color color, float time, System.Action<Vector2> onBlast)
     {
+        time *= Progression.BossWarnRamp(RampWave);
         var rings = new List<SpriteRenderer>();
         foreach (Vector2 p in spots) rings.Add(NetWorld.Track(HazardFx.MakeCircle(p, radius, new Color(color.r, color.g, color.b, 0.1f), -2)));
         foreach (SpriteRenderer r in rings) Destroy(r.gameObject, time + 0.3f); // si el cap mor a mig atac
@@ -848,6 +854,7 @@ public abstract class BossBrain : MonoBehaviour
     protected IEnumerator AimLine(float time, float length, float width, Color color, System.Action<Vector2> done)
     {
         hold = true;
+        time *= Progression.BossWarnRamp(RampWave);
         Vector2 dir = ToPlayer;
         SpriteRenderer line = BossFx.Line(Pos, dir, length, width, new Color(color.r, color.g, color.b, WarnA(0.15f)), "AvisCap");
         Destroy(line.gameObject, time + 0.3f);

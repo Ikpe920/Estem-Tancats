@@ -164,7 +164,7 @@ public class WaveSpawner : MonoBehaviour
     }
 
     // l'onada que compta per a la vida i la velocitat dels clients (als caps seguits, la del cap de debò)
-    int DifficultyWave => BossRush.Active ? currentWave * bossEveryNWaves : currentWave;
+    public int DifficultyWave => BossRush.Active ? currentWave * bossEveryNWaves : currentWave;
 
     IEnumerator WaveLoop()
     {
@@ -618,13 +618,14 @@ public class WaveSpawner : MonoBehaviour
         }
 
         healthMul *= Progression.EnemyHealthMul; // dificultat triada
+        healthMul *= Progression.ClientHealthRamp(DifficultyWave); // les primeres onades, més suaus
         // com més nivell de xef tens (més plats), més aguanten els clients: +7% de vida i una mica més ràpids per nivell
         int chefLevel = boonManager != null ? boonManager.ChefLevel : 0;
         // el mateix sostre suau per al nivell de xef: fins al nivell 12 un 7% per nivell, després cada cop menys
         healthMul *= 1f + 0.07f * Soft(chefLevel, 12f);
         speedBonus += 0.012f * Mathf.Min(chefLevel, 15);
         e.ApplyActDifficulty(healthMul, speedBonus);
-        e.speed *= Progression.EnemySpeedMul;
+        e.speed *= Progression.EnemySpeedMul * Progression.ClientSpeedRamp(DifficultyWave);
 
         // els tiradors disparen més sovint a les onades altes
         if (e.isShooter)
@@ -673,6 +674,10 @@ public class WaveSpawner : MonoBehaviour
 
         // ara els caps van sols (sense clients): són més durs
         if (e != null) e.OverrideStats(Mathf.RoundToInt(e.maxHealth * 1.4f), e.speed);
+
+        // els primers caps, més suaus (Progression: la rampa)
+        if (e != null)
+            e.OverrideStats(Mathf.RoundToInt(e.maxHealth * Progression.BossHealthRamp(DifficultyWave)), e.speed * Progression.BossSpeedRamp(DifficultyWave));
 
         // caps seguits, menú del xef: tal com diu la descripció, els caps són més durs
         if (e != null && BossRush.Active && BossRush.Furious)

@@ -43,7 +43,7 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
 - Amb les propines **desbloqueges xefs**. El Xef està obert des del principi; la resta costen: Carnisser 200, Pastisser 350, Sushiman 550 i Pizzer 800. Cada xef també té dos **vestits** per comprar (a més del Clàssic): De gala (150) i Festa major (300). Es canvien a la pantalla de triar xef.
 - La **dificultat** es tria a la pantalla de triar xef (Tab o LB/RB):
   - Fàcil: +1 cor i clients més fluixos (×0,75 propines).
-  - Normal: com sempre.
+  - Normal: comença suau i es va complicant.
   - Difícil: més clients, més forts i més ràpids (×1,5 propines).
 - La dificultat també es pot canviar a Opcions.
 - Hi ha **10 reptes** que donen propines la primera vegada que els completes (botó *Reptes* o tecla R a la pantalla de triar xef).
