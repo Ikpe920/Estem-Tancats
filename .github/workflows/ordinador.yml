@@ -180,8 +180,8 @@ jobs:
           if gh release view ordinador > /dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/ordinador" -f sha="$GITHUB_SHA" -F force=true > /dev/null
             gh release upload ordinador "${fitxers[@]}" --clobber
-            gh release edit ordinador --notes-file notes.md
+            gh release edit ordinador --prerelease=false --notes-file notes.md
           else
-            gh release create ordinador "${fitxers[@]}" --target "$GITHUB_SHA" --prerelease \
+            gh release create ordinador "${fitxers[@]}" --target "$GITHUB_SHA" --latest=false \
               --title "Windows, Linux i Mac: última versió de prova" --notes-file notes.md
           fi

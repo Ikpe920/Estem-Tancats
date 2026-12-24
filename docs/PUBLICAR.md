@@ -159,7 +159,7 @@ MÉS MODES
 SEMPRE HI HA ALGUNA COSA PER DESCOBRIR
 • Millores permanents al Rebost.
 • Un Receptari i Bestiari que s'omple amb tot el que vas trobant.
-• 38 medalles, 10 reptes i 8 receptes perdudes. I diuen que qui en troba prou rep una visita...
+• 37 medalles, 10 reptes i 8 receptes perdudes. I diuen que qui en troba prou rep una visita...
 
 COM VULGUIS
 • Controls tàctils amb mida i transparència ajustables, mode per a esquerrans i apuntat automàtic.

@@ -7,7 +7,6 @@ Joc d'acció 2D (*roguelite* d'onades) fet amb Unity. Ets el xef d'un restaurant
 - **Un cap secret**: si en una partida trobes almenys 6 de les 8 **receptes perdudes** (una per sala: un pergamí que apareix 22 segons en alguna onada de la sala, com a molt tard a la 4a), després de l'onada 40 surt el **Fantasma del Restaurant**. Vèncer-lo desbloqueja el menú Fantasma del Menú degustació.
 - Cada cop que puges de nivell tries un **plat** (millora). Si en combines alguns, completes **conjunts** amb efectes especials.
 - Les **ratxes** (despatxar clients seguits, amb menys de 4 s entre l'un i l'altre i sense que et toquin) multipliquen els punts: +0,25 cada 5 clients, fins a ×3. El rècord es guarda.
-- La **paella s'escalfa**: si dispares sense parar uns 4,5 s, s'encalla 1,5 s i no pots disparar. Deixa de disparar una estona i es refreda.
 - Cada xef té una **habilitat** pròpia amb recàrrega (Q o clic dret) i dos **vestits** per comprar.
 
 ### Modes de joc
@@ -15,7 +14,7 @@ Joc d'acció 2D (*roguelite* d'onades) fet amb Unity. Ets el xef d'un restaurant
 En prémer **Jugar** al menú principal tries el mode i després el xef:
 - **El Servei**: la partida de sempre (la història, 40 onades, 8 sales i 8 caps; i, si aguantes, hores extres).
 - **Menú degustació** (*Boss Rush*): només caps, l'un darrere l'altre i contra rellotge. No hi ha clients normals. Comences amb 4 plats (dos cofres) i cada cap deixa un cofre i un cor. El rellotge només corre mentre lluites. Hi ha 5 menús, cadascun amb el seu rècord: Clàssic (els 8 caps en ordre), Del xef (tots enfurismats), Sorpresa (ordre a l'atzar), Infernal (4 plats de dos caps alhora) i Fantasma (els 8 caps i el Fantasma de postres; cal haver-lo vençut a El Servei).
-- **Repte del dia**: una partida curta de 15 onades (3 sales i 3 caps) amb una regla que canvia cada dia i és la mateixa per a tothom (només plats rars, un sol cor, clients amb pressa, tot és especial, sense dash, paella calenta o festa d'elit). Té el seu rècord del dia i, el primer cop que el superes cada dia, dona 60 propines (120 amb un sol cor).
+- **Repte del dia**: una partida curta de 15 onades (3 sales i 3 caps) amb una regla que canvia cada dia i és la mateixa per a tothom (només plats rars, un sol cor, clients amb pressa, tot és especial, sense dash o festa d'elit). Té el seu rècord del dia i, el primer cop que el superes cada dia, dona 60 propines (120 amb un sol cor).
 
 ### Cooperatiu
 
@@ -48,7 +47,7 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
   - Difícil: més clients, més forts i més ràpids (×1,5 propines).
 - La dificultat també es pot canviar a Opcions.
 - Hi ha **10 reptes** que donen propines la primera vegada que els completes (botó *Reptes* o tecla R a la pantalla de triar xef).
-- A més, hi ha **38 medalles** (assoliments) que també donen propines; es veuen al Receptari.
+- A més, hi ha **37 medalles** (assoliments) que també donen propines; es veuen al Receptari.
 
 ### Xefs
 
@@ -175,7 +174,7 @@ A **Opcions → Controls tàctils** (només al mòbil): apuntat automàtic (el x
 
 Tots els menús es fan servir amb el dit, i el botó d'enrere de l'Android torna a la pantalla anterior. Els plats es trien amb dos tocs: el primer els marca i el segon els tria. Al cooperatiu local, el J2 necessita un comandament Bluetooth.
 
-A **Opcions → Rendiment i bateria** es pot triar entre 60 i 30 fotogrames per segon, la resolució del joc (100% o 80%) i un mesurador a la pantalla. Al mòbil, el filtre de pel·lícula antiga comença apagat; es pot encendre a Opcions o a la pausa.
+A **Opcions → Pantalla i rendiment** es pot triar la mida dels personatges (normal, grans o molt grans: com més grans, menys tros de sala es veu), entre 60 i 30 fotogrames per segon, la resolució del joc (100% o 80%) i un mesurador a la pantalla. Al mòbil, el filtre de pel·lícula antiga comença apagat; es pot encendre a Opcions o a la pausa.
 
 Si surts del joc, et truquen o bloqueges el mòbil, la partida es pausa sola. En línia no: els altres continuen jugant, i si trigues més d'uns 10 segons es perd la connexió (si ets l'amfitrió, la partida s'acaba per a tothom: millor que la sala la creï un ordinador). Al menú principal, el botó d'enrere dues vegades tanca el joc.
 

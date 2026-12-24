@@ -69,30 +69,16 @@ public class PlayerShooting : MonoBehaviour
     bool Down => health != null && health.IsDown;
     bool IsMain => controls == null || controls.IsMain;
 
-    // ---------- LA CALOR DE LA PAELLA (sobreescalfament) ----------
-    // Disparar sense parar escalfa la paella; si arriba al màxim, s'encalla uns segons i no pots disparar.
-    // Escalfa igual per segon sigui quin sigui el ritme de tret (el Pastisser no s'escalfa abans que el Pizzer).
-    public float heatPerSecond = 0.22f;   // ~4,5 s disparant sense parar per encallar-se
-    public float coolPerSecond = 0.5f;    // es refreda quan no dispares
-    public float overheatTime = 1.5f;     // segons encallada
-    public float Heat { get; private set; }
-    public bool Overheated => Time.time < overheatedUntil;
-    private float overheatedUntil, lastShotTime;
-    private bool autoRefreda; // apuntat automàtic: deixa refredar l'arma
-    private SpriteRenderer heatBg, heatFill;
-
     void Update()
     {
         if (Time.timeScale == 0) return; // no disparar mentre la botiga està oberta
         // en línia el joc no s'atura: amb la pausa o una pantalla pròpia oberta no es dispara
         if (NetGame.Active && (PauseMenu.IsOpen || GamepadInput.CustomScreens > 0)) return;
-        UpdateHeat();
         // els esdeveniments de l'onada només els avança el jugador 1 (si no, en cooperatiu anirien més de pressa);
         // l'Hora boja també accelera els companys
         WaveEvents.Tick(this); // l'Hora boja: tret ràpid per a cada jugador
         if (Down) return; // a terra no es dispara
         if (WaveEvents.NoShooting) return; // inspecció sanitària: ara no es pot llançar menjar
-        if (Overheated) return;
         if (Time.time < nextFireTime) return;
 
         if (TryGetAim(out Vector2 dir))
@@ -102,58 +88,7 @@ public class PlayerShooting : MonoBehaviour
             float r = CurrentFireRate;
             nextFireTime = (Time.time - nextFireTime < r) ? nextFireTime + r : Time.time + r;
             Shoot(dir); // el Carajillo pot escurçar nextFireTime aquí dins
-            lastShotTime = Time.time;
-            Heat += heatPerSecond * (Progression.Difficulty == Difficulty.Facil ? 0.8f : 1f) * CurrentFireRate;
-            if (Heat >= 1f) Overheat();
         }
-    }
-
-    void Overheat()
-    {
-        Heat = 1f;
-        overheatedUntil = Time.time + overheatTime;
-        Achievements.Unlock("overheat");
-        using (NetFx.LocalOnly()) // és d'aquest jugador
-        {
-            HazardFx.Popup((Vector2)transform.position + Vector2.up * 1.5f, "MASSA CALENT!", new Color(1f, 0.45f, 0.3f), 1f);
-            AudioManager.Play("fuse", 1f, 1.4f);
-        }
-        for (int i = 0; i < 4; i++) Fx.Steam((Vector2)transform.position + Random.insideUnitCircle * 0.4f + Vector2.up * 0.3f);
-        Squash.Kick(gameObject, 0.2f, -0.2f);
-    }
-
-    void UpdateHeat()
-    {
-        if (Overheated) Heat = Mathf.Clamp01((overheatedUntil - Time.time) / overheatTime); // es buida mentre està encallada
-        else if (Time.time - lastShotTime > 0.25f) Heat = Mathf.Max(0f, Heat - coolPerSecond * Time.deltaTime);
-
-        // la barreta de calor, sota el xef (només quan s'escalfa)
-        if (heatBg == null)
-        {
-            heatBg = MakeBar("CalorFons", new Color(0.1f, 0.06f, 0.06f, 0.85f), 30);
-            heatFill = MakeBar("Calor", Color.white, 31);
-        }
-        bool show = Heat > 0.05f && !PlayerHealth.IsDying && !Down;
-        heatBg.enabled = heatFill.enabled = show;
-        if (!show) return;
-        const float W = 1.1f, Hh = 0.13f;
-        Vector2 at = (Vector2)transform.position + Vector2.down * 0.75f;
-        heatBg.transform.position = at;
-        heatBg.transform.localScale = new Vector3(W + 0.08f, Hh + 0.08f, 1f);
-        heatFill.transform.position = at + Vector2.left * (W * (1f - Heat) * 0.5f);
-        heatFill.transform.localScale = new Vector3(W * Heat, Hh, 1f);
-        Color col = Color.Lerp(new Color(1f, 0.85f, 0.3f), new Color(1f, 0.25f, 0.15f), Heat);
-        if (Overheated || Heat > 0.8f) col = Mathf.Repeat(Time.time * 8f, 1f) < 0.5f ? col : Color.white; // avisa abans d'encallar-se
-        heatFill.color = col;
-    }
-
-    SpriteRenderer MakeBar(string name, Color c, int order)
-    {
-        SpriteRenderer sr = new GameObject(name).AddComponent<SpriteRenderer>();
-        sr.sprite = HazardFx.Square();
-        sr.color = c;
-        sr.sortingOrder = order;
-        return sr;
     }
 
     // ratolí: clic esquerre i apunta al cursor
@@ -165,10 +100,7 @@ public class PlayerShooting : MonoBehaviour
         // mòbil, amb l'apuntat automàtic: dispara sol, i només si hi ha algú a l'abast
         if (ControlsTactils.ApuntaSol && IsMain)
         {
-            // no es pot deixar anar el gallet: para sol abans d'encallar-se i torna quan s'ha refredat
-            if (Heat + heatPerSecond * CurrentFireRate >= 1f) autoRefreda = true;
-            else if (Heat < 0.3f) autoRefreda = false;
-            if (autoRefreda || !NearestTarget(out dir)) return false;
+            if (!NearestTarget(out dir)) return false;
             lastPadAim = dir;
             return true;
         }
@@ -284,8 +216,6 @@ public class PlayerShooting : MonoBehaviour
     void OnDestroy()
     {
         if (reticle != null) Destroy(reticle.gameObject);
-        if (heatBg != null) Destroy(heatBg.gameObject);
-        if (heatFill != null) Destroy(heatFill.gameObject);
     }
 
     // un tret extra (ganivets, cercle de la paella): com un tret normal, sense crític
