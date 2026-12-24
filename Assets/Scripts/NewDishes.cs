@@ -39,27 +39,29 @@ public static class Evo
         public BoonType baseType, partner;
     }
 
+    // els textos expliquen el codi de cada efecte (PlayerShooting, Projectile, DishEffects i aquí sota):
+    // si en canvies un número, canvia'l també al text. "o més": hi suma el dany del xef
     public static readonly Def[] All =
     {
-        D(EvoId.PaellaGegant, "Paella gegant", "Cada 3 trets, un cercle sencer de plats al teu voltant", BoonType.MultiShot, BoonType.FireRate),
-        D(EvoId.Calcotada, "Calçotada", "Les explosions en fan esclatar d'altres, en cadena", BoonType.Explosive, BoonType.Area),
-        D(EvoId.OlivesAnxova, "Olives farcides d'anxova", "Les olives fan el triple de mal, giren més de pressa i més lluny", BoonType.Orbit, BoonType.Damage),
-        D(EvoId.Granissat, "Granissat", "Els trets glacen del tot els clients un moment", BoonType.SlowOnHit, BoonType.SlowEnemies),
-        D(EvoId.BunyolsEmporda, "Bunyols de l'Empordà", "Els trets travessen tots els clients i fan +1 de mal", BoonType.Pierce, BoonType.ProjectileSpeed),
-        D(EvoId.MandonguillesGegants, "Mandonguilles gegants", "+3 rebots i projectils molt més grans", BoonType.Ricochet, BoonType.ProjectileSize),
-        D(EvoId.CastanyadaEterna, "Castanyada eterna", "Llences panellets en cercle sense parar, cada 2,5 s", BoonType.DashRing, BoonType.DashCooldown),
-        D(EvoId.CocaSantJoan, "Coca de Sant Joan", "Tots els clients esclaten en morir, i més fort", BoonType.KillBurst, BoonType.Crit),
-        D(EvoId.RomescoTarragona, "Romesco de Tarragona", "L'ona surt sola cada 5 s, encara que no et toquin", BoonType.HitWave, BoonType.Invulnerability),
-        D(EvoId.PernilDeGla, "Pernil de gla", "Els ganivets surten cap enrere i cap als costats", BoonType.BackKnives, BoonType.CritDamage),
-        D(EvoId.EscudellaNadal, "Escudella de Nadal", "Els tolls de sopa són molt més grans i duren més", BoonType.Soup, BoonType.Regen),
-        D(EvoId.PastisCasament, "Pastís de casament", "Cauen tres pastissos alhora", BoonType.PieRain, BoonType.Rerolls),
-        D(EvoId.CavaCapDAny, "Cava de Cap d'Any", "Les bombolles esclaten el doble de sovint i més lluny", BoonType.Cava, BoonType.Knockback),
-        D(EvoId.EscalivadaCaliu, "Escalivada al caliu", "Les flames arriben molt més lluny i són més amples", BoonType.Flame, BoonType.MoveSpeed),
-        D(EvoId.TracaBombes, "Traca de bombes", "Deixes tres bombes cada vegada", BoonType.Bombs, BoonType.Dodge),
-        D(EvoId.FuetVic, "Fuet de Vic", "El fuet pica als dos costats alhora i arriba més lluny", BoonType.Whip, BoonType.MaxLives),
-        D(EvoId.TruitaIaia, "Truita de la iaia", "Llences tres truites gegants alhora", BoonType.Tortilla, BoonType.MoreChoices),
-        D(EvoId.PollastreSafra, "Pollastre al safrà", "El dash deixa un rastre de foc que crema els clients", BoonType.DashDamage, BoonType.ScoreBoost),
-        D(EvoId.BotifarraFestaMajor, "Botifarra de festa major", "Cada cop que la Botifarra et cura, una traca fa mal al voltant (i cura 1 cor més per onada)", BoonType.HealOnKills, BoonType.FlawlessHeal),
+        D(EvoId.PaellaGegant, "Paella gegant", "Cada 3 trets, en surten 10 més en cercle, en totes direccions.", BoonType.MultiShot, BoonType.FireRate),
+        D(EvoId.Calcotada, "Calçotada", "La meitat de les explosions en provoquen una altra en un dels clients que toquen.", BoonType.Explosive, BoonType.Area),
+        D(EvoId.OlivesAnxova, "Olives farcides d'anxova", "Les olives fan el triple de dany, giren un 50% més de pressa i una mica més lluny de tu.", BoonType.Orbit, BoonType.Damage),
+        D(EvoId.Granissat, "Granissat", "Els teus trets congelen els clients: es queden quiets 0,8 s.", BoonType.SlowOnHit, BoonType.SlowEnemies),
+        D(EvoId.BunyolsEmporda, "Bunyols de l'Empordà", "Els teus trets travessen tots els clients i fan 1 més de dany.", BoonType.Pierce, BoonType.ProjectileSpeed),
+        D(EvoId.MandonguillesGegants, "Mandonguilles gegants", "Els teus trets reboten 3 cops més a les parets i són força més grans.", BoonType.Ricochet, BoonType.ProjectileSize),
+        D(EvoId.CastanyadaEterna, "Castanyada eterna", "A més de sortir amb el dash, els panellets surten sols cada 2,5 s.", BoonType.DashRing, BoonType.DashCooldown),
+        D(EvoId.CocaSantJoan, "Coca de Sant Joan", "Tots els clients que despatxes esclaten, i l'explosió és un 50% més gran.", BoonType.KillBurst, BoonType.Crit),
+        D(EvoId.RomescoTarragona, "Romesco de Tarragona", "L'ona també surt sola cada 5 s, sense que t'hagin de tocar.", BoonType.HitWave, BoonType.Invulnerability),
+        D(EvoId.PernilDeGla, "Pernil de gla", "Els ganivets surten cap enrere i també cap als dos costats.", BoonType.BackKnives, BoonType.CritDamage),
+        D(EvoId.EscudellaNadal, "Escudella de Nadal", "Els tolls de sopa són un 60% més grans i duren 5 s en lloc de 3.", BoonType.Soup, BoonType.Regen),
+        D(EvoId.PastisCasament, "Pastís de casament", "Cada vegada cauen 3 pastissos en lloc d'1.", BoonType.PieRain, BoonType.Rerolls),
+        D(EvoId.CavaCapDAny, "Cava de Cap d'Any", "Les bombolles surten el doble de sovint i arriben un 50% més lluny.", BoonType.Cava, BoonType.Knockback),
+        D(EvoId.EscalivadaCaliu, "Escalivada al caliu", "Les flames arriben un 50% més lluny i són un 60% més amples.", BoonType.Flame, BoonType.MoveSpeed),
+        D(EvoId.TracaBombes, "Traca de bombes", "Cada vegada deixes 3 bombes al teu voltant en lloc d'1.", BoonType.Bombs, BoonType.Dodge),
+        D(EvoId.FuetVic, "Fuet de Vic", "El fuet pica als dos costats alhora i arriba un 40% més lluny.", BoonType.Whip, BoonType.MaxLives),
+        D(EvoId.TruitaIaia, "Truita de la iaia", "Cada vegada llances 3 truites en lloc d'1, i són un 50% més grans.", BoonType.Tortilla, BoonType.MoreChoices),
+        D(EvoId.PollastreSafra, "Pollastre al safrà", "El dash deixa foc a terra durant 1,5 s: fa 2 de dany (o més) cada 0,3 s a qui el trepitja.", BoonType.DashDamage, BoonType.ScoreBoost),
+        D(EvoId.BotifarraFestaMajor, "Botifarra de festa major", "Quan la Botifarra et cura, una explosió fa 6 de dany (o més) al teu voltant. I et pot curar 1 cop més per onada.", BoonType.HealOnKills, BoonType.FlawlessHeal),
     };
 
     static Def D(EvoId id, string n, string d, BoonType b, BoonType p) { return new Def { id = id, name = n, desc = d, baseType = b, partner = p }; }
@@ -302,15 +304,22 @@ public class SoupTrail : MonoBehaviour
 {
     public int level = 1;
     private float next;
+
+    // els números de cada nivell (les cartes també els fan servir, a DishText)
+    public const float Life = 3f;
+    public static float Every(int level) { return Mathf.Max(1.8f, 4f - 0.5f * (level - 1)); }
+    public static float Radius(int level) { return 1.2f + 0.2f * (level - 1); }
+    public static int Damage(int level, int bonus) { return 1 + (level >= 3 ? 1 : 0) + bonus / 2; }
+
     static Sprite soup;
 
     void Update()
     {
         if (!DishUtil.Active || Time.time < next) return;
-        next = Time.time + Mathf.Max(1.8f, 4f - 0.5f * (level - 1));
+        next = Time.time + Every(level);
         bool evo = Evo.Has(EvoId.EscudellaNadal, this);
-        float radius = (1.2f + 0.2f * (level - 1)) * DishArea.Of(this) * (evo ? 1.6f : 1f);
-        StartCoroutine(Puddle(transform.position, radius, evo ? 5f : 3f));
+        float radius = Radius(level) * DishArea.Of(this) * (evo ? 1.6f : 1f);
+        StartCoroutine(Puddle(transform.position, radius, evo ? 5f : Life));
     }
 
     IEnumerator Puddle(Vector2 pos, float radius, float life)
@@ -322,7 +331,7 @@ public class SoupTrail : MonoBehaviour
             sr.sprite = soup; // el toll de sopa de galets (1 unitat de diàmetre, com el cercle)
             sr.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         }
-        int dmg = 1 + (level >= 3 ? 1 : 0) + DishUtil.BonusOf(this) / 2;
+        int dmg = Damage(level, DishUtil.BonusOf(this));
         bool slow = SetBonuses.Has(SetId.SopaPedra, this); // conjunt Sopa de pedra: els tolls frenen
         for (float t = 0f; t < life; t += 0.5f)
         {
@@ -356,10 +365,15 @@ public class PieRain : MonoBehaviour
     public int level = 1;
     private float next;
 
+    // els números de cada nivell (les cartes també els fan servir, a DishText)
+    public static float Every(int level) { return Mathf.Max(1.4f, 3.2f - 0.45f * (level - 1)); }
+    public static int Damage(int level, int bonus) { return 3 + level + bonus; }
+
+
     void Update()
     {
         if (!DishUtil.Active || Time.time < next) return;
-        next = Time.time + Mathf.Max(1.4f, 3.2f - 0.45f * (level - 1));
+        next = Time.time + Every(level);
         int n = Evo.Has(EvoId.PastisCasament, this) ? 3 : 1;
         for (int i = 0; i < n; i++)
         {
@@ -399,7 +413,7 @@ public class PieRain : MonoBehaviour
         Fx.Shockwave(pos, radius * 0.6f, new Color(1f, 0.97f, 0.9f));
         Fx.Sparkles(pos, new Color(1f, 0.95f, 0.9f), 8, radius);
         AudioManager.Play("table", 0.6f, 1.3f);
-        int dmg = 3 + level + DishUtil.BonusOf(this);
+        int dmg = Damage(level, DishUtil.BonusOf(this));
         if (SetBonuses.Has(SetId.Berenar, this)) dmg *= 2; // conjunt Berenar: els pastissos fan el doble de mal
         DishUtil.HitCircle(pos, radius, dmg);
     }
@@ -429,18 +443,23 @@ public class CavaPop : MonoBehaviour
     public int level = 1;
     private float next;
 
+    // els números de cada nivell (les cartes també els fan servir, a DishText)
+    public static float Every(int level) { return Mathf.Max(2.5f, 6f - 0.8f * (level - 1)); }
+    public static int Damage(int level, int bonus) { return 2 + level + bonus; }
+
+
     void Update()
     {
         if (!DishUtil.Active || Time.time < next) return;
         bool evo = Evo.Has(EvoId.CavaCapDAny, this);
-        next = Time.time + Mathf.Max(2.5f, 6f - 0.8f * (level - 1)) * (evo ? 0.5f : 1f);
+        next = Time.time + Every(level) * (evo ? 0.5f : 1f);
         float radius = 2.2f * DishArea.Of(this) * (evo ? 1.5f : 1f);
         Vector2 pos = transform.position;
         Fx.Shockwave(pos, radius * 0.55f, new Color(1f, 0.95f, 0.7f));
         for (int i = 0; i < 6; i++) Fx.Sparkle(pos + Random.insideUnitCircle * radius, new Color(1f, 0.97f, 0.8f));
         Fx.Bubbles(pos, radius, 14); // bombolles de cava de debò
         AudioManager.Play("pickup", 0.5f, 0.8f);
-        int dmg = 2 + level + DishUtil.BonusOf(this);
+        int dmg = Damage(level, DishUtil.BonusOf(this));
         if (SetBonuses.Has(SetId.Brindis, this)) dmg *= 2; // conjunt Brindis: les bombolles fan el doble de mal
         DishUtil.HitCircle(pos, radius, dmg, 9f, DmgKind.Explosion);
     }
@@ -452,6 +471,12 @@ public class Flamethrower : MonoBehaviour
     public int level = 1;
     private float next;
 
+    // els números de cada nivell (les cartes també els fan servir, a DishText)
+    public const float Tick = 0.35f;
+    public static float Range(int level) { return 2.4f + 0.35f * (level - 1); }
+    public static int Damage(int level, int bonus) { return 1 + (level - 1) / 2 + bonus / 2; }
+
+
     void Update()
     {
         if (!DishUtil.Active) return;
@@ -461,14 +486,14 @@ public class Flamethrower : MonoBehaviour
         if (aim.sqrMagnitude < 0.01f) aim = Vector2.right;
         aim.Normalize();
         bool evo = Evo.Has(EvoId.EscalivadaCaliu, this);
-        float range = (2.4f + 0.35f * (level - 1)) * DishArea.Of(this) * (evo ? 1.5f : 1f);
+        float range = Range(level) * DishArea.Of(this) * (evo ? 1.5f : 1f);
         float half = evo ? 32f : 20f;
         Vector2 pos = transform.position;
         Fx.FlameJet(pos, aim, range, half, 0.8f); // el raig de flames, a cada fotograma
 
         if (Time.time < next) return;
-        next = Time.time + 0.35f;
-        int dmg = 1 + (level - 1) / 2 + DishUtil.BonusOf(this) / 2;
+        next = Time.time + Tick;
+        int dmg = Damage(level, DishUtil.BonusOf(this));
         if (SetBonuses.Has(SetId.Barbacoa, this)) dmg *= 2; // conjunt Barbacoa: les flames fan el doble de mal
         List<Collider2D> hits = Phys.Circle(pos, range);
         for (int i = 0; i < hits.Count; i++)
@@ -488,12 +513,18 @@ public class BombDropper : MonoBehaviour
 {
     public int level = 1;
     private float next;
+
+    // els números de cada nivell (les cartes també els fan servir, a DishText)
+    public const float Fuse = 6f; // si ningú s'hi acosta, esclata sola
+    public static float Every(int level) { return Mathf.Max(2f, 5f - 0.8f * (level - 1)); }
+    public static int Damage(int level, int bonus) { return 5 + 2 * level + bonus; }
+
     static Sprite bombSprite;
 
     void Update()
     {
         if (!DishUtil.Active || Time.time < next) return;
-        next = Time.time + Mathf.Max(2f, 5f - 0.8f * (level - 1));
+        next = Time.time + Every(level);
         int n = Evo.Has(EvoId.TracaBombes, this) ? 3 : 1;
         for (int i = 0; i < n; i++)
         {
@@ -517,7 +548,7 @@ public class BombDropper : MonoBehaviour
         else sr = HazardFx.MakeCircle(pos, 0.3f, new Color(0.25f, 0.18f, 0.15f, 1f), 3);
         float radius = 2f * DishArea.Of(this);
         float armedAt = Time.time + 0.6f;
-        float dieAt = Time.time + 6f;
+        float dieAt = Time.time + Fuse;
         while (Time.time < dieAt)
         {
             if (sr != null && Time.time > armedAt)
@@ -533,7 +564,7 @@ public class BombDropper : MonoBehaviour
         if (sr != null) Destroy(sr.gameObject);
         Fx.Explosion(pos, radius, 1.2f);
         AudioManager.Play("explosion", 0.5f);
-        DishUtil.HitCircle(pos, radius, 5 + 2 * level + DishUtil.BonusOf(this), 6f, DmgKind.Explosion);
+        DishUtil.HitCircle(pos, radius, Damage(level, DishUtil.BonusOf(this)), 6f, DmgKind.Explosion);
     }
 }
 
@@ -542,13 +573,19 @@ public class FuetWhip : MonoBehaviour
 {
     public int level = 1;
     private float next;
+
+    // els números de cada nivell (les cartes també els fan servir, a DishText)
+    public static float Every(int level) { return Mathf.Max(0.7f, 1.3f - 0.15f * (level - 1)); }
+    public static float Width(int level) { return 3.2f + 0.3f * (level - 1); }
+    public static int Damage(int level, int bonus) { return 2 + level + bonus; }
+
     private float side = 1f;
     private readonly HashSet<Enemy> lashed = new HashSet<Enemy>();
 
     void Update()
     {
         if (!DishUtil.Active || Time.time < next) return;
-        next = Time.time + Mathf.Max(0.7f, 1.3f - 0.15f * (level - 1));
+        next = Time.time + Every(level);
         bool evo = Evo.Has(EvoId.FuetVic, this);
         if (evo) { Lash(1f); Lash(-1f); }
         else { Lash(side); side = -side; }
@@ -557,7 +594,7 @@ public class FuetWhip : MonoBehaviour
     void Lash(float dir)
     {
         bool evo = Evo.Has(EvoId.FuetVic, this);
-        float w = (3.2f + 0.3f * (level - 1)) * DishArea.Of(this) * (evo ? 1.4f : 1f);
+        float w = Width(level) * DishArea.Of(this) * (evo ? 1.4f : 1f);
         float h = 0.9f * Mathf.Sqrt(DishArea.Of(this));
         Vector2 center = (Vector2)transform.position + new Vector2(dir * (w * 0.5f + 0.3f), 0.1f);
         StartCoroutine(Show(center, w, h, dir));
@@ -567,7 +604,7 @@ public class FuetWhip : MonoBehaviour
             Enemy e = c.GetComponentInParent<Enemy>();
             if (e == null || e.IsDead || !lashed.Add(e)) continue;
             bool embotits = SetBonuses.Has(SetId.Embotits, this); // conjunt Embotits: el fuet fa el doble de mal i empeny
-            e.TakeDamage((2 + level + DishUtil.BonusOf(this)) * (embotits ? 2 : 1));
+            e.TakeDamage(Damage(level, DishUtil.BonusOf(this)) * (embotits ? 2 : 1));
             if (embotits && !e.IsDead) e.Knockback(new Vector2(dir, 0f), 7f, 0.12f);
         }
         AudioManager.Play("dash", 0.35f, 1.6f);
@@ -604,12 +641,17 @@ public class TortillaThrower : MonoBehaviour
 {
     public int level = 1;
     private float next;
+
+    // els números de cada nivell (les cartes també els fan servir, a DishText)
+    public static float Every(int level) { return Mathf.Max(1.2f, 2.6f - 0.35f * (level - 1)); }
+    public static int Damage(int level, int bonus) { return 2 + level + bonus; }
+
     static Sprite tortilla;
 
     void Update()
     {
         if (!DishUtil.Active || Time.time < next) return;
-        next = Time.time + Mathf.Max(1.2f, 2.6f - 0.35f * (level - 1));
+        next = Time.time + Every(level);
         PlayerShooting s = GetComponent<PlayerShooting>();
         if (s == null) s = PlayerRef.Shooting;
         if (s == null || s.projectilePrefabs == null || s.projectilePrefabs.Length == 0) return;
@@ -626,7 +668,7 @@ public class TortillaThrower : MonoBehaviour
             Vector2 d = new Vector2(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad));
             Projectile p = Projectile.Get(s.projectilePrefabs[0], (Vector2)transform.position + d * 0.6f, Quaternion.identity);
             if (p == null) continue;
-            p.damage = 2 + level + DishUtil.BonusOf(this);
+            p.damage = Damage(level, DishUtil.BonusOf(this));
             p.boomerang = true;
             p.owner = transform; // torna al xef que l'ha llançada (en cooperatiu, no sempre el jugador 1)
             p.SetSprite(tortilla);

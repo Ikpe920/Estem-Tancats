@@ -63,7 +63,7 @@ public enum BoonType
 public class Boon
 {
     public string name = "Punta de gelat";        // nom del boón
-    public string description = "+1 de dany";      // què fa
+    public string description = "Els teus trets fan més dany."; // què fa, sense xifres (les posa DishText.Xifres)
     public BoonType type = BoonType.Damage;
     public float amount = 1f;                      // quantitat
     public BoonType type2 = BoonType.None; // segon efecte (per als plats amb risc)
@@ -305,64 +305,66 @@ public class BoonManager : MonoBehaviour
     }
 
     // la carta de plats del codi (també la fa servir el Receptari, des del menú)
+    // El text de cada plat explica què passa i quan, sense xifres: les del nivell que toca les posa DishText.Xifres.
+    // Com a molt, uns 90 caràcters: si no, a la carta la lletra es fa petita.
     public static Boon[] DefaultDishes()
     {
         return new Boon[]
         {
             // ---- plats que donen un buff ----
-            MakeBoon("Salsa brava", "+1 de dany a cada tret", BoonType.Damage, 1f, new Color(0.95f, 0.45f, 0.35f), 12, 4),
-            MakeBoon("Cafè sol", "Llances un 20% més ràpid", BoonType.FireRate, 0.2f, new Color(0.65f, 0.45f, 0.3f), 12, 4),
-            MakeBoon("Macarrons amb tomàquet", "Camines més ràpid", BoonType.MoveSpeed, 0.6f, new Color(0.95f, 0.6f, 0.4f), 12, 3),
-            MakeBoon("Escudella i carn d'olla", "+1 cor màxim (i el deixes ple)", BoonType.MaxLives, 1f, new Color(0.95f, 0.45f, 0.6f), 5, 2),
-            MakeBoon("Croquetes cruixents", "+0,3 s d'invulnerabilitat", BoonType.Invulnerability, 0.3f, new Color(0.9f, 0.75f, 0.45f), 8, 3),
-            MakeBoon("Xurros amb xocolata", "-0,2 s de recàrrega del dash", BoonType.DashCooldown, 0.2f, new Color(0.7f, 0.45f, 0.35f), 8, 3),
-            MakeBoon("Pa amb tomàquet", "Els projectils van més ràpids", BoonType.ProjectileSpeed, 3f, new Color(0.95f, 0.55f, 0.4f), 8, 3),
-            MakeBoon("Ratafia", "Cada tret té un 15% de ser crític (×2 de dany)", BoonType.Crit, 0.15f, new Color(0.55f, 0.3f, 0.2f), 7, 3),
-            MakeBoon("Oli d'oliva verge", "Els clients van un 10% més lents", BoonType.SlowEnemies, 0.1f, new Color(0.65f, 0.75f, 0.3f), 7, 3),
+            MakeBoon("Salsa brava", "Els teus trets fan més dany. La majoria dels altres plats, també.", BoonType.Damage, 1f, new Color(0.95f, 0.45f, 0.35f), 12, 4),
+            MakeBoon("Cafè sol", "Dispares més de pressa.", BoonType.FireRate, 0.2f, new Color(0.65f, 0.45f, 0.3f), 12, 4),
+            MakeBoon("Macarrons amb tomàquet", "Camines més de pressa.", BoonType.MoveSpeed, 0.6f, new Color(0.95f, 0.6f, 0.4f), 12, 3),
+            MakeBoon("Escudella i carn d'olla", "Tens un cor més de vida màxima, i en recuperes un.", BoonType.MaxLives, 1f, new Color(0.95f, 0.45f, 0.6f), 5, 2),
+            MakeBoon("Croquetes cruixents", "Quan et toquen, estàs més estona sense que et puguin tornar a fer mal.", BoonType.Invulnerability, 0.3f, new Color(0.9f, 0.75f, 0.45f), 8, 3),
+            MakeBoon("Xurros amb xocolata", "Pots tornar a fer el dash més aviat.", BoonType.DashCooldown, 0.2f, new Color(0.7f, 0.45f, 0.35f), 8, 3),
+            MakeBoon("Pa amb tomàquet", "Els teus trets volen més de pressa: costa menys encertar.", BoonType.ProjectileSpeed, 3f, new Color(0.95f, 0.55f, 0.4f), 8, 3),
+            MakeBoon("Ratafia", "Alguns trets, a l'atzar, són crítics i fan molt més dany.", BoonType.Crit, 0.15f, new Color(0.55f, 0.3f, 0.2f), 7, 3),
+            MakeBoon("Oli d'oliva verge", "Tots els clients caminen més a poc a poc.", BoonType.SlowEnemies, 0.1f, new Color(0.65f, 0.75f, 0.3f), 7, 3),
 
             // ---- plats que canvien com es juga (surten més a les primeres onades) ----
-            MakeBoon("Paella mixta", "Cada tret en llença 2 més, en ventall (i 1 més a cada nivell)", BoonType.MultiShot, 2f, new Color(0.95f, 0.75f, 0.25f), 5, 4, BoonType.None, 0f, 1f),
-            MakeBoon("Bunyols de bacallà", "Els teus projectils travessen 1 client més", BoonType.Pierce, 1f, new Color(0.9f, 0.85f, 0.6f), 6, 4),
-            MakeBoon("Calçots amb salvitxada", "Els teus projectils exploten (i l'explosió creix a cada nivell)", BoonType.Explosive, 1.5f, new Color(0.95f, 0.4f, 0.2f), 5, 4, BoonType.None, 0f, 0.5f),
-            MakeBoon("Sorbet de llimona", "Els teus projectils frenen els clients", BoonType.SlowOnHit, 0.4f, new Color(0.7f, 0.95f, 0.9f), 6, 4),
-            MakeBoon("Pollastre al curri", "El dash crema els clients que travessis", BoonType.DashDamage, 2f, new Color(0.95f, 0.65f, 0.15f), 5, 4),
-            MakeBoon("Botifarra amb mongetes", "Cures 1 cor cada 20, 16, 12 i 8 clients (com a molt 1 per onada, 2 al nivell 3)", BoonType.HealOnKills, 20f, new Color(0.75f, 0.5f, 0.4f), 5, 4),
-            MakeBoon("Crema catalana", "Cures en acabar una onada sense rebre cap cop (1 cor, 2 al nivell 2)", BoonType.FlawlessHeal, 1f, new Color(0.98f, 0.85f, 0.45f), 5, 2),
-            MakeBoon("Menú de degustació", "A partir d'ara pots triar entre una carta més", BoonType.MoreChoices, 1f, new Color(0.85f, 0.7f, 0.9f), 3, 2),
-            MakeBoon("Mandonguilles", "Els trets reboten 1 cop més a les parets", BoonType.Ricochet, 1f, new Color(0.7f, 0.42f, 0.28f), 6, 4),
-            MakeBoon("Olives farcides", "Olives que giren al teu voltant i fan mal (2, i 1 més a cada nivell)", BoonType.Orbit, 2f, new Color(0.55f, 0.7f, 0.3f), 5, 4, BoonType.None, 0f, 1f),
-            MakeBoon("Romesco", "Quan et toquen, una ona empeny i fa mal (més gran a cada nivell)", BoonType.HitWave, 1f, new Color(0.9f, 0.45f, 0.25f), 5, 4),
-            MakeBoon("Panellets", "En fer el dash, llences panellets en cercle (6, i 3 més a cada nivell)", BoonType.DashRing, 6f, new Color(0.92f, 0.8f, 0.55f), 5, 4),
-            MakeBoon("Coca de recapte", "Els clients poden esclatar en morir (30%, 45%, 60%, 75%)", BoonType.KillBurst, 1f, new Color(0.85f, 0.6f, 0.35f), 5, 4),
+            MakeBoon("Paella mixta", "Dispares més trets alhora, en ventall. Els dels costats fan menys dany que el del mig.", BoonType.MultiShot, 2f, new Color(0.95f, 0.75f, 0.25f), 5, 4, BoonType.None, 0f, 1f),
+            MakeBoon("Bunyols de bacallà", "Els teus trets travessen els clients en lloc d'aturar-se al primer.", BoonType.Pierce, 1f, new Color(0.9f, 0.85f, 0.6f), 6, 4),
+            MakeBoon("Calçots amb salvitxada", "Quan un tret toca un client, explota i fa el mateix dany als que té a prop.", BoonType.Explosive, 1.5f, new Color(0.95f, 0.4f, 0.2f), 5, 4, BoonType.None, 0f, 0.5f),
+            MakeBoon("Sorbet de llimona", "Els clients que toques amb un tret caminen més a poc a poc una estona.", BoonType.SlowOnHit, 0.4f, new Color(0.7f, 0.95f, 0.9f), 6, 4),
+            MakeBoon("Pollastre al curri", "Quan fas el dash, fas dany als clients que travesses.", BoonType.DashDamage, 2f, new Color(0.95f, 0.65f, 0.15f), 5, 4),
+            MakeBoon("Botifarra amb mongetes", "Si et falten cors, en recuperes un quan despatxes prou clients.", BoonType.HealOnKills, 20f, new Color(0.75f, 0.5f, 0.4f), 5, 4),
+            MakeBoon("Crema catalana", "Si acabes una onada sense que et toquin, recuperes cors.", BoonType.FlawlessHeal, 1f, new Color(0.98f, 0.85f, 0.45f), 5, 2),
+            MakeBoon("Menú de degustació", "Cada cop que triïs plat, podràs escollir entre més cartes.", BoonType.MoreChoices, 1f, new Color(0.85f, 0.7f, 0.9f), 3, 2),
+            MakeBoon("Mandonguilles", "Els teus trets reboten a les parets en lloc de desaparèixer.", BoonType.Ricochet, 1f, new Color(0.7f, 0.42f, 0.28f), 6, 4),
+            MakeBoon("Olives farcides", "Unes olives giren al teu voltant i fan dany als clients que toquen.", BoonType.Orbit, 2f, new Color(0.55f, 0.7f, 0.3f), 5, 4, BoonType.None, 0f, 1f),
+            MakeBoon("Romesco", "Quan et treuen un cor, surt una ona que fa dany als clients de prop i els empeny.", BoonType.HitWave, 1f, new Color(0.9f, 0.45f, 0.25f), 5, 4),
+            MakeBoon("Panellets", "Quan fas el dash, llances panellets en totes direccions.", BoonType.DashRing, 6f, new Color(0.92f, 0.8f, 0.55f), 5, 4),
+            MakeBoon("Coca de recapte", "Quan despatxes un client, pot esclatar i fer dany als que té al voltant.", BoonType.KillBurst, 1f, new Color(0.85f, 0.6f, 0.35f), 5, 4),
 
             // ---- el safrà: el foc fa més mal (abans donava punts) ----
-            MakeBoon("Safrà", "El foc fa un 30% més de mal (i un 30% més a cada nivell)", BoonType.ScoreBoost, 0.3f, new Color(0.98f, 0.7f, 0.2f), 6, 4),
+            MakeBoon("Safrà", "Fan més dany les flames de l'Escalivada, la Sopa de galets i les habilitats de foc.", BoonType.ScoreBoost, 0.3f, new Color(0.98f, 0.7f, 0.2f), 6, 4),
 
             // ---- plats amb risc i recompensa ----
-            MakeBoon("Xili amb carn", "+2 de dany, però els clients van un 15% més ràpids", BoonType.Damage, 2f, new Color(0.85f, 0.25f, 0.2f), 6, 2, BoonType.SlowEnemies, -0.15f),
-            MakeBoon("Fondue de formatge", "Llances un 30% més ràpid, però camines més lent", BoonType.FireRate, 0.3f, new Color(0.98f, 0.9f, 0.5f), 6, 2, BoonType.MoveSpeed, -0.8f),
-            MakeBoon("Fideuà picant", "+1 de dany, però el dash triga més a recarregar-se", BoonType.Damage, 1f, new Color(0.9f, 0.5f, 0.25f), 6, 2, BoonType.DashCooldown, -0.25f),
-            MakeBoon("Calamars a la romana", "Camines més ràpid, però ets menys temps invulnerable", BoonType.MoveSpeed, 0.9f, new Color(0.95f, 0.85f, 0.5f), 5, 2, BoonType.Invulnerability, -0.3f),
+            MakeBoon("Xili amb carn", "Els teus trets fan més dany, però els clients caminen més de pressa.", BoonType.Damage, 2f, new Color(0.85f, 0.25f, 0.2f), 6, 2, BoonType.SlowEnemies, -0.15f),
+            MakeBoon("Fondue de formatge", "Dispares més de pressa, però camines més a poc a poc.", BoonType.FireRate, 0.3f, new Color(0.98f, 0.9f, 0.5f), 6, 2, BoonType.MoveSpeed, -0.8f),
+            MakeBoon("Fideuà picant", "Els teus trets fan més dany, però el dash triga més a tornar.", BoonType.Damage, 1f, new Color(0.9f, 0.5f, 0.25f), 6, 2, BoonType.DashCooldown, -0.25f),
+            MakeBoon("Calamars a la romana", "Camines més de pressa, però quan et toquen estàs menys estona protegit.", BoonType.MoveSpeed, 0.9f, new Color(0.95f, 0.85f, 0.5f), 5, 2, BoonType.Invulnerability, -0.3f),
 
             // ---- complements nous ----
-            MakeBoon("Pebrots de Padró", "Uns piquen i altres no: els crítics fan +50% de mal", BoonType.CritDamage, 0.5f, new Color(0.35f, 0.65f, 0.25f), 7, 3),
-            MakeBoon("Mel i mató", "Cures 1 cor cada 50 s (40 i 30 als nivells següents)", BoonType.Regen, 50f, new Color(0.98f, 0.85f, 0.45f), 5, 3),
-            MakeBoon("Carquinyolis", "Un 8% de probabilitat d'esquivar un cop", BoonType.Dodge, 0.08f, new Color(0.9f, 0.75f, 0.5f), 7, 3),
-            MakeBoon("Vermut", "Explosions, olives, ones, tolls... un 15% més grans", BoonType.Area, 0.15f, new Color(0.7f, 0.2f, 0.25f), 7, 4),
-            MakeBoon("Allioli", "Els teus projectils són un 20% més grans", BoonType.ProjectileSize, 0.2f, new Color(0.98f, 0.95f, 0.8f), 7, 3),
-            MakeBoon("Tomàquet de penjar", "Els teus trets empenyen els clients", BoonType.Knockback, 2.5f, new Color(0.9f, 0.3f, 0.25f), 7, 3),
-            MakeBoon("Cireres", "+1 canvi de cartes a cada oferta", BoonType.Rerolls, 1f, new Color(0.8f, 0.1f, 0.2f), 5, 2),
-            MakeBoon("Coca de llardons", "Reculls les monedes d'experiència des d'un 40% més lluny", BoonType.Magnet, 0.4f, new Color(0.9f, 0.7f, 0.4f), 8, 3),
+            MakeBoon("Pebrots de Padró", "Els trets crítics fan encara més dany. Sense crítics (Ratafia) no fa res.", BoonType.CritDamage, 0.5f, new Color(0.35f, 0.65f, 0.25f), 7, 3),
+            MakeBoon("Mel i mató", "Si et falten cors, en vas recuperant amb el temps.", BoonType.Regen, 50f, new Color(0.98f, 0.85f, 0.45f), 5, 3),
+            MakeBoon("Carquinyolis", "Quan et toquen, pot ser que ho esquivis i no perdis cap cor.", BoonType.Dodge, 0.08f, new Color(0.9f, 0.75f, 0.5f), 7, 3),
+            MakeBoon("Vermut", "Les explosions, ones, flames, tolls i olives dels teus plats són més grans.", BoonType.Area, 0.15f, new Color(0.7f, 0.2f, 0.25f), 7, 4),
+            MakeBoon("Allioli", "Els teus trets són més grans: costa menys encertar.", BoonType.ProjectileSize, 0.2f, new Color(0.98f, 0.95f, 0.8f), 7, 3),
+            MakeBoon("Tomàquet de penjar", "Cada tret empeny una mica enrere el client que toca. Als caps, no.", BoonType.Knockback, 2.5f, new Color(0.9f, 0.3f, 0.25f), 7, 3),
+            MakeBoon("Cireres", "Cada cop que triïs plat, podràs canviar les cartes més vegades.", BoonType.Rerolls, 1f, new Color(0.8f, 0.1f, 0.2f), 5, 2),
+            MakeBoon("Coca de llardons", "Les monedes d'experiència venen cap a tu des de més lluny.", BoonType.Magnet, 0.4f, new Color(0.9f, 0.7f, 0.4f), 8, 3),
 
             // ---- especialitats noves ----
-            MakeBoon("Pernil tallat a ganivet", "A cada tret, un ganivet surt cap enrere (i 1 més a cada nivell)", BoonType.BackKnives, 1f, new Color(0.8f, 0.35f, 0.35f), 6, 4),
-            MakeBoon("Sopa de galets", "Deixes tolls de sopa bullint que fan mal als clients", BoonType.Soup, 1f, new Color(0.95f, 0.75f, 0.4f), 6, 4),
-            MakeBoon("Pastís de nata", "De tant en tant cau un pastís sobre un client i esquitxa els del voltant", BoonType.PieRain, 1f, new Color(0.98f, 0.9f, 0.85f), 6, 4),
-            MakeBoon("Cava", "Cada pocs segons, un esclat de bombolles al teu voltant empeny i fa mal", BoonType.Cava, 1f, new Color(0.95f, 0.9f, 0.6f), 6, 4),
-            MakeBoon("Escalivada", "Flames curtes davant teu que cremen els clients", BoonType.Flame, 1f, new Color(0.85f, 0.35f, 0.2f), 6, 4),
-            MakeBoon("Bombes de la Barceloneta", "Deixes bombes al terra que exploten quan s'hi acosta un client", BoonType.Bombs, 1f, new Color(0.6f, 0.4f, 0.3f), 6, 4),
-            MakeBoon("Fuet", "Un cop de fuet als costats que travessa tots els clients", BoonType.Whip, 1f, new Color(0.7f, 0.3f, 0.25f), 6, 4),
-            MakeBoon("Truita de patates", "Llances truites que van i tornen, travessant els clients", BoonType.Tortilla, 1f, new Color(0.98f, 0.8f, 0.35f), 6, 4),
+            MakeBoon("Pernil tallat a ganivet", "Cada cop que dispares, també llances ganivets cap enrere.", BoonType.BackKnives, 1f, new Color(0.8f, 0.35f, 0.35f), 6, 4),
+            MakeBoon("Sopa de galets", "De tant en tant deixes un toll de sopa bullint. Dura " + SoupTrail.Life + " s i fa dany a qui el trepitja.", BoonType.Soup, 1f, new Color(0.95f, 0.75f, 0.4f), 6, 4),
+            MakeBoon("Pastís de nata", "Van caient pastissos sobre clients a l'atzar. Fan dany al client i als del voltant.", BoonType.PieRain, 1f, new Color(0.98f, 0.9f, 0.85f), 6, 4),
+            MakeBoon("Cava", "De tant en tant, un esclat de bombolles al teu voltant fa dany als clients i els empeny.", BoonType.Cava, 1f, new Color(0.95f, 0.9f, 0.6f), 6, 4),
+            MakeBoon("Escalivada", "Davant teu surten flames sense parar, cap on dispares. Fan dany als clients de prop.", BoonType.Flame, 1f, new Color(0.85f, 0.35f, 0.2f), 6, 4),
+            MakeBoon("Bombes de la Barceloneta", "Deixes bombes al terra. Esclaten quan s'hi acosta un client, o soles al cap de " + BombDropper.Fuse + " s.", BoonType.Bombs, 1f, new Color(0.6f, 0.4f, 0.3f), 6, 4),
+            MakeBoon("Fuet", "Un fuet pica sol, un cop a la dreta i un a l'esquerra. Fa dany a tots els clients que toca.", BoonType.Whip, 1f, new Color(0.7f, 0.3f, 0.25f), 6, 4),
+            MakeBoon("Truita de patates", "Llances truites cap al client més proper. Travessen tothom i tornen: poden tocar dos cops.", BoonType.Tortilla, 1f, new Color(0.98f, 0.8f, 0.35f), 6, 4),
         };
     }
 
@@ -1111,7 +1113,7 @@ public class BoonManager : MonoBehaviour
 
         if (health != null)
             HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 2.4f,
-                "PLAT ESTRELLA! " + star.name + "\n<size=65%>" + star.description + "</size>", new Color(1f, 0.8f, 0.25f), 2.6f);
+                "PLAT ESTRELLA! " + star.name + "\n<size=65%>" + DishText.Linies(star.description, 50) + "</size>", new Color(1f, 0.8f, 0.25f), 2.6f);
     }
 
     private float offerUnlockAt;
@@ -1202,28 +1204,32 @@ public class BoonManager : MonoBehaviour
         if (health != null)
         {
             HazardFx.Popup((Vector2)health.transform.position + Vector2.up * 2.4f,
-                "CONJUNT! " + s.name + "\n<size=65%>" + s.effect + "</size>",
+                "CONJUNT! " + s.name + "\n<size=65%>" + DishText.Linies(s.effect, 50) + "</size>",
                 new Color(1f, 0.82f, 0.3f), 2.4f);
         }
         Debug.Log("Conjunt: " + s.name + " (" + s.effect + ")");
     }
 
-    // el conjunt que completaria aquest plat si el triessis ara (o null)
-    SetBonus SetCompletedBy(Boon b)
+    // els conjunts que completaria aquest plat si el triessis ara (els que un conjunt contrari no deixa activar, no)
+    List<SetBonus> SetsCompletedBy(Boon b)
     {
-        if (b == null) return null;
+        List<SetBonus> sets = new List<SetBonus>();
+        if (b == null) return sets;
         foreach (SetBonus s in SetBonuses.All)
         {
-            if (SetBonuses.Has(s.id, OwnerIndex)) continue;
+            if (SetBonuses.Has(s.id, OwnerIndex) || SetBonuses.BlockedBy(s.id, OwnerIndex) != null) continue;
 
             BoonType other;
             if (s.a == b.type) other = s.b;
             else if (s.b == b.type) other = s.a;
             else continue;
+            if (TypeStacks(other) <= 0) continue;
 
-            if (TypeStacks(other) > 0) return s;
+            // dos de contraris alhora: s'activa el primer (com a CheckSets)
+            SetId[] against = SetBonuses.ConflictsOf(s.id);
+            if (!sets.Exists(o => System.Array.IndexOf(against, o.id) >= 0)) sets.Add(s);
         }
-        return null;
+        return sets;
     }
 
     // ---------- MODE DE PROVA ----------
@@ -1333,19 +1339,20 @@ public class BoonManager : MonoBehaviour
     private readonly HashSet<Boon> restBoons = new HashSet<Boon>();
     private Boon restHeal, restMax;
     private int restMaxLivesGiven;
+    const int MaxRestHearts = 2;
 
     Boon[] RestCards()
     {
         if (restHeal == null)
         {
-            restHeal = MakeBoon("Plat de cullera", "Postres: cures 1 cor", BoonType.Heal, 1f, new Color(0.55f, 0.85f, 0.55f), 1);
-            restMax = MakeBoon("Escudella i carn d'olla", "Postres: +1 cor màxim (i el deixes ple). Com a molt 2 cops per partida", BoonType.MaxLives, 1f, new Color(0.95f, 0.45f, 0.6f), 1);
+            restHeal = MakeBoon("Plat de cullera", "Postres, perquè ja ho tens tot al màxim.", BoonType.Heal, 1f, new Color(0.55f, 0.85f, 0.55f), 1);
+            restMax = MakeBoon("Escudella i carn d'olla", "Postres: tens un cor més de vida màxima, i en recuperes un. Només surt " + MaxRestHearts + " cops per partida.", BoonType.MaxLives, 1f, new Color(0.95f, 0.45f, 0.6f), 1);
             restBoons.Add(restHeal);
             restBoons.Add(restMax);
         }
         List<Boon> list = new List<Boon>();
         if (health != null && health.CurrentLives < health.maxLives) list.Add(restHeal);
-        if (health != null && restMaxLivesGiven < 2 && health.maxLives < PlayerHealth.MaxLivesCap) list.Add(restMax);
+        if (health != null && restMaxLivesGiven < MaxRestHearts && health.maxLives < PlayerHealth.MaxLivesCap) list.Add(restMax);
         return list.Count > 0 ? list.ToArray() : null;
     }
 
@@ -1363,32 +1370,18 @@ public class BoonManager : MonoBehaviour
         int n;
         timesApplied.TryGetValue(type, out n);
         timesApplied[type] = n + 1;
-        return amount * Mathf.Pow(0.8f, n);
+        return amount * Mathf.Pow(DishText.Decreixent, n);
     }
 
-    // el mateix que Diminish però sense comptar-ho (per a la previsualització de la carta)
-    float PeekDiminish(BoonType type, float amount)
-    {
-        switch (type)
-        {
-            case BoonType.FireRate: case BoonType.Crit: case BoonType.Explosive: case BoonType.ProjectileSpeed:
-            case BoonType.CritDamage: case BoonType.Area: case BoonType.ProjectileSize: case BoonType.Knockback:
-                int n;
-                timesApplied.TryGetValue(type, out n);
-                return amount * Mathf.Pow(0.8f, n);
-        }
-        return amount;
-    }
+    // com creixen alguns plats amb el nivell (ho apliquen a ApplyEffect i ho expliquen les cartes, a DishText)
+    public static int NextKillsPerHeal(int current, float amount) { return current == 0 ? Mathf.RoundToInt(amount) : Mathf.Max(8, current - 4); }
+    public static int HealsPerWave(int level) { return level >= 3 ? 2 : 1; }
+    public static float RegenEvery(float amount, int level) { return Mathf.Max(20f, amount - 10f * (level - 1)); }
+    public static int PanelletsPerLevel(int current, float amount) { return current == 0 ? Mathf.RoundToInt(amount) : 3; } // la segona còpia: +3
 
     void ApplyEffect(BoonType type, float amount, int level = 1)
     {
-        switch (type)
-        {
-            case BoonType.FireRate: case BoonType.Crit: case BoonType.Explosive: case BoonType.ProjectileSpeed:
-            case BoonType.CritDamage: case BoonType.Area: case BoonType.ProjectileSize: case BoonType.Knockback:
-                amount = Diminish(type, amount);
-                break;
-        }
+        if (DishText.Decreix(type)) amount = Diminish(type, amount);
         switch (type)
         {
             case BoonType.Damage:
@@ -1443,7 +1436,7 @@ public class BoonManager : MonoBehaviour
 
             case BoonType.MultiShot:
                 // el ventall té un màxim: 7 trets en total
-                if (shooting != null) shooting.extraShots = Mathf.Min(6, shooting.extraShots + Mathf.RoundToInt(amount));
+                if (shooting != null) shooting.extraShots = Mathf.Min(PlayerShooting.MaxExtraShots, shooting.extraShots + Mathf.RoundToInt(amount));
                 break;
 
             case BoonType.Pierce:
@@ -1474,8 +1467,8 @@ public class BoonManager : MonoBehaviour
 
             case BoonType.HealOnKills:
                 // 20 clients, després 16 i 12; com a molt 1 cor per onada (2 al nivell màxim)
-                killsPerHeal = killsPerHeal == 0 ? Mathf.RoundToInt(amount) : Mathf.Max(8, killsPerHeal - 4);
-                healsPerWave = level >= 3 ? 2 : 1;
+                killsPerHeal = NextKillsPerHeal(killsPerHeal, amount);
+                healsPerWave = HealsPerWave(level);
                 break;
 
             case BoonType.MoreChoices:
@@ -1506,7 +1499,7 @@ public class BoonManager : MonoBehaviour
                 if (health != null)
                 {
                     RomescoWave wave = Ensure<RomescoWave>(health.gameObject);
-                    if (level > 1) { wave.damage += 1; wave.radius += 0.6f; } // cada nivell, més gran i més fort
+                    if (level > 1) { wave.damage += RomescoWave.DamageStep; wave.radius += RomescoWave.RadiusStep; } // cada nivell, més gran i més fort
                 }
                 break;
 
@@ -1514,19 +1507,19 @@ public class BoonManager : MonoBehaviour
                 if (movement != null)
                 {
                     PanelletsRing ring = Ensure<PanelletsRing>(movement.gameObject);
-                    ring.count += ring.count == 0 ? Mathf.RoundToInt(amount) : 3; // la segona còpia: +3
+                    ring.count += PanelletsPerLevel(ring.count, amount);
                 }
                 break;
 
             case BoonType.KillBurst:
-                if (movement != null) Ensure<KillBurst>(movement.gameObject).chance = 0.3f + 0.15f * (level - 1); // 30%, 45%, 60%
+                if (movement != null) Ensure<KillBurst>(movement.gameObject).chance = KillBurst.Chance(level);
                 break;
 
             case BoonType.CritDamage:
                 if (shooting != null) shooting.critMultiplier += amount;
                 break;
             case BoonType.Regen:
-                if (health != null) Ensure<RegenHeal>(health.gameObject).every = Mathf.Max(20f, amount - 10f * (level - 1));
+                if (health != null) Ensure<RegenHeal>(health.gameObject).every = RegenEvery(amount, level);
                 break;
             case BoonType.Dodge:
                 if (health != null) health.dodgeChance = Mathf.Min(0.4f, health.dodgeChance + amount);
@@ -1617,6 +1610,8 @@ public class BoonManager : MonoBehaviour
 
     // La interfície dels plats es mesura en píxels de la pantalla. La d'un mòbil és petita i en té molts: els topalls en
     // píxels la deixarien minúscula. Al mòbil es mesura com si la zona segura fos d'uns 1600x900, i el canvas ho amplia.
+    // A l'ordinador, en pantalles de més de 1920x1080 (1440p, 4K) es mesura com a 1080p i també s'amplia: si no,
+    // les cartes hi quedaven petites i el text no hi cabia.
     const float AmpliacioTactil = 1.2f;
     private float escala;  // píxels de pantalla per píxel d'aquí (0: encara no s'ha mirat)
     private bool tactil;
@@ -1628,14 +1623,14 @@ public class BoonManager : MonoBehaviour
             if (escala <= 0f)
             {
                 tactil = Plataforma.Tactil;
-                escala = tactil ? Mathf.Max(0.1f, Mathf.Min(Screen.width / 1920f, Screen.height / 1080f) * AmpliacioTactil) : 1f;
+                escala = tactil ? Mathf.Max(0.1f, Mathf.Min(Screen.width / 1920f, Screen.height / 1080f) * AmpliacioTactil) : Mathf.Max(1f, Mathf.Min(Screen.width / 1920f, Screen.height / 1080f));
             }
             return escala;
         }
     }
 
-    float Ample { get { float e = Escala; return tactil ? Screen.safeArea.width / e : Screen.width; } }
-    float Alt { get { float e = Escala; return tactil ? Screen.safeArea.height / e : Screen.height; } }
+    float Ample { get { float e = Escala; return (tactil ? Screen.safeArea.width : Screen.width) / e; } }
+    float Alt { get { float e = Escala; return (tactil ? Screen.safeArea.height : Screen.height) / e; } }
 
     // al mòbil: els botons de baix (uns 110 píxels de referència) i el cartell del títol; les cartes, al mig del que queda
     const float BotoTactilH = 92f, MargeBaix = 28f;
@@ -1761,193 +1756,59 @@ public class BoonManager : MonoBehaviour
         return s;
     }
 
-    // etiqueta de la carta segons el tipus de plat
-    // ---------- DESCRIPCIONS AMB L'EFECTE REAL ("Dany 2 → 3") ----------
-
-    static string F(float v, int decimals)
-    {
-        return v.ToString(decimals == 0 ? "0" : (decimals == 1 ? "0.0" : "0.00"), CultureInfo.InvariantCulture).Replace('.', ',');
-    }
+    // ---------- EL TEXT DE LA CARTA: què fa el plat, i les xifres del nivell que agafes ("Dany: 3 → 4") ----------
 
     string DescribeBoon(Boon b)
     {
         if (b.type == BoonType.Evolution)
-            return b.description + "\n<color=#A8650A>Transforma: " + (b.evolvesFrom != null ? b.evolvesFrom.name : "") + "</color>";
-        int next = LevelOf(b) + 1;
-        string a = DescribeEffect(b.type, PeekDiminish(b.type, AmountFor(b, next)), next);
-        if (b.type2 == BoonType.None) return a ?? b.description;
+            return b.description + "\n<color=#A8650A>Substitueix: " + (b.evolvesFrom != null ? b.evolvesFrom.name : "") + " (en conserva l'efecte)</color>";
 
-        string c = DescribeEffect(b.type2, PeekDiminish(b.type2, b.amount2));
-        if (a == null || c == null) return b.description;
-        return a + "\n" + c;
+        int have = restBoons.Contains(b) ? 0 : LevelOf(b);
+        int levels = shiny.Contains(b) ? 2 : 1; // la carta brillant puja dos nivells de cop
+        string text = b.description + "\n" + EffectNumbers(b.type, b.amount, b.levelAmount, have, levels);
+        if (b.type2 != BoonType.None) text += "\n" + EffectNumbers(b.type2, b.amount2, 0f, have, levels);
+        return text.TrimEnd('\n');
     }
 
-    // torna null si no es pot calcular (llavors es fa servir la descripció escrita)
-    string DescribeEffect(BoonType type, float amount, int level = 1)
+    string EffectNumbers(BoonType type, float amount, float levelAmount, int have, int levels)
     {
-        int r = Mathf.RoundToInt(amount);
-        switch (type)
-        {
-            case BoonType.Damage:
-                if (shooting == null) return null;
-                return "Dany " + shooting.damage + " → " + Mathf.Max(1, shooting.damage + r);
-
-            case BoonType.FireRate:
-                if (shooting == null) return null;
-                return "Trets per segon " + F(1f / shooting.fireRate, 1) + " → "
-                    + F(1f / Mathf.Clamp(shooting.fireRate * (1f - amount), 0.07f, 1.5f), 1);
-
-            case BoonType.MoveSpeed:
-                if (movement == null) return null;
-                return "Velocitat " + F(movement.speed, 1) + " → " + F(Mathf.Max(2f, movement.speed + amount), 1);
-
-            case BoonType.MaxLives:
-                if (health == null) return null;
-                return "Cors màxims " + health.maxLives + " → " + Mathf.Min(PlayerHealth.MaxLivesCap, health.maxLives + r) + " (i ple)";
-
-            case BoonType.Heal:
-                return "Cures " + r + (r > 1 ? " cors" : " cor");
-
-            case BoonType.Invulnerability:
-                if (health == null) return null;
-                return "Invulnerable " + F(health.invulnerabilityTime, 1) + " s → " + F(Mathf.Max(0.4f, health.invulnerabilityTime + amount), 1) + " s";
-
-            case BoonType.DashCooldown:
-                if (movement == null) return null;
-                return "Recàrrega del dash " + F(movement.dashCooldown, 2) + " s → " + F(Mathf.Max(0.15f, movement.dashCooldown - amount), 2) + " s";
-
-            case BoonType.Score:
-                return "+" + r + " punts";
-
-            case BoonType.ScoreBoost:
-                return "Mal del foc ×" + F(DamageKind.FireMul, 2) + " → ×" + F(DamageKind.FireMul + amount, 2);
-
-            case BoonType.SlowEnemies:
-            {
-                float cur = Enemy.speedMultiplier * 100f;
-                return "Velocitat dels clients " + Mathf.RoundToInt(cur) + "% → " + Mathf.RoundToInt(cur * (1f - amount)) + "%";
-            }
-
-            case BoonType.MultiShot:
-                if (shooting == null) return null;
-                return "Projectils per tret " + (1 + shooting.extraShots) + " → " + (1 + Mathf.Min(6, shooting.extraShots + r)); // el ventall té un màxim
-
-            case BoonType.Pierce:
-                if (shooting == null) return null;
-                return "Travessen " + shooting.pierce + " → " + (shooting.pierce + r) + " clients";
-
-            case BoonType.Explosive:
-                if (shooting == null) return null;
-                return shooting.explosionRadius <= 0f
-                    ? "Explosió de radi " + F(amount, 1)
-                    : "Radi de l'explosió " + F(shooting.explosionRadius, 1) + " → " + F(shooting.explosionRadius + amount, 1);
-
-            case BoonType.SlowOnHit:
-            {
-                if (shooting == null) return null;
-                float newFactor = Mathf.Max(0.3f, shooting.slowFactor * (1f - amount));
-                float newDur = shooting.slowDuration <= 0f ? 2f : shooting.slowDuration + 1f;
-                return "Frenada " + Mathf.RoundToInt((1f - shooting.slowFactor) * 100f) + "% → " + Mathf.RoundToInt((1f - newFactor) * 100f) + "% (" + F(newDur, 0) + " s)";
-            }
-
-            case BoonType.DashDamage:
-            {
-                if (movement == null) return null;
-                DashDamage dd = movement.GetComponent<DashDamage>();
-                int cur = dd != null ? dd.damage : 0;
-                return "Dany del dash " + cur + " → " + (cur + r);
-            }
-
-            case BoonType.HealOnKills:
-                return killsPerHeal == 0
-                    ? "Cures 1 cor cada " + r + " clients (com a molt 1 per onada)"
-                    : "1 cor cada " + killsPerHeal + " → " + Mathf.Max(8, killsPerHeal - 4) + " clients" + (level >= 3 ? " (fins a 2 per onada)" : "");
-
-            case BoonType.ProjectileSpeed:
-                if (shooting == null) return null;
-                return "Velocitat dels projectils " + F(shooting.projectileSpeed, 0) + " → " + F(shooting.projectileSpeed + amount, 0);
-
-            case BoonType.Crit:
-                if (shooting == null) return null;
-                return "Crítics " + Mathf.RoundToInt(shooting.critChance * 100f) + "% → " + Mathf.RoundToInt(Mathf.Min(0.75f, shooting.critChance + amount) * 100f) + "% (×2 de dany)";
-
-            case BoonType.FlawlessHeal:
-            {
-                // el que curarà de debò: el que ja cura més aquest nivell (1 cor, 2 al nivell 2)
-                int cures = flawlessHeal + Mathf.Max(1, r);
-                return "Cures " + cures + (cures > 1 ? " cors" : " cor") + " en acabar una onada sense cops";
-            }
-
-            case BoonType.MoreChoices:
-                return "Cartes per oferta " + optionsPerOffer + " → " + Mathf.Min(5, optionsPerOffer + r);
-
-            case BoonType.Ricochet:
-                if (shooting == null) return null;
-                return "Rebots a les parets " + shooting.bounces + " → " + (shooting.bounces + r);
-
-            case BoonType.Orbit:
-            {
-                OrbitingOlives o = movement != null ? movement.GetComponent<OrbitingOlives>() : null;
-                int cur = o != null ? o.count : 0;
-                return "Olives que giren " + cur + " → " + (cur + r);
-            }
-
-            case BoonType.HitWave:
-                return "En rebre un cop: ona que empeny i fa " + (1 + level) + " de mal";
-
-            case BoonType.DashRing:
-            {
-                PanelletsRing p = movement != null ? movement.GetComponent<PanelletsRing>() : null;
-                int cur = p != null ? p.count : 0;
-                return "Panellets per dash " + cur + " → " + (cur == 0 ? r : cur + 3);
-            }
-
-            case BoonType.KillBurst:
-                return Mathf.RoundToInt((0.3f + 0.15f * (level - 1)) * 100f) + "% d'esclatar en morir (fa el teu dany al voltant)";
-
-            // ---- complements nous ----
-            case BoonType.CritDamage:
-                if (shooting == null) return null;
-                return "Mal dels crítics ×" + F(shooting.critMultiplier, 1) + " → ×" + F(shooting.critMultiplier + amount, 1);
-            case BoonType.Regen:
-                return "Cures 1 cor cada " + Mathf.RoundToInt(Mathf.Max(20f, amount - 10f * (level - 1))) + " s";
-            case BoonType.Dodge:
-                if (health == null) return null;
-                return "Esquivar " + Mathf.RoundToInt(health.dodgeChance * 100f) + "% → " + Mathf.RoundToInt(Mathf.Min(0.4f, health.dodgeChance + amount) * 100f) + "%";
-            case BoonType.Area:
-                return "Mida de les àrees ×" + F(DishArea.Of(OwnerIndex), 2) + " → ×" + F(DishArea.Of(OwnerIndex) + amount, 2);
-            case BoonType.ProjectileSize:
-                if (shooting == null) return null;
-                return "Mida dels projectils ×" + F(shooting.projectileScale, 1) + " → ×" + F(shooting.projectileScale + amount, 1);
-            case BoonType.Knockback:
-                if (shooting == null) return null;
-                return "Empenta dels trets " + F(shooting.knockback, 1) + " → " + F(shooting.knockback + amount, 1);
-            case BoonType.Rerolls:
-                return "Canvis de cartes per oferta " + rerollsPerOffer + " → " + (rerollsPerOffer + r);
-            case BoonType.Magnet:
-                return "Abast per recollir monedes ×" + F(XpCoin.MagnetMul, 1) + " → ×" + F(XpCoin.MagnetMul + amount, 1);
-
-            // ---- especialitats noves (què fa el nivell que agafaràs) ----
-            case BoonType.BackKnives:
-                return "Ganivets cap enrere: " + level;
-            case BoonType.Soup:
-                return "Un toll cada " + F(Mathf.Max(1.8f, 4f - 0.5f * (level - 1)), 1) + " s" + (level >= 3 ? ", fa 2 de mal" : "");
-            case BoonType.PieRain:
-                return "Un pastís cada " + F(Mathf.Max(1.4f, 3.2f - 0.45f * (level - 1)), 1) + " s, fa " + (3 + level) + " de mal";
-            case BoonType.Cava:
-                return "Bombolles cada " + F(Mathf.Max(2.5f, 6f - 0.8f * (level - 1)), 1) + " s, fan " + (2 + level) + " de mal";
-            case BoonType.Flame:
-                return "Flames d'abast " + F(2.4f + 0.35f * (level - 1), 1) + ", fan " + (1 + (level - 1) / 2) + " de mal";
-            case BoonType.Bombs:
-                return "Una bomba cada " + F(Mathf.Max(2f, 5f - 0.8f * (level - 1)), 1) + " s, fa " + (5 + 2 * level) + " de mal";
-            case BoonType.Whip:
-                return "Un cop de fuet cada " + F(Mathf.Max(0.7f, 1.3f - 0.15f * (level - 1)), 2) + " s, fa " + (2 + level) + " de mal";
-            case BoonType.Tortilla:
-                return "Una truita cada " + F(Mathf.Max(1.2f, 2.6f - 0.35f * (level - 1)), 1) + " s, fa " + (2 + level) + " de mal";
-        }
-        return null;
+        int done;
+        timesApplied.TryGetValue(type, out done);
+        return DishText.Xifres(type, DishText.Quantitats(type, amount, levelAmount, have, levels, done), have, have + levels, CurrentStats());
     }
 
+    // com està ara el jugador d'aquests plats
+    DishText.Estat CurrentStats()
+    {
+        DishText.Estat s = new DishText.Estat
+        {
+            enJoc = true, player = OwnerIndex, convidat = NetGame.IsPuppetWorld,
+            killsPerHeal = killsPerHeal, flawlessHeal = flawlessHeal, options = optionsPerOffer, rerolls = rerollsPerOffer,
+            fireMul = DamageKind.FireMul, area = DishArea.Of(OwnerIndex), magnet = XpCoin.MagnetOf(OwnerIndex),
+            teFoc = TypeStacks(BoonType.Flame) > 0 || TypeStacks(BoonType.Soup) > 0 || Evo.Has(EvoId.PollastreSafra, OwnerIndex)
+        };
+        if (shooting != null)
+        {
+            s.damage = shooting.damage; s.fireRate = shooting.fireRate; s.projectileSpeed = shooting.projectileSpeed;
+            s.extraShots = shooting.extraShots; s.sideShot = shooting.sideShotDamage; s.pierce = shooting.pierce; s.bounces = shooting.bounces;
+            s.explosionRadius = shooting.explosionRadius; s.slowFactor = shooting.slowFactor; s.slowDuration = shooting.slowDuration;
+            s.crit = shooting.critChance; s.critMul = shooting.critMultiplier;
+            s.projectileScale = shooting.projectileScale; s.knockback = shooting.knockback; s.pizzes = shooting.boomerangShots;
+        }
+        if (health != null) { s.maxLives = health.maxLives; s.invulnerability = health.invulnerabilityTime; s.dodge = health.dodgeChance; }
+        if (movement != null)
+        {
+            s.moveSpeed = movement.speed; s.dashCooldown = movement.dashCooldown;
+            if (movement.TryGetComponent(out DashDamage dash)) s.dashDamage = dash.damage;
+            if (movement.TryGetComponent(out OrbitingOlives olives)) s.olives = olives.count;
+            if (movement.TryGetComponent(out PanelletsRing ring)) s.panellets = ring.count;
+            // les habilitats de foc: l'Ona de calor (El Xef) i el Forn de llenya (El Pizzer)
+            if (movement.TryGetComponent(out ChefAbility ability) && (ability.Chef == 0 || ability.Chef == 4)) s.teFoc = true;
+        }
+        return s;
+    }
+
+    // etiqueta de la carta segons el tipus de plat
     static string TagFor(Boon boon, out Color col)
     {
         if (boon.type == BoonType.Evolution) { col = new Color(0.80f, 0.55f, 0.08f); return "PLAT ESTRELLA"; }
@@ -2015,15 +1876,16 @@ public class BoonManager : MonoBehaviour
         // les cartes es dimensionen segons la pantalla (el Canvas treballa en píxels)
         float sw = Mathf.Max(320f, Ample);
         float sh = Mathf.Max(240f, Alt);
-        float w = Mathf.Clamp(sw * 0.17f, 150f, 320f);
-        float h = Mathf.Clamp(sh * 0.42f, 190f, 460f);
+        int n = Mathf.Max(1, picked.Length);
+        float w = Mathf.Clamp(Mathf.Min(sw * 0.2f, sw * 0.92f / (n * 1.07f)), 150f, 384f); // amb 3 o 4 cartes, més amples
+        float h = Mathf.Clamp(sh * 0.54f, 190f, 680f); // tot l'espai entre el títol i el botó de curar
         float gap = w * 0.07f;
-        float cardY = sh * 0.10f; // les cartes van una mica amunt, els serveis queden a sota
+        float cardY = sh * 0.05f; // les cartes van una mica amunt, els serveis queden a sota
         if (tactil)
         {
             // més grans, i centrades entre el títol i els botons
-            w = Mathf.Clamp((sw - 80f) / (picked.Length * 1.07f), 150f, 320f);
-            h = Mathf.Clamp(sh * 0.58f, 190f, 560f);
+            w = Mathf.Clamp((sw - 80f) / (n * 1.07f), 150f, 400f);
+            h = Mathf.Clamp(sh * 0.61f, 190f, 590f);
             gap = w * 0.07f;
             cardY = (MargeBaix + BotoTactilH - PeuTitol) * 0.5f;
         }
@@ -2042,11 +1904,11 @@ public class BoonManager : MonoBehaviour
         float u = PixelUnit();
         float edge = u;                          // gruix del marc
         float pad = u * 2f;
-        float hh = Mathf.Round(h * (tactil ? 0.40f : 0.46f)); // alçada de la capçalera
+        float hh = Mathf.Round(h * (tactil ? 0.34f : 0.36f)); // alçada de la capçalera (la resta, per al text)
         float iconSize = hh * 0.8f;
         float keyH = u * (tactil ? 14f : 7f);
         int titleSize = Mathf.RoundToInt(Mathf.Clamp(w * 0.105f, 15f, 30f));
-        int descSize = Mathf.RoundToInt(tactil ? Mathf.Clamp(w * 0.09f, 14f, 28f) : Mathf.Clamp(w * 0.078f, 12f, 22f));
+        int descSize = Mathf.RoundToInt(tactil ? Mathf.Clamp(w * 0.09f, 14f, 28f) : Mathf.Clamp(w * 0.075f, 12f, 24f));
         int tagSize = Mathf.RoundToInt(Mathf.Clamp(w * 0.05f, 9f, 15f));
 
         Vector2 top = new Vector2(0.5f, 1f);
@@ -2154,7 +2016,7 @@ public class BoonManager : MonoBehaviour
         int have = taken.ContainsKey(boon) ? taken[boon] : 0;
         if (!IsConsumable(boon) && !restBoons.Contains(boon))
         {
-            int next = have + 1;
+            int next = have + (shiny.Contains(boon) ? 2 : 1);
             string haveText = have == 0 ? "NOU" : (next >= MaxLevel(boon) ? "NIVELL MÀX" : "NIVELL " + next);
             float haveW = haveText.Length * tagSize * 0.68f + u * 4f;
             RectTransform haveRt = MakeFixed(hdr, "Tens", new Vector2(1f, 1f), new Vector2(1f, 1f),
@@ -2188,13 +2050,17 @@ public class BoonManager : MonoBehaviour
         RectTransform descRt = MakeRect(card.transform, "Descripcio", Vector2.zero, Vector2.one,
             new Vector2(edge + pad, edge + pad + keyH + pad), new Vector2(-(edge + pad), -descTop));
         string descText = DescribeBoon(boon);
-        SetBonus completes = SetCompletedBy(boon);
-        if (completes != null)
-            descText += "\n<color=#A8650A>Conjunt " + completes.name + ": " + completes.effect + "</color>";
+        List<SetBonus> completes = SetsCompletedBy(boon);
+        if (completes.Count > 0) // si en completa més d'un, el primer sencer i els altres pel nom (tots no hi caben)
+        {
+            descText += "\n<color=#A8650A><b>Conjunt " + completes[0].name + ":</b> " + completes[0].effect;
+            for (int k = 1; k < completes.Count; k++) descText += (k == 1 ? ". També: " : ", ") + completes[k].name;
+            descText += "</color>";
+        }
         Label(descRt, descText, descSize, TextAlignmentOptions.Top, InkSoft, false, true);
 
         // si aquest plat completa un conjunt, una cinta daurada a la capçalera
-        if (completes != null)
+        if (completes.Count > 0)
         {
             string ribbon = "CONJUNT";
             float ribW = ribbon.Length * tagSize * 0.68f + u * 4f;
@@ -2506,7 +2372,7 @@ public class BoonManager : MonoBehaviour
         float fs = tactil ? 19f : Mathf.Max(15f, Alt * 0.021f);
         // al mòbil, entre els cors (més grans, mira HUD) i el botó PLATS
         RectTransform cr = MakeFixed(zona, "ComptadorPlats", new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(16f, tactil ? -68f : -Mathf.Max(52f, Screen.height * 0.058f)), new Vector2(fs * 26f, fs * 1.5f));
+            new Vector2(16f, tactil ? -68f : -Mathf.Max(52f, Alt * 0.058f)), new Vector2(fs * 26f, fs * 1.5f));
         collectionCounter = Label(cr, "", fs, TextAlignmentOptions.Left, Gold, true, false);
         collectionCounter.textWrappingMode = TextWrappingModes.NoWrap;
         UIStyle.Outline(collectionCounter);
@@ -2518,7 +2384,7 @@ public class BoonManager : MonoBehaviour
         Canvas c = cgo.GetComponent<Canvas>();
         c.renderMode = RenderMode.ScreenSpaceOverlay;
         c.sortingOrder = 650;
-        if (tactil) cgo.AddComponent<CanvasScaler>().scaleFactor = Escala; // (per defecte, mida constant en píxels)
+        if (Escala != 1f) cgo.AddComponent<CanvasScaler>().scaleFactor = Escala; // (per defecte, mida constant en píxels)
         Box(cgo.transform, "Fosc", new Color(0f, 0f, 0f, 0.62f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
         float u = PixelUnit();

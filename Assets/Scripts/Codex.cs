@@ -194,18 +194,31 @@ public class CodexScreen : MonoBehaviour
         }
         RectTransform detail = Rect(root, "Detall", new Vector2(0.66f, y0), new Vector2(0.96f, y1));
         detail.gameObject.AddComponent<Image>().color = new Color(0.16f, 0.11f, 0.09f);
-        detailIcon = Rect(detail, "Icona", new Vector2(0.2f, 0.5f), new Vector2(0.8f, 0.95f)).gameObject.AddComponent<Image>();
+        detailIcon = Rect(detail, "Icona", new Vector2(0.2f, 0.63f), new Vector2(0.8f, 0.97f)).gameObject.AddComponent<Image>();
         detailIcon.preserveAspect = true;
         detailIcon.raycastTarget = false;
-        detailName = EndScreenUI.CreateText(detail, "Nom", "", 40f, new Vector2(0.5f, 0.42f), new Vector2(520f, 60f), Gold, true);
-        detailText = EndScreenUI.CreateText(detail, "Text", "", 28f, new Vector2(0.5f, 0.2f), new Vector2(520f, 220f), Color.white);
+        detailName = EndScreenUI.CreateText(detail, "Nom", "", 40f, new Vector2(0.5f, 0.575f), new Vector2(520f, 60f), Gold, true);
+        detailText = EndScreenUI.CreateText(detail, "Text", "", 28f, new Vector2(0.5f, 0.5f), Vector2.zero, Color.white);
+        RectTransform dt = detailText.rectTransform; // tot el tros de sota del nom
+        dt.anchorMin = new Vector2(0.04f, 0.02f); dt.anchorMax = new Vector2(0.96f, 0.52f);
+        dt.offsetMin = dt.offsetMax = Vector2.zero;
         detailText.textWrappingMode = TextWrappingModes.Normal;
+        AutoMida(detailName, 26f);
+        AutoMida(detailText, 20f);
         detailName.raycastTarget = detailText.raycastTarget = false;
 
         EndScreenUI.CreateButton(root, "Tornar", new Vector2(0.5f, tactil ? 0.066f : 0.06f), tactil ? new Vector2(400f, 114f) : new Vector2(300f, 70f), new Color(0.20f, 0.45f, 0.25f), Close);
 
         RefreshCount();
         ShowTab(0);
+    }
+
+    // si el text no hi cap, la lletra es fa una mica més petita (fins a 'min')
+    static void AutoMida(TextMeshProUGUI t, float min)
+    {
+        t.enableAutoSizing = true;
+        t.fontSizeMax = t.fontSize;
+        t.fontSizeMin = min;
     }
 
     void RefreshCount()
@@ -251,7 +264,7 @@ public class CodexScreen : MonoBehaviour
             bool seen = Codex.DishSeen(b);
             Sprite icon = BoonManager.DishIcon(b);
             Button cell = Cell(i, cols, Mathf.CeilToInt((dishes.Length + Evo.All.Length) / (float)cols), icon, seen, () =>
-                ShowDetail(icon, seen, seen ? b.name : "???", seen ? b.description + "\n\n<color=#FFCC4D>" + TypeName(b.type) + "</color>  ·  " + BoonManager.RarityName(BoonManager.RarityOf(b)) : "Encara no l'has tastat."));
+                ShowDetail(icon, seen, seen ? b.name : "???", seen ? DishText.Receptari(b) + "\n<color=#FFCC4D>" + TypeName(b.type) + "</color>  ·  " + BoonManager.RarityName(BoonManager.RarityOf(b)) : "Encara no l'has tastat."));
             if (first == null) first = cell;
         }
         // els plats estrella, a continuació (amb el fons daurat)
@@ -272,7 +285,7 @@ public class CodexScreen : MonoBehaviour
         {
             Boon b0 = dishes[0];
             bool s0 = Codex.DishSeen(b0);
-            ShowDetail(BoonManager.DishIcon(b0), s0, s0 ? b0.name : "???", s0 ? b0.description : "Encara no l'has tastat.");
+            ShowDetail(BoonManager.DishIcon(b0), s0, s0 ? b0.name : "???", s0 ? DishText.Receptari(b0) : "Encara no l'has tastat.");
         }
         return first;
     }
@@ -308,6 +321,7 @@ public class CodexScreen : MonoBehaviour
             RectTransform trt = tx.rectTransform;
             trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = new Vector2(12f, 2f); trt.offsetMax = new Vector2(-12f, -2f);
             tx.alignment = TextAlignmentOptions.Left;
+            AutoMida(tx, 17f);
             tx.raycastTarget = false;
             if (first == null) first = btn;
         }

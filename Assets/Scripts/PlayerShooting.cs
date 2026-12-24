@@ -245,6 +245,16 @@ public class PlayerShooting : MonoBehaviour
         proj.Launch(dir * projectileSpeed);
     }
 
+    // la part del dany que fan els trets dels costats del ventall (les cartes també ho diuen)
+    public const int MaxExtraShots = 6; // el ventall té un màxim: 7 trets en total
+    public static float SideShare(int total, float sideShot, bool fullFan)
+    {
+        // el ventall reparteix el mal: com més trets, menys en fa cadascun dels dels costats
+        // (3 trets: 0,6 cadascun · 5: 0,36 · 7: 0,3); la Paella exprés en dona més
+        float fanShare = total > 1 ? Mathf.Clamp(1.8f / total, 0.3f, 1f) : 1f;
+        return fullFan ? Mathf.Min(1f, fanShare * 1.6f) : Mathf.Min(sideShot, fanShare); // Paella exprés
+    }
+
     void Shoot(Vector2 baseDir)
     {
         if (projectilePrefabs == null || projectilePrefabs.Length == 0) return;
@@ -260,11 +270,7 @@ public class PlayerShooting : MonoBehaviour
         bool anyCrit = false;
 
         int total = 1 + extraShots;
-        // el ventall reparteix el mal: com més trets, menys en fa cadascun dels dels costats
-        // (3 trets: 0,6 cadascun · 5: 0,36 · 7: 0,3); la Paella exprés en dona més
-        float fanShare = total > 1 ? Mathf.Clamp(1.8f / total, 0.3f, 1f) : 1f;
-        float sideDamage = Mathf.Min(sideShotDamage, fanShare);
-        if (SetBonuses.Has(SetId.FullFan, this)) sideDamage = Mathf.Min(1f, fanShare * 1.6f); // Paella exprés
+        float sideDamage = SideShare(total, sideShotDamage, SetBonuses.Has(SetId.FullFan, this));
         int center = total / 2;
         for (int i = 0; i < total; i++)
         {

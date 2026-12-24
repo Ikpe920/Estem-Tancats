@@ -13,6 +13,7 @@ public class XpCoin : MonoBehaviour
     // l'imant de cada jugador (Coca de llardons i el Rebost); MagnetMul és el del jugador 1
     static readonly float[] magnet = { 1f, 1f, 1f, 1f };
     public static float MagnetMul { get { return magnet[0]; } set { magnet[0] = value; } }
+    public static float MagnetOf(int player) { return magnet[DishOwner.Clamp(player)]; }
     public static void AddMagnet(int player, float v) { magnet[DishOwner.Clamp(player)] += v; }
     static void ResetMagnets(float v) { for (int i = 0; i < magnet.Length; i++) magnet[i] = v; }
     const float BaseMagnet = 1.8f;
