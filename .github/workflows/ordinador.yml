@@ -111,6 +111,47 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Windows i Linux es pengen sense esperar el de Mac: GitHub de vegades no té cap Mac lliure per signar-lo
+  publicar:
+    name: Penjar Windows i Linux
+    needs: construir
+    if: github.ref == 'refs/heads/main' # des d'una altra branca es pot provar, però no es publica
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read # per baixar els fitxers dels passos anteriors
+    steps:
+      - name: Baixar els fitxers i actualitzar la release "ordinador"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern 'joc-*' --dir fitxers
+          fitxers=(fitxers/joc-Windows/EstemTancats-Windows.zip fitxers/joc-Linux/EstemTancats-Linux.tar.gz)
+          ls -l "${fitxers[@]}"
+          {
+            echo "Última versió de prova per a ordinador. S'actualitza sola. Descomprimeix el fitxer sencer abans d'obrir el joc."
+            echo
+            echo "- **Windows:** obre \`EstemTancats.exe\`. Si surt un avís blau, *Més informació → Executa igualment*."
+            echo "- **Linux:** obre \`EstemTancats.x86_64\`."
+            echo "- **Mac:** obre \`EstemTancats\`. El primer cop el Mac el bloqueja: *Configuració del Sistema → Privacitat i seguretat → Obrir igualment*."
+            echo
+            echo "El de Mac es penja una mica després: si la data del fitxer és més antiga que la d'aquí sota, encara és la versió anterior."
+            echo
+            echo "Per jugar en línia, tothom ha de tenir una versió compatible. El mòbil: https://github.com/$GH_REPO/releases/tag/mobil"
+            echo
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Generat: $(TZ=Europe/Madrid date '+%d/%m/%Y %H:%M')"
+          } > notes.md
+          if gh release view ordinador > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/ordinador" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release upload ordinador "${fitxers[@]}" --clobber
+            gh release edit ordinador --prerelease=false --notes-file notes.md
+          else
+            gh release create ordinador "${fitxers[@]}" --target "$GITHUB_SHA" --latest=false \
+              --title "Windows, Linux i Mac: última versió de prova" --notes-file notes.md
+          fi
+
   # Els Mac amb xip d'Apple no obren res sense signar. Aquesta signatura no és de cap desenvolupador (cal pagar Apple):
   # el joc s'obre, però el primer cop cal permetre-ho a la configuració del Mac.
   signar-mac:
@@ -142,41 +183,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # només si han sortit bé tots tres: així la pàgina sempre té la mateixa versió per a tothom
-  publicar:
-    name: Penjar-los a la release
-    needs: signar-mac
-    if: github.ref == 'refs/heads/main' # des d'una altra branca es pot provar, però no es publica
+  penjar-mac:
+    name: Penjar el de Mac
+    needs: [publicar, signar-mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: read # per baixar els fitxers dels passos anteriors
+      actions: read
     steps:
-      - name: Baixar els fitxers i actualitzar la release "ordinador"
+      - name: Afegir-lo a la release "ordinador"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh run download "$GITHUB_RUN_ID" --pattern 'joc-*' --dir fitxers
-          fitxers=(fitxers/joc-Windows/EstemTancats-Windows.zip fitxers/joc-Linux/EstemTancats-Linux.tar.gz fitxers/joc-Mac/EstemTancats-Mac.zip)
-          ls -l "${fitxers[@]}"
-          {
-            echo "Última versió de prova per a ordinador. S'actualitza sola. Descomprimeix el fitxer sencer abans d'obrir el joc."
-            echo
-            echo "- **Windows:** obre \`EstemTancats.exe\`. Si surt un avís blau, *Més informació → Executa igualment*."
-            echo "- **Linux:** obre \`EstemTancats.x86_64\`."
-            echo "- **Mac:** obre \`EstemTancats\`. El primer cop el Mac el bloqueja: *Configuració del Sistema → Privacitat i seguretat → Obrir igualment*."
-            echo
-            echo "Per jugar en línia, tothom ha de tenir una versió compatible. El mòbil: https://github.com/$GH_REPO/releases/tag/mobil"
-            echo
-            echo "- Commit: $GITHUB_SHA"
-            echo "- Generat: $(TZ=Europe/Madrid date '+%d/%m/%Y %H:%M')"
-          } > notes.md
-          if gh release view ordinador > /dev/null 2>&1; then
-            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/ordinador" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release upload ordinador "${fitxers[@]}" --clobber
-            gh release edit ordinador --prerelease=false --notes-file notes.md
-          else
-            gh release create ordinador "${fitxers[@]}" --target "$GITHUB_SHA" --latest=false \
-              --title "Windows, Linux i Mac: última versió de prova" --notes-file notes.md
-          fi
+          gh run download "$GITHUB_RUN_ID" --name joc-Mac --dir .
+          gh release upload ordinador EstemTancats-Mac.zip --clobber
