@@ -134,10 +134,9 @@ public static class Progression
     public static float EnemyCountMul => Difficulty == Difficulty.Dificil ? 1.25f : 1f;
     // ---------- LA RAMPA: fàcil al principi, difícil al final ----------
     // Les primeres onades són més suaus que els números de cada sala, i a mesura que avances s'hi acosten.
-    // Compta l'onada de debò (de 40), no la durada de la partida: el repte del dia (15 onades) és la part fàcil.
+    // Només per als clients: els caps no canvien. Compta l'onada de debò (de 40), no la durada de la partida: el repte del dia (15 onades) és la part fàcil.
 
     const float RampClients = 30f; // onada on els clients ja van a plena força
-    const float RampBosses = 40f;  // i on hi van els caps
 
     // 1 = tota l'ajuda, 0 = cap. A DIFÍCIL, l'ajuda és la meitat
     static float Help(float wave, float from, float to)
@@ -147,19 +146,9 @@ public static class Progression
     }
 
     static float ClientHelp(int wave) { return Help(wave, 1f, RampClients); }
-    static float BossHelp(int wave) { return Help(wave, 5f, RampBosses); }
 
     public static float ClientHealthRamp(int wave) { return 1f - 0.3f * ClientHelp(wave); }
     public static float ClientSpeedRamp(int wave) { return 1f - 0.12f * ClientHelp(wave); }
-
-    // els caps tenen tota la vida: el que canvia és la batalla. Quantes bales, cercles i ajudants treuen
-    // (primer cap: 60%, últim: 85%; a DIFÍCIL, del 88% al 100%)
-    public static float BossAmountRamp(int wave) { return (Difficulty == Difficulty.Dificil ? 1f : 0.85f) - 0.25f * BossHelp(wave); }
-    public static float BossSpeedRamp(int wave) { return 1f - 0.12f * BossHelp(wave); }
-    public static float BossShotRamp(int wave) { return 1f - 0.15f * BossHelp(wave); }
-    // les pauses entre atacs i els avisos a terra duren més: hi ha més temps per disparar i per apartar-se
-    public static float BossRestRamp(int wave) { return (Difficulty == Difficulty.Dificil ? 1f : 1.1f) + 0.35f * BossHelp(wave); }
-    public static float BossWarnRamp(int wave) { return (Difficulty == Difficulty.Dificil ? 1f : 1.05f) + 0.25f * BossHelp(wave); }
 
     public static int ExtraHearts => Difficulty == Difficulty.Facil ? 1 : 0;
     public static float TipsMul => Difficulty == Difficulty.Facil ? 0.75f : Difficulty == Difficulty.Dificil ? 1.5f : 1f;

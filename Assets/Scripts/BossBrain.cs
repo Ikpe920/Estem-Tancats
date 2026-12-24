@@ -514,13 +514,8 @@ public abstract class BossBrain : MonoBehaviour
 
     // ---------- EINES ----------
 
-    // l'onada que compta per a la dificultat (Progression: la rampa)
-    static int RampWave => WaveSpawner.Instance != null ? WaveSpawner.Instance.DifficultyWave : 40;
-
     protected IEnumerator Wait(float seconds)
     {
-        // les pauses de debò (no els temps curts de dins d'un atac) són més llargues als primers caps
-        if (seconds >= 0.8f) seconds *= Progression.BossRestRamp(RampWave);
         float end = Time.time + seconds * (phase3 ? 0.6f : phase2 ? 0.75f : 1f);
         while (Time.time < end) yield return null;
     }
@@ -679,7 +674,7 @@ public abstract class BossBrain : MonoBehaviour
         EnemyProjectile ep = s.GetComponent<EnemyProjectile>();
         if (ep != null) ep.lifetime = 6f;
         Rigidbody2D srb = s.GetComponent<Rigidbody2D>();
-        if (srb != null) srb.linearVelocity = dir * speed * DifficultyShotMul * Progression.BossShotRamp(RampWave);
+        if (srb != null) srb.linearVelocity = dir * speed * DifficultyShotMul;
         // els trets reaprofitats ja el tenen (net i apagat): s'encén en lloc d'afegir-ne un altre
         BossShotFx fx = s.GetComponent<BossShotFx>();
         if (fx == null) fx = s.AddComponent<BossShotFx>();
@@ -707,14 +702,8 @@ public abstract class BossBrain : MonoBehaviour
 
     protected static float Angle(Vector2 v) { return Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg; }
 
-    // quantes coses treu cada atac (Progression: la rampa): menys bales vol dir forats més amples per passar-hi
-    protected static float Amount => Progression.BossAmountRamp(RampWave);
-    protected static int Fewer(int n, int min) { return Mathf.Max(Mathf.Min(n, min), Mathf.RoundToInt(n * Amount)); }
-
     protected List<BossShotFx> Fan(Sprite sprite, Vector2 aim, int n, float spread, float speed, float scale = 0.7f, Color? tint = null)
     {
-        // se'n treuen de dues en dues: si no, la del mig ja no aniria cap a tu
-        if (n > 3) n = Mathf.Max(3, n - 2 * Mathf.RoundToInt(n * (1f - Amount) * 0.5f));
         var list = new List<BossShotFx>();
         float baseA = Angle(aim);
         for (int i = 0; i < n; i++)
@@ -728,7 +717,6 @@ public abstract class BossBrain : MonoBehaviour
 
     protected List<BossShotFx> Ring(Sprite sprite, int n, float speed, float offset = -1f, float scale = 0.7f, Color? tint = null)
     {
-        n = Fewer(n, 6);
         var list = new List<BossShotFx>();
         if (offset < 0f) offset = Random.Range(0f, 360f);
         for (int i = 0; i < n; i++)
@@ -748,7 +736,6 @@ public abstract class BossBrain : MonoBehaviour
     // cercles d'avís a terra; quan s'acaba el temps, crida 'onBlast' a cada punt
     protected IEnumerator Telegraph(List<Vector2> spots, float radius, Color color, float time, System.Action<Vector2> onBlast)
     {
-        time *= Progression.BossWarnRamp(RampWave);
         var rings = new List<SpriteRenderer>();
         foreach (Vector2 p in spots) rings.Add(NetWorld.Track(HazardFx.MakeCircle(p, radius, new Color(color.r, color.g, color.b, 0.1f), -2)));
         foreach (SpriteRenderer r in rings) Destroy(r.gameObject, time + 0.3f); // si el cap mor a mig atac
@@ -772,7 +759,6 @@ public abstract class BossBrain : MonoBehaviour
     // punts al voltant del jugador (un sempre a sota)
     protected List<Vector2> SpotsAroundPlayer(int n, float spread)
     {
-        n = Fewer(n, 2);
         var spots = new List<Vector2> { PlayerPos };
         for (int i = 1; i < n; i++) spots.Add(ClampArena(PlayerPos + Random.insideUnitCircle * spread, 1.5f));
         return spots;
@@ -862,7 +848,6 @@ public abstract class BossBrain : MonoBehaviour
     protected IEnumerator AimLine(float time, float length, float width, Color color, System.Action<Vector2> done)
     {
         hold = true;
-        time *= Progression.BossWarnRamp(RampWave);
         Vector2 dir = ToPlayer;
         SpriteRenderer line = BossFx.Line(Pos, dir, length, width, new Color(color.r, color.g, color.b, WarnA(0.15f)), "AvisCap");
         Destroy(line.gameObject, time + 0.3f);
@@ -1095,7 +1080,7 @@ public class BossChefBrain : BossBrain
             {
                 nextHelpers = Time.time + 14f;
                 Say("AJUDANTS!", new Color(1f, 0.8f, 0.4f));
-                spawner.SpawnMinions(Pos, Fewer(3, 1));
+                spawner.SpawnMinions(Pos, 3);
                 yield return Wait(0.8f);
             }
             var ring = new List<Vector2>();
@@ -1193,12 +1178,12 @@ public class BossVipBrain : BossBrain
             yield return StartCoroutine(Teleport());
             Say("TOT PAGAT!", Money);
             float a = Random.Range(0f, 360f);
-            for (int i = 0, papers = Fewer(14, 6); i < papers && Alive; i++)
+            for (int i = 0; i < 14 && Alive; i++)
             {
                 a += 33f;
                 foreach (BossShotFx f in new[] { Shoot(bill, Dir(a), 5f, 0.75f), Shoot(bill, Dir(a + 180f), 5f, 0.75f) })
                     if (f != null) f.spin = 250f;
-                yield return new WaitForSeconds(0.1f / Amount);
+                yield return new WaitForSeconds(0.1f);
             }
         }
         yield return Wait(1.4f);
@@ -1227,7 +1212,7 @@ public class BossInspectorBrain : BossBrain
         hold = true;
         float a = Random.Range(0f, 360f);
         int arms = phase2 ? 3 : 2;
-        for (float t = 0f; t < 2.2f && Alive; t += 0.13f / Amount)
+        for (float t = 0f; t < 2.2f && Alive; t += 0.13f)
         {
             a += 19f;
             for (int k = 0; k < arms; k++)
@@ -1235,7 +1220,7 @@ public class BossInspectorBrain : BossBrain
                 BossShotFx f = Shoot(paper, Dir(a + k * 360f / arms), 5f, 0.7f);
                 if (f != null) f.spin = 300f;
             }
-            yield return new WaitForSeconds(0.13f / Amount);
+            yield return new WaitForSeconds(0.13f);
         }
         hold = false;
         yield return Wait(0.7f);
@@ -1403,7 +1388,7 @@ public class BossGelaterBrain : BossBrain
         {
             hold = true;
             float a = Random.Range(0f, 360f);
-            for (float t = 0f; t < 2f && Alive; t += 0.12f / Amount)
+            for (float t = 0f; t < 2f && Alive; t += 0.12f)
             {
                 a += 27f;
                 for (int k = 0; k < 2; k++)
@@ -1412,7 +1397,7 @@ public class BossGelaterBrain : BossBrain
                     if (f != null) { f.trail = "neu"; f.slowOnHit = 0.3f; }
                 }
                 if (Random.value < 0.5f) Fx.Snowflake(PlayerPos + Random.insideUnitCircle * 4f + Vector2.up * 3f);
-                yield return new WaitForSeconds(0.12f / Amount);
+                yield return new WaitForSeconds(0.12f);
             }
             hold = false;
             foreach (BossShotFx f in Fan(ball, ToPlayer, 3, 30f, 4.5f, 0.95f))
@@ -1482,7 +1467,7 @@ public class BossTvBrain : BossBrain
             Say("APLAUDIMENTS!", new Color(1f, 0.8f, 0.3f), 1.4f);
             AudioManager.Play("wave_clear", 0.8f, 1.1f);
             Squash.Kick(gameObject, -0.15f, 0.2f);
-            spawner.SpawnMinions(Pos, Fewer(phase2 ? 4 : 3, 1));
+            spawner.SpawnMinions(Pos, phase2 ? 4 : 3);
         }
 
         // a la segona fase: un focus que et persegueix
@@ -1636,7 +1621,7 @@ public class BossGhostBrain : BossBrain
         if (Alive && spawner != null && Random.value < 0.5f)
         {
             Say("CLIENTS DE L'ALTRE MÓN!", Ecto, 1.4f);
-            spawner.SpawnMinions(Pos, Fewer(phase2 ? 4 : 3, 1));
+            spawner.SpawnMinions(Pos, phase2 ? 4 : 3);
             yield return Wait(1f);
         }
         yield return Wait(1f);
