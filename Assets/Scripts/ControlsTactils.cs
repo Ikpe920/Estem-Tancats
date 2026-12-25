@@ -8,7 +8,8 @@ using TMPro;
 // =====================================================================
 //  CONTROLS TÀCTILS (mòbil)
 // =====================================================================
-// Dos joysticks fixos a baix: l'esquerre mou el xef i el dret apunta i dispara. Al voltant del dret hi ha els botons:
+// Dos joysticks fixos a baix: l'esquerre mou el xef i el dret apunta i dispara (o, segons l'opció "Disparar", el botó
+// DISPARAR, que apunta sol, o res si el xef dispara tot sol). Al voltant del dret hi ha els botons:
 // DASH, HABILITAT i BOLCAR. A dalt, PAUSA i PLATS (mantenir).
 // L'objecte només existeix si Plataforma.Tactil; FontTactil llegeix d'aquí el que fan els dits.
 //
@@ -19,8 +20,11 @@ using TMPro;
 [DefaultExecutionOrder(-200)]
 public class ControlsTactils : MonoBehaviour
 {
-    public enum Boto { Dash, Habilitat, Bolcar, Pausa, Plats }
-    const int NumBotons = 5;
+    public enum Boto { Dash, Habilitat, Bolcar, Pausa, Plats, Disparar }
+    const int NumBotons = 6;
+
+    // com es dispara (els números es desen: no els canviïs)
+    public enum ModeDispar { Joystick = 0, Sol = 1, Boto = 2 }
     const int MaxDits = 11;             // els 10 de la pantalla i, en mode de prova, el ratolí
     const float RadiPalanca = 120f;     // en píxels de referència (1920x1080)
     const float MargePalanca = 1.7f;    // el joystick s'agafa fins a aquesta distància del centre (en radis): amb el dit no s'afina
@@ -49,7 +53,11 @@ public class ControlsTactils : MonoBehaviour
     public static bool Toc => tocFrame == Time.frameCount;
 
     // el xef apunta i dispara sol
-    public static bool ApuntaSol => instancia != null && instancia.autoApunta && GamepadInput.Mode == GamepadInput.ControlMode.Tactil;
+    public static bool ApuntaSol => Tactil(ModeDispar.Sol);
+    // el xef apunta sol, però només dispara mentre es manté el botó DISPARAR
+    public static bool ApuntaAmbBoto => Tactil(ModeDispar.Boto);
+    public static bool DisparMantingut { get; private set; }
+    static bool Tactil(ModeDispar m) { return instancia != null && instancia.dispar == m && GamepadInput.Mode == GamepadInput.ControlMode.Tactil; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -59,7 +67,7 @@ public class ControlsTactils : MonoBehaviour
         pausaFins = 0f;
         for (int i = 0; i < NumBotons; i++) premutFrame[i] = -1;
         Moviment = Punteria = Vector2.zero;
-        PlatsMantingut = false;
+        PlatsMantingut = DisparMantingut = false;
     }
 
     // crea o treu els controls segons Plataforma.Tactil (en arrencar, i en canviar el mode de prova)
@@ -80,10 +88,17 @@ public class ControlsTactils : MonoBehaviour
 
     // ---------- OPCIONS (pàgina "Controls tàctils") ----------
 
-    public static bool OpcioApuntaSol
+    // la clau és la de l'antic "Apuntat automàtic": qui el tenia posat el conserva
+    public static ModeDispar OpcioDispar
     {
-        get { return PlayerPrefs.GetInt("tactil_auto", 0) == 1; }
-        set { Desa("tactil_auto", value ? 1 : 0); }
+        get { return (ModeDispar)Mathf.Clamp(PlayerPrefs.GetInt("tactil_auto", 0), 0, 2); }
+        set { Desa("tactil_auto", (int)value); }
+    }
+    public static string NomDispar => OpcioDispar == ModeDispar.Joystick ? "Amb joystick" : OpcioDispar == ModeDispar.Boto ? "Botó, apunta sol" : "Tot sol";
+    // joystick → botó → automàtic
+    public static void CanviaDispar()
+    {
+        OpcioDispar = OpcioDispar == ModeDispar.Joystick ? ModeDispar.Boto : OpcioDispar == ModeDispar.Boto ? ModeDispar.Sol : ModeDispar.Joystick;
     }
     // 0 = petita, 1 = normal, 2 = gran
     public static int OpcioMida
@@ -110,12 +125,13 @@ public class ControlsTactils : MonoBehaviour
         if (instancia != null) instancia.LlegeixOpcions();
     }
 
-    private bool autoApunta, esquerrans;
+    private ModeDispar dispar;
+    private bool esquerrans;
     private float mida = 1f;
 
     void LlegeixOpcions()
     {
-        autoApunta = OpcioApuntaSol;
+        dispar = OpcioDispar;
         esquerrans = OpcioEsquerrans;
         mida = OpcioMida == 0 ? 0.85f : OpcioMida == 2 ? 1.25f : 1f;
         grup.alpha = 1f - OpcioTransparencia / 100f;
@@ -161,17 +177,17 @@ public class ControlsTactils : MonoBehaviour
     }
 
     private readonly Dit[] dits = new Dit[MaxDits];
-    private int ditMou = -1, ditApunta = -1, ditPlats = -1; // quin dit porta cada cosa (-1: cap)
+    private int ditMou = -1, ditApunta = -1, ditPlats = -1, ditDispara = -1; // quin dit porta cada cosa (-1: cap)
     private int idRatoli;
 
     // ho deixa anar tot; els dits que encara toquen no tornen a fer res fins que s'aixequen
     void Allibera()
     {
-        ditMou = ditApunta = ditPlats = -1;
+        ditMou = ditApunta = ditPlats = ditDispara = -1;
         pausaFins = 0f;
         for (int i = 0; i < NumBotons; i++) premutFrame[i] = -1;
         Moviment = Punteria = Vector2.zero;
-        PlatsMantingut = false;
+        PlatsMantingut = DisparMantingut = false;
     }
 
     void Update()
@@ -186,6 +202,7 @@ public class ControlsTactils : MonoBehaviour
                 : Moviment / m * Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(PlayerControls.MoveDeadZone, 0.9f, m));
         Punteria = Palanca(ditApunta, baseApunta, pomApunta);
         PlatsMantingut = ditPlats >= 0;
+        DisparMantingut = ditDispara >= 0;
         if (visible) Dibuixa();
     }
 
@@ -227,6 +244,7 @@ public class ControlsTactils : MonoBehaviour
         if (ditMou == i) ditMou = -1;
         if (ditApunta == i) ditApunta = -1;
         if (ditPlats == i) ditPlats = -1;
+        if (ditDispara == i) ditDispara = -1;
     }
 
     // un dit nou: aquí es decideix què farà fins que s'aixequi
@@ -246,12 +264,13 @@ public class ControlsTactils : MonoBehaviour
             premutFrame[b] = Time.frameCount;
             botons[b].salt = 1f;
             if (b == (int)Boto.Plats) ditPlats = i;
+            else if (b == (int)Boto.Disparar) ditDispara = i;
             else if (b == (int)Boto.Pausa) pausaFins = Time.unscaledTime + 0.4f;
             return;
         }
         if (!jugant) return;
         if (ditMou < 0 && TocaPalanca(baseMou, pos)) ditMou = i;
-        else if (ditApunta < 0 && !autoApunta && TocaPalanca(baseApunta, pos)) ditApunta = i;
+        else if (ditApunta < 0 && dispar == ModeDispar.Joystick && TocaPalanca(baseApunta, pos)) ditApunta = i;
     }
 
     bool TocaPalanca(RectTransform fons, Vector2 pos)
@@ -309,11 +328,12 @@ public class ControlsTactils : MonoBehaviour
         Mostra(Boto.Dash, jugant);
         Mostra(Boto.Habilitat, jugant && habilitat != null);
         Mostra(Boto.Bolcar, jugant && Table.J1PotBolcar);
+        Mostra(Boto.Disparar, jugant && dispar == ModeDispar.Boto);
 
         MostraPalanca(baseMou, pomMou, jugant);
-        MostraPalanca(baseApunta, pomApunta, jugant && !autoApunta);
+        MostraPalanca(baseApunta, pomApunta, jugant && dispar == ModeDispar.Joystick);
 
-        if (!jugant) ditMou = ditApunta = -1;
+        if (!jugant) ditMou = ditApunta = ditDispara = -1;
         if (!enMarxa) ditPlats = -1;
         bool on = botons[(int)Boto.Pausa].visible;
         if (on == visible) return;
@@ -382,6 +402,7 @@ public class ControlsTactils : MonoBehaviour
         FesBoto(Boto.Bolcar, "BOLCAR", new Color(0.25f, 0.35f, 0.50f));
         FesBoto(Boto.Pausa, "PAUSA", UIStyle.Grey);
         FesBoto(Boto.Plats, "PLATS", UIStyle.Grey);
+        FesBoto(Boto.Disparar, "DISPARAR", new Color(0.65f, 0.22f, 0.16f));
         baseMou = Cercle("BaseMoure", new Color(0.12f, 0.08f, 0.09f, 0.6f));
         pomMou = Cercle("PomMoure", UIStyle.Gold);
         baseApunta = Cercle("BaseApuntar", new Color(0.12f, 0.08f, 0.09f, 0.6f));
@@ -446,6 +467,7 @@ public class ControlsTactils : MonoBehaviour
         float x = esquerrans ? 0f : 1f, cap = esquerrans ? mida : -mida;
         PosaPalanca(baseMou, pomMou, new Vector2(1f - x, 0f), new Vector2(-240f * cap, 240f * mida));
         PosaPalanca(baseApunta, pomApunta, new Vector2(x, 0f), new Vector2(240f * cap, 240f * mida));
+        Posa(Boto.Disparar, new Vector2(x, 0f), new Vector2(240f * cap, 240f * mida), 215f * mida); // al lloc del joystick d'apuntar
         Posa(Boto.Dash, new Vector2(x, 0f), new Vector2(465f * cap, 155f * mida), 170f * mida);
         Posa(Boto.Habilitat, new Vector2(x, 0f), new Vector2(450f * cap, 335f * mida), 155f * mida);
         Posa(Boto.Bolcar, new Vector2(x, 0f), new Vector2(240f * cap, 465f * mida), 155f * mida);
@@ -497,7 +519,8 @@ public class ControlsTactils : MonoBehaviour
             BotoTactil b = botons[i];
             if (!b.visible) continue;
             b.salt = Mathf.MoveTowards(b.salt, 0f, Time.unscaledDeltaTime * 5f);
-            b.rt.localScale = Vector3.one * (1f + 0.12f * b.salt);
+            float premut = i == (int)Boto.Disparar && ditDispara >= 0 ? 0.92f : 1f; // enfonsat mentre es manté
+            b.rt.localScale = Vector3.one * (premut + 0.12f * b.salt);
         }
     }
 }

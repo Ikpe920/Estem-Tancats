@@ -27,6 +27,7 @@ public class PauseMenu : MonoBehaviour
     private Button tutorialButton;
     private Button vibrationButton;
     private Button filmButton;
+    private Button disparButton; // només al mòbil
     private TextMeshProUGUI helpText;
     private Button restartButton, menuButton;
     private string menuLabel = "Menú principal"; // en línia canvia (sortir / tancar la partida per a tothom)
@@ -146,6 +147,7 @@ public class PauseMenu : MonoBehaviour
         RefreshTutorialButton();
         RefreshVibration();
         RefreshFilm();
+        if (disparButton != null) SetLabel(disparButton, "Disparar: " + ControlsTactils.NomDispar);
         // en línia, "tornar a començar" tallaria la connexió i faria una partida sola: no hi és
         if (restartButton != null) restartButton.gameObject.SetActive(!NetGame.Active);
         // en línia: el client només surt ell; l'amfitrió tanca la partida de tothom (tots tornen al menú)
@@ -380,7 +382,13 @@ public class PauseMenu : MonoBehaviour
         titol.raycastTarget = false;
         titol.rectTransform.anchoredPosition = new Vector2(0f, 385f);
 
-        continueButton = Boto(p, "Continuar", new Vector2(0f, FilaY(0)), new Vector2(1130f, 125f), new Color(0.20f, 0.45f, 0.25f), Resume);
+        continueButton = Boto(p, "Continuar", new Vector2(-ColumnaX, FilaY(0)), mida, new Color(0.20f, 0.45f, 0.25f), Resume);
+        // com es dispara: es pot anar provant a mitja partida
+        disparButton = Boto(p, "Disparar: " + ControlsTactils.NomDispar, new Vector2(ColumnaX, FilaY(0)), mida, new Color(0.55f, 0.22f, 0.18f), () =>
+        {
+            ControlsTactils.CanviaDispar();
+            SetLabel(disparButton, "Disparar: " + ControlsTactils.NomDispar);
+        });
         restartButton = Boto(p, "Tornar a començar", new Vector2(-ColumnaX, FilaY(1)), mida, new Color(0.55f, 0.33f, 0.12f), Restart);
         menuButton = Boto(p, "Menú principal", new Vector2(ColumnaX, FilaY(1)), mida, gris, GoToMenu);
         tutorialButton = Boto(p, "Tornar a veure el tutorial", new Vector2(-ColumnaX, FilaY(2)), mida, new Color(0.25f, 0.35f, 0.50f), EnableTutorial);
