@@ -100,7 +100,16 @@ public class PlayerShooting : MonoBehaviour
         // mòbil, amb l'apuntat automàtic: dispara sol, i només si hi ha algú a l'abast
         if (ControlsTactils.ApuntaSol && IsMain)
         {
-            if (!NearestTarget(out dir)) return false;
+            if (!NearestTarget(out dir, true)) return false;
+            lastPadAim = dir;
+            return true;
+        }
+        // mòbil, amb el botó DISPARAR: mentre es manté, al client més proper; si no n'hi ha cap a l'abast, cap on camines
+        if (ControlsTactils.ApuntaAmbBoto && IsMain)
+        {
+            if (!ControlsTactils.DisparMantingut) return false;
+            if (!NearestTarget(out dir))
+                dir = ControlsTactils.Moviment.sqrMagnitude > 0.01f ? ControlsTactils.Moviment.normalized : lastPadAim;
             lastPadAim = dir;
             return true;
         }
@@ -152,8 +161,12 @@ public class PlayerShooting : MonoBehaviour
 
     // apuntat automàtic: la direcció del client més proper que es pot tocar (dins de la sala i a l'abast);
     // si tots els que hi ha són darrere d'una caixa, el més proper igualment (el tret la trenca)
-    bool NearestTarget(out Vector2 dir)
+    // 'sol': dispara sense que ho demani ningú; entre el Client VIP i els seus dobles, només al que tinguis a tocar
+    // (si no, faria esclatar els falsos abans de poder triar)
+    const float AbastDobles = 3f;
+    bool NearestTarget(out Vector2 dir, bool sol = false)
     {
+        bool dobles = sol && HiHaDobles();
         Vector2 me = transform.position, covered = Vector2.zero;
         float best = aimAssistRange, bestCovered = aimAssistRange;
         dir = Vector2.zero;
@@ -164,6 +177,7 @@ public class PlayerShooting : MonoBehaviour
             Vector2 at = e.transform.position;
             float d = Vector2.Distance(at, me);
             if (d < 0.01f || d >= best) continue;
+            if (dobles && e.isBoss && d > AbastDobles) continue;
             if (walls != null)
             {
                 // encara entra per una porta: la paret atura els trets
@@ -175,6 +189,15 @@ public class PlayerShooting : MonoBehaviour
         }
         if (dir == Vector2.zero) dir = covered;
         return dir != Vector2.zero;
+    }
+
+    // més d'un cap alhora, i no és el menú Infernal: són el VIP i els dobles (als convidats no els arriba quin és quin)
+    static bool HiHaDobles()
+    {
+        if (BossRush.Active && BossRush.Variant == BossRush.Menu.Infernal) return false;
+        int caps = 0;
+        foreach (Enemy e in Enemy.All) if (e != null && e.isBoss && !e.IsDead) caps++;
+        return caps > 1;
     }
 
     static bool BoxBetween(Vector2 a, Vector2 b)

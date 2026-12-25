@@ -256,7 +256,7 @@ public class OptionsScreen : MonoBehaviour
     {
         Title(p, "CONTROLS TÀCTILS");
         float y = 0.74f, dy = 0.135f;
-        autoAimButton = ToggleRow(p, "Apuntat automàtic", y, () => { ControlsTactils.OpcioApuntaSol = !ControlsTactils.OpcioApuntaSol; RefreshAll(); }); y -= dy;
+        autoAimButton = ToggleRow(p, "Disparar", y, () => { ControlsTactils.CanviaDispar(); RefreshAll(); }); y -= dy;
         sizeButton = ToggleRow(p, "Mida dels controls", y, () => { ControlsTactils.OpcioMida = (ControlsTactils.OpcioMida + 1) % 3; RefreshAll(); }); y -= dy;
         alphaButton = ToggleRow(p, "Transparència", y, () => { ControlsTactils.OpcioTransparencia = (ControlsTactils.OpcioTransparencia + 25) % 100; RefreshAll(); }); y -= dy;
         leftyButton = ToggleRow(p, "Controls per a esquerrans", y, () => { ControlsTactils.OpcioEsquerrans = !ControlsTactils.OpcioEsquerrans; RefreshAll(); }); y -= dy;
@@ -355,7 +355,7 @@ public class OptionsScreen : MonoBehaviour
         SetText(bigTextButton, Accessibility.BigText ? "Sí" : "No");
         SetText(warnButton, Accessibility.StrongWarnings ? "Sí" : "No");
         if (touchPage == null) return;
-        SetText(autoAimButton, ControlsTactils.OpcioApuntaSol ? "Sí" : "No");
+        SetText(autoAimButton, ControlsTactils.NomDispar);
         SetText(sizeButton, ControlsTactils.OpcioMida == 0 ? "Petita" : ControlsTactils.OpcioMida == 1 ? "Normal" : "Gran");
         SetText(alphaButton, ControlsTactils.OpcioTransparencia + "%");
         SetText(leftyButton, ControlsTactils.OpcioEsquerrans ? "Sí" : "No");
@@ -404,13 +404,13 @@ public class OptionsScreen : MonoBehaviour
         if (Plataforma.Tactil)
             kb = "<b><color=#FFCC4D>PANTALLA TÀCTIL</color></b>\n\n" +
                 "Moure's:  <b>joystick esquerre</b>\n" +
-                "Apuntar i llançar plats:  <b>joystick dret</b> (mantenir)\n" +
+                "Apuntar i llançar plats:  <b>joystick dret</b> o botó <b>DISPARAR</b> (mantenir)\n" +
                 "Dash:  <b>DASH</b>\n" +
                 "Habilitat del xef:  <b>HABILITAT</b>\n" +
                 "Bolcar una taula:  <b>BOLCAR</b> (surt quan ets a prop d'una)\n" +
                 "Veure els teus plats:  <b>PLATS</b> (mantenir)\n" +
                 "Pausa:  <b>PAUSA</b>\n\n" +
-                "<size=80%>La mida, el costat i l'apuntat automàtic es canvien a <b>Controls tàctils</b>.</size>";
+                "<size=80%>La mida, el costat i la manera de disparar es canvien a <b>Controls tàctils</b>.</size>";
         TextMeshProUGUI a = EndScreenUI.CreateText(p, "Teclat", kb, 34f, new Vector2(0.29f, 0.5f), new Vector2(780f, 560f), Color.white);
         TextMeshProUGUI b = EndScreenUI.CreateText(p, "Comandament", pad, 34f, new Vector2(0.71f, 0.5f), new Vector2(780f, 560f), Color.white);
         foreach (TextMeshProUGUI t in new[] { a, b })

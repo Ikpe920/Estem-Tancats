@@ -175,12 +175,12 @@ Amb comandament:
 ### Pantalla tàctil (mòbil)
 
 Al telèfon els controls surten a la pantalla, sempre dins de la zona segura:
-- **meitat esquerra**: el joystick de moure surt on poses el dit (com més l'empenys, més corre);
-- **meitat dreta**: el d'apuntar; mentre l'empenys, dispara (amb la mateixa ajuda a apuntar que el comandament);
+- a baix a l'esquerra, el joystick de moure (com més l'empenys, més corre);
+- a baix a la dreta, el d'apuntar; mentre l'empenys, dispara (amb la mateixa ajuda a apuntar que el comandament). Es pot canviar per un botó;
 - a la cantonada dreta, **DASH** i **HABILITAT** (s'hi veu la recàrrega) i **BOLCAR** (només amb una taula a prop);
 - a dalt, **PAUSA** a la dreta i **PLATS** a l'esquerra (mantenir).
 
-A **Opcions → Controls tàctils** (només al mòbil): apuntat automàtic (el xef apunta i dispara sol al client més proper), mida, transparència, controls per a esquerrans i vibració. Si connectes un comandament i el fas servir, els controls s'amaguen; tornen en tocar la pantalla.
+A **Opcions → Controls tàctils** (només al mòbil): com es dispara (amb el joystick; amb un botó **DISPARAR** que, mentre el mantens, apunta sol al client més proper; o tot sol, sense tocar res), mida, transparència, controls per a esquerrans i vibració. La manera de disparar també es canvia al menú de pausa. Si connectes un comandament i el fas servir, els controls s'amaguen; tornen en tocar la pantalla.
 
 Tots els menús es fan servir amb el dit, i el botó d'enrere de l'Android torna a la pantalla anterior. Els plats es trien amb dos tocs: el primer els marca i el segon els tria. Al cooperatiu local, el J2 necessita un comandament Bluetooth.
 

@@ -143,7 +143,9 @@ public class TutorialHints : MonoBehaviour
             case Step.Move:
                 return "Mou-te amb el <b>joystick de " + (esquerrans ? "la dreta" : "l'esquerra") + "</b>";
             case Step.Shoot:
-                return ControlsTactils.OpcioApuntaSol
+                if (ControlsTactils.OpcioDispar == ControlsTactils.ModeDispar.Boto)
+                    return "Mantén premut <b>DISPARAR</b>: el xef apunta sol al client més proper";
+                return ControlsTactils.OpcioDispar == ControlsTactils.ModeDispar.Sol
                     ? "El xef apunta i llança plats <b>tot sol</b>: acosta't als clients"
                     : "Mou el <b>joystick de " + (esquerrans ? "l'esquerra" : "la dreta") + "</b> per apuntar i llançar plats";
             case Step.Dash:

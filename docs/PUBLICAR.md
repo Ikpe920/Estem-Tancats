@@ -162,7 +162,7 @@ SEMPRE HI HA ALGUNA COSA PER DESCOBRIR
 • 37 medalles, 10 reptes i 8 receptes perdudes. I diuen que qui en troba prou rep una visita...
 
 COM VULGUIS
-• Controls tàctils amb mida i transparència ajustables, mode per a esquerrans i apuntat automàtic.
+• Controls tàctils amb mida i transparència ajustables, mode per a esquerrans i tres maneres de disparar: joystick, botó que apunta sol o automàtic.
 • Compatible amb comandament.
 • Tres dificultats i opcions d'accessibilitat: menys sacseig, flaixos més suaus, textos més grans i avisos més marcats.
 
