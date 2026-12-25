@@ -13,6 +13,7 @@ using TMPro;
 //  - PLATS: els que has triat mai. Els altres surten com a silueta amb "???".
 //  - CONJUNTS: els que has completat. Dels altres, es veuen els dos tipus de plat que cal combinar.
 //  - CLIENTS: els clients i caps que has despatxat, amb quants n'has despatxat.
+//    Dels caps, a més, tots els atacs que fan (AtacsCaps).
 // S'obre des del menú principal (botó "Receptari").
 public static class Codex
 {
@@ -139,6 +140,7 @@ public class CodexScreen : MonoBehaviour
     const int Tabs = 6;
     private readonly Button[] tabs = new Button[Tabs];
     private int tab;
+    private string capObert; // la clau del cap del qual es veuen els atacs (null: cap)
     private Boon[] dishes;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -234,9 +236,10 @@ public class CodexScreen : MonoBehaviour
     void ShowTab(int t)
     {
         tab = t;
+        capObert = null;
         for (int i = 0; i < Tabs; i++)
             if (tabs[i] != null) tabs[i].GetComponent<Image>().color = i == t ? new Color(0.55f, 0.40f, 0.15f) : CellCol;
-        for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
+        Buida();
 
         Button first = null;
         if (t == 0) first = BuildDishes();
@@ -247,6 +250,8 @@ public class CodexScreen : MonoBehaviour
         else first = BuildStats();
         if (EventSystem.current != null && first != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
     }
+
+    void Buida() { for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject); }
 
     // al mòbil: quant fa d'alt tota la pestanya (files de 'alt' píxels); a l'ordinador, tot cap a la pantalla
     void Files(int files, float alt) { if (llista != null) llista.Alt(files * alt); }
@@ -331,9 +336,11 @@ public class CodexScreen : MonoBehaviour
 
     // ---------- CLIENTS ----------
 
+    private string tornaA; // en tancar els atacs d'un cap, la seva casella torna a quedar marcada
+
     Button BuildClients()
     {
-        Button first = null;
+        Button first = null, torna = null;
         List<Codex.ClientInfo> clients = Codex.Clients();
         int cols = 7;
         Files(Mathf.CeilToInt(clients.Count / (float)cols), 160f);
@@ -344,10 +351,12 @@ public class CodexScreen : MonoBehaviour
             bool seen = kills > 0;
             Sprite sp = Resources.Load<Sprite>(c.sprite);
             string text = seen
-                ? c.desc + "\n\n<color=#FFCC4D>Despatxats: " + kills + "</color>" + (c.boss ? (BossBrain.BestTime(c.key) > 0f ? "\n<color=#FFCC4D>Millor temps: " + BossRush.Clock(BossBrain.BestTime(c.key)) + "</color>" : "") : "\nSurt a partir de l'onada " + c.firstWave)
+                ? c.desc + (c.boss ? "\n<color=#9EC9FF>" + (Plataforma.Tactil ? "Toca'l" : "Tria'l") + " per veure els seus atacs</color>\n" : "\n") + "\n<color=#FFCC4D>Despatxats: " + kills + "</color>" + (c.boss ? (BossBrain.BestTime(c.key) > 0f ? "\n<color=#FFCC4D>Millor temps: " + BossRush.Clock(BossBrain.BestTime(c.key)) + "</color>" : "") : "\nSurt a partir de l'onada " + c.firstWave)
                 : (c.boss ? "Un cap que encara no has vençut." : "Encara no n'has despatxat cap.") + "\nSurt a partir de l'onada " + c.firstWave + ".";
             Button cell = Cell(i, cols, Mathf.CeilToInt(clients.Count / (float)cols), sp, seen, () => ShowDetail(sp, seen, seen ? c.name : "???", text));
             if (c.boss) cell.GetComponent<Image>().color = new Color(0.32f, 0.14f, 0.14f);
+            if (c.boss && seen) cell.onClick.AddListener(() => ObreAtacs(c));
+            if (c.key == tornaA) torna = cell;
             if (first == null) first = cell;
         }
         if (clients.Count > 0)
@@ -356,7 +365,57 @@ public class CodexScreen : MonoBehaviour
             bool s0 = Codex.Kills(c0.key) > 0;
             ShowDetail(Resources.Load<Sprite>(c0.sprite), s0, s0 ? c0.name : "???", s0 ? c0.desc : "Encara no n'has despatxat cap.");
         }
-        return first;
+        tornaA = null;
+        if (torna != null) torna.GetComponent<CodexHover>().onFocus.Invoke();
+        return torna != null ? torna : first;
+    }
+
+    // els atacs d'un cap, al lloc de la graella (a la dreta hi segueix la seva fitxa)
+    void ObreAtacs(Codex.ClientInfo c)
+    {
+        AudioManager.Play("ui_click");
+        capObert = c.key;
+        Buida();
+        List<AtacsCaps.Atac> atacs = AtacsCaps.De(c.key);
+        int files = atacs.Count + 1;
+        Files(files, 118f);
+        Button enrere = Fila(0, files, "<color=#FFCC4D><b>Tornar als clients</b></color>", new Color(0.20f, 0.45f, 0.25f), TancaAtacs);
+        for (int i = 0; i < atacs.Count; i++)
+        {
+            AtacsCaps.Atac a = atacs[i];
+            string quan = a.quan == AtacsCaps.Quan.MitjaVida ? "a mitja vida" : a.quan == AtacsCaps.Quan.PocaVida ? "quan li queda poca vida" : "";
+            if (quan.Length > 0) quan = "  <size=85%><color=#FF9A40>(" + quan + ")</color></size>";
+            Fila(i + 1, files, "<color=#FFCC4D><b>" + a.nom + "</b></color>" + quan + "\n" + a.desc, new Color(0.32f, 0.14f, 0.14f), null);
+        }
+        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(enrere.gameObject);
+    }
+
+    void TancaAtacs()
+    {
+        AudioManager.Play("ui_back");
+        tornaA = capObert;
+        ShowTab(2);
+    }
+
+    // una fila de tot l'ample amb text (i, si té acció, botó)
+    Button Fila(int fila, int files, string text, Color color, UnityEngine.Events.UnityAction accio)
+    {
+        float h = 1f / files;
+        RectTransform r = Rect(content, "Fila", new Vector2(0.005f, 1f - (fila + 1) * h + 0.004f), new Vector2(0.995f, 1f - fila * h - 0.004f));
+        Image img = r.gameObject.AddComponent<Image>();
+        img.color = color;
+        TextMeshProUGUI tx = EndScreenUI.CreateText(r, "Text", text, 24f, new Vector2(0.5f, 0.5f), Vector2.zero, Color.white);
+        RectTransform t = tx.rectTransform;
+        t.anchorMin = Vector2.zero; t.anchorMax = Vector2.one;
+        t.offsetMin = new Vector2(16f, 2f); t.offsetMax = new Vector2(-16f, -2f);
+        tx.alignment = TextAlignmentOptions.Left;
+        tx.textWrappingMode = TextWrappingModes.Normal;
+        AutoMida(tx, 16f);
+        tx.raycastTarget = false;
+        Button b = r.gameObject.AddComponent<Button>(); // totes: amb el comandament, la llista del mòbil segueix la triada
+        b.targetGraphic = img;
+        if (accio != null) b.onClick.AddListener(accio);
+        return b;
     }
 
     // ---------- RECEPTES PERDUDES ----------
@@ -536,6 +595,7 @@ public class CodexScreen : MonoBehaviour
     {
         bool back = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                  || (GamepadInput.ActivePad != null && GamepadInput.ActivePad.buttonEast.wasPressedThisFrame);
+        if (back && capObert != null) { TancaAtacs(); return; }
         if (back) { Close(); return; }
         // canviar de pestanya: Q / E o els botons superiors del comandament
         bool prev = (Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame) || (GamepadInput.ActivePad != null && GamepadInput.ActivePad.leftShoulder.wasPressedThisFrame);
