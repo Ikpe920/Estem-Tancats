@@ -96,7 +96,7 @@ Al menú principal, el **Rebost** ven 14 millores permanents amb propines: fins 
 També al menú principal, el **Receptari i Bestiari** guarda tot el que has descobert entre partides, en 6 pestanyes (es canvia amb Q/E o LB/RB):
 - **Plats**: els que has triat (els altres surten com a silueta amb "???") i els plats estrella amb la seva recepta.
 - **Conjunts**: els que has completat, i dels altres, quins dos tipus de plat cal combinar.
-- **Clients** (el **Bestiari**): tots els clients, els especials i els caps, amb quants n'has despatxat i des de quina onada surten; dels caps, també el punt feble i el millor temps.
+- **Clients** (el **Bestiari**): tots els clients, els especials i els caps, amb quants n'has despatxat i des de quina onada surten; dels caps, també el punt feble, el millor temps i, en triar-los, tots els atacs que fan i com escapar-se'n (cal haver-los vençut un cop).
 - **Receptes**: les receptes perdudes que has trobat.
 - **Medalles**: les que tens i les que falten.
 - **Xifres**: estadístiques de totes les partides i el millor temps contra cada cap.
