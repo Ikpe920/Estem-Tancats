@@ -214,6 +214,19 @@ public class ActManager : MonoBehaviour
     static bool IntertitleCut(int seq) { return NetGame.IsPuppetWorld && (remoteTitleEnd >= seq || remoteIntertitleSkip >= seq); }
     // aquest ordinador atura el joc pels cartells (en línia, només l'amfitrió: el món és seu)
     bool PausesForTitle => pauseForTitle && !NetGame.IsClientOnly;
+    // client: la sala de l'amfitrió (arriba amb l'estat de la partida). Si s'ha perdut el canvi de sala (el navegador
+    // encara carregava, o s'ha entrat a mitja partida), s'hi posa de cop.
+    private bool changingAct;       // ara es fa el canvi de sala
+    private float wrongActSince = -1f;
+    public void ApplyNetAct(int act)
+    {
+        if (changingAct || act == currentAct) { wrongActSince = -1f; return; }
+        if (wrongActSince < 0f) { wrongActSince = Time.unscaledTime; return; }
+        if (Time.unscaledTime - wrongActSince < 1.5f) return; // potser l'avís del canvi és a punt d'arribar
+        wrongActSince = -1f;
+        ApplyAct(act);
+    }
+
     // ara mateix el joc està aturat pels cartells (la pausa en línia no el torna a posar en marxa al damunt)
     public bool PausedForTitle { get; private set; }
 
@@ -402,6 +415,7 @@ public class ActManager : MonoBehaviour
         seq = titleSeq;
         if (forcedNext < 0) NetGameState.Flow(FlowKind.ActTransition, next, seq); // en línia: els clients fan el mateix canvi
 
+        changingAct = true;
         bool pauses = PausesForTitle;
         bool wasPaused = Time.timeScale == 0f;
         if (pauses) { Time.timeScale = 0f; PausedForTitle = true; }
@@ -430,6 +444,7 @@ public class ActManager : MonoBehaviour
         yield return StartCoroutine(ShowTitle(seq));
 
         transitioning = false;
+        changingAct = false;
         if (pauses && !wasPaused) Time.timeScale = 1f;
         if (pauses) PausedForTitle = false;
         if (forcedNext < 0) NetGameState.Flow(FlowKind.TitleEnd, seq); // en línia: els clients tanquen els seus cartells

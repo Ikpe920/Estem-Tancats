@@ -157,7 +157,8 @@ public class FrostZone : MonoBehaviour
         z.sr.sprite = Fx.FrostGround(); // terra glaçat amb esquerdes
         z.baseColor = new Color(1f, 1f, 1f, 0.85f);
         z.sr.color = z.baseColor;
-        Fx.FrostBurst(pos, radius * 0.6f);
+        NetDish.Send(DishFx.Gel, null, pos, default, radius, duration); // en línia: els altres també la veuen
+        using (NetFx.LocalOnly()) Fx.FrostBurst(pos, radius * 0.6f);
         z.sr.sortingOrder = -2;
     }
 

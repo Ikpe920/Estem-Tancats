@@ -88,10 +88,14 @@ public class NetPlayer : NetworkBehaviour
 
     // el jugador local que arriba del servidor: Mirror li posarà la posició i la mida del missatge;
     // la posició és bona (al costat de l'amfitrió), però la mida la conserva
-    public static GameObject PrepareLocalFromServer(GameObject player)
+    // 'pos' = on l'ha fet aparèixer l'amfitrió. El NetworkTransform envia només el que canvia de la posició: els dos
+    // ordinadors han de començar a comptar des del mateix punt (si no, l'amfitrió el veu sempre mogut cap a un costat)
+    public static GameObject PrepareLocalFromServer(GameObject player, Vector3 pos)
     {
         Vector3 scale = player.transform.localScale;
+        player.transform.position = pos;
         PrepareLocal(player);
+        player.GetComponent<NetworkTransformReliable>().ResetState(); // el punt de partida: 'pos'
         NetPlayer np = player.GetComponent<NetPlayer>();
         if (np != null) { np.keepPose = true; np.keepScale = scale; }
         return player;

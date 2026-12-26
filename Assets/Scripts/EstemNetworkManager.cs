@@ -615,7 +615,7 @@ public class EstemNetworkManager : NetworkManager
             Debug.LogWarning("Xarxa: no hi ha cap jugador a l'escena");
             return null;
         }
-        if (msg.isOwner) return NetPlayer.PrepareLocalFromServer(local.gameObject);
+        if (msg.isOwner) return NetPlayer.PrepareLocalFromServer(local.gameObject, msg.position);
         return NetPlayer.CreateGhost(local.gameObject, msg.position, 0);
     }
 

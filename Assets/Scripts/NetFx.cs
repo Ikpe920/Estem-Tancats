@@ -10,7 +10,8 @@ public enum NetFxKind : byte
     IceShatter, Glass, Dust, Sparkles, Popup, Shake, Sound, DamageNumber, Squash,
     SpawnWarning, // a = segons
     Burn,         // netId = l'enemic que crema, a = segons
-    Ability       // l'habilitat d'un xef (només la part visual): mira ChefAbility.PlayRemote
+    Ability,      // l'habilitat d'un xef (només la part visual): mira ChefAbility.PlayRemote
+    Dish          // el dibuix d'un plat (color.r = quin): mira NetDish
 }
 
 // un efecte (què és cada camp depèn del tipus: mira Apply)
@@ -60,6 +61,7 @@ public static class NetFx
         serverGotThisFrame = 0;
         skipConn = null;
         abilityWindow.Clear();
+        dishWindow.Clear();
         inGame = false;
         SceneManager.activeSceneChanged -= OnSceneChanged;
         SceneManager.activeSceneChanged += OnSceneChanged;
@@ -122,7 +124,7 @@ public static class NetFx
             case NetFxKind.Explosion: case NetFxKind.FrostBurst: case NetFxKind.Hit: case NetFxKind.Poof:
             case NetFxKind.Shockwave: case NetFxKind.Scorch: case NetFxKind.FlameJet: case NetFxKind.IceShatter:
             case NetFxKind.Glass: case NetFxKind.Dust: case NetFxKind.Sparkles:
-            case NetFxKind.Ability:
+            case NetFxKind.Ability: case NetFxKind.Dish:
                 return true;
         }
         return false;
@@ -147,15 +149,17 @@ public static class NetFx
 
     // habilitats: com a molt unes quantes per segon i client (un client trucat no pot omplir l'amfitrió d'efectes)
     static readonly System.Collections.Generic.Dictionary<int, Vector2> abilityWindow = new System.Collections.Generic.Dictionary<int, Vector2>();
-    static bool AbilityAllowed(NetworkConnectionToClient conn)
+    // els plats van a part: n'hi ha que en fan molts (el foc del dash, les flames)
+    static readonly System.Collections.Generic.Dictionary<int, Vector2> dishWindow = new System.Collections.Generic.Dictionary<int, Vector2>();
+    static bool Allowed(System.Collections.Generic.Dictionary<int, Vector2> window, NetworkConnectionToClient conn, float max)
     {
         if (conn == null) return false;
         float now = Time.unscaledTime;
-        abilityWindow.TryGetValue(conn.connectionId, out Vector2 w); // x = inici de la finestra, y = quantes
+        window.TryGetValue(conn.connectionId, out Vector2 w); // x = inici de la finestra, y = quantes
         if (now - w.x > 1f) w = new Vector2(now, 0f);
         w.y++;
-        abilityWindow[conn.connectionId] = w;
-        return w.y <= 8f;
+        window[conn.connectionId] = w;
+        return w.y <= max;
     }
 
     static void OnClientFx(NetworkConnectionToClient conn, NetFxMsg m)
@@ -163,7 +167,12 @@ public static class NetFx
         if (!inGame || !ClientRelayable(m.kind)) return;
         if (Time.frameCount != serverFrame) { serverFrame = Time.frameCount; serverGotThisFrame = 0; }
         if (++serverGotThisFrame > MaxClientPerFrame * 3) return;
-        if (m.kind == NetFxKind.Ability && !AbilityAllowed(conn)) return;
+        if (m.kind == NetFxKind.Ability && !Allowed(abilityWindow, conn, 8f)) return;
+        if (m.kind == NetFxKind.Dish)
+        {
+            if (!Allowed(dishWindow, conn, 60f)) return;
+            if (m.netId != 0) m.netId = conn.identity != null ? conn.identity.netId : 0; // només del seu xef
+        }
         // valors raonables (un client no pot omplir la pantalla de l'amfitrió)
         m.a = Mathf.Clamp(m.a, 0f, 30f);
         m.b = Mathf.Clamp(m.b, 0f, 30f);
@@ -235,6 +244,10 @@ public static class NetFx
                 // sense tornar a enviar els efectes de dins un per un
                 Send(m.kind, m.pos, m.vec, m.a, m.b, m.color, null, m.netId);
                 using (LocalOnly()) ChefAbility.PlayRemote(m.pos, m.vec, m.a, m.color, m.netId);
+                break;
+            case NetFxKind.Dish:
+                Send(m.kind, m.pos, m.vec, m.a, m.b, m.color, null, m.netId); // com les habilitats: tal qual als altres clients
+                using (LocalOnly()) NetDish.Play(m);
                 break;
             case NetFxKind.Squash:
                 if (NetworkClient.spawned.TryGetValue(m.netId, out NetworkIdentity ni) && ni != null)

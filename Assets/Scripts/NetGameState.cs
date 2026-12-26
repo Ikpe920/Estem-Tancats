@@ -11,6 +11,7 @@ public struct GameStateMsg : NetworkMessage
     public float comboLeft, scoreMul;
     public bool noShooting, bossMusic;
     public byte difficulty; // la dificultat de la partida (la de l'amfitrió, per a tothom)
+    public byte act;        // la sala on és l'amfitrió
 }
 
 public enum FlowKind : byte
@@ -149,6 +150,7 @@ public static class NetGameState
             noShooting = WaveEvents.NoShooting,
             bossMusic = HostBossMusic,
             difficulty = (byte)Progression.Difficulty,
+            act = (byte)(ws != null && ws.actManager != null ? ws.actManager.currentAct : 0),
         };
     }
 
@@ -161,7 +163,7 @@ public static class NetGameState
         bool same = m.wave == last.wave && m.inWave == last.inWave && m.score == last.score && m.combo == last.combo
                     && m.maxCombo == last.maxCombo && Mathf.Abs(m.scoreMul - last.scoreMul) < 0.001f
                     && m.noShooting == last.noShooting && m.bossMusic == last.bossMusic
-                    && m.difficulty == last.difficulty;
+                    && m.difficulty == last.difficulty && m.act == last.act;
         if (same && Time.unscaledTime - lastFullSend < Keepalive) return;
         last = m;
         lastFullSend = Time.unscaledTime;
@@ -192,7 +194,11 @@ public static class NetGameState
         if (NetworkServer.active) return;
         Progression.SetHostDifficulty(m.difficulty);
         if (ScoreManager.Instance != null) ScoreManager.Instance.ApplyNet(m.score, m.combo, m.maxCombo, m.comboLeft, m.scoreMul);
-        if (WaveSpawner.Instance != null) WaveSpawner.Instance.currentWave = m.wave;
+        if (WaveSpawner.Instance != null)
+        {
+            WaveSpawner.Instance.currentWave = m.wave;
+            if (WaveSpawner.Instance.actManager != null) WaveSpawner.Instance.actManager.ApplyNetAct(m.act);
+        }
         WaveEvents.NoShooting = m.noShooting;
         if (m.bossMusic != bossMusicNow)
         {
