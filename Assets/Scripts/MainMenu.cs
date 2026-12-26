@@ -115,12 +115,6 @@ public class MainMenu : MonoBehaviour
     {
         Time.timeScale = 1f;
         if (ChefSelectScreen.IsOpen || NetLobbyScreen.IsOpen) return;
-        if (Plataforma.Web)
-        {
-            // un navegador no pot obrir sales ni buscar-ne a la xarxa: falta el servidor que uneixi els jugadors
-            StartCoroutine(ShowNotice("El joc en línia encara no funciona a la versió web", 2.5f));
-            return;
-        }
         BossRush.Active = false;
         DailyChallenge.Active = false;
         CoopLocal.ClearLobby();

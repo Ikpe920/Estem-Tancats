@@ -17,7 +17,7 @@ x = await obre(C + "?rol=amfitrio&clau=altra"); assert.deepEqual(await x.rep(), 
 const c1 = await obre(C); assert.deepEqual(await c1.rep(), [0]); assert.deepEqual(await a.rep(), [3, 1]);
 const c2 = await obre(C); assert.deepEqual(await c2.rep(), [0]); assert.deepEqual(await a.rep(), [3, 2]);
 c1.envia([2, 7, 8]); assert.deepEqual(await a.rep(), [2, 1, 7, 8]);
-a.envia([9]); a.envia([2, 1, 2, 0, 0, 0, 5, 6, 2, 1, 0, 0, 0, 9]);                              // un missatge amb dos destins
+a.envia([9]); assert.deepEqual(await a.rep(), [9]); a.envia([2, 1, 2, 0, 0, 0, 5, 6, 2, 1, 0, 0, 0, 9]);                              // un missatge amb dos destins
 assert.deepEqual(await c1.rep(), [2, 5, 6]); assert.deepEqual(await c2.rep(), [2, 9]);
 a.envia([2, 1, 255, 0, 0, 0, 1]);                                                               // mida falsa: no passa res
 const gros = new Array(300000).fill(3); c2.envia([2, ...gros]); assert.equal((await a.rep()).length, 300002);

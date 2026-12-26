@@ -185,6 +185,7 @@ public class NetPause : MonoBehaviour
                 b.AddMessage(msg.ToArraySegment(), NetworkTime.localTime);
                 if (!b.GetBatch(paquet)) return;
                 for (int i = 0; i < 3; i++) Transport.active.ClientSend(paquet.ToArraySegment(), Channels.Unreliable);
+                if (Transport.active is NetRelay sales) sales.Buida(); // per internet s'ajunta tot fins al final del fotograma
             }
         }
         catch (System.Exception e) { Debug.LogException(e); }

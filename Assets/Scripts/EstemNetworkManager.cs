@@ -24,7 +24,7 @@ public struct LobbyChefMessage : NetworkMessage
 }
 
 // =====================================================================
-//  EL GESTOR DE XARXA DEL JOC (Mirror + KCP, port 7777)
+//  EL GESTOR DE XARXA DEL JOC (Mirror; KCP al port 7777 a la xarxa local, NetRelay per internet)
 // =====================================================================
 // Es crea en temps d'execució (no és a cap escena) i sobreviu als canvis d'escena.
 // No hi ha cap prefab de jugador: el jugador de l'escena de cada ordinador es converteix en objecte de xarxa;
@@ -48,6 +48,7 @@ public class EstemNetworkManager : NetworkManager
     // client: el nostre número de jugador (-1 = encara no ens han acceptat)
     public static int MySlot { get; private set; } = -1;
 
+    private Transport perInternet, perXarxaLocal; // (al navegador, el segon no hi és)
     private bool leaving;          // hem marxat nosaltres (no és una desconnexió inesperada)
     private bool clientConnected;  // el client ha arribat a connectar
     private bool gotLobbyInfo;     // l'amfitrió ens ha acceptat a la sala
@@ -87,10 +88,17 @@ public class EstemNetworkManager : NetworkManager
         // es configura apagat: el transport llegeix la configuració al seu Awake
         GameObject go = new GameObject("Xarxa");
         go.SetActive(false);
-        kcp2k.KcpTransport kcp = go.AddComponent<kcp2k.KcpTransport>();
-        kcp.Port = NetGame.Port;
+        NetRelay relay = go.AddComponent<NetRelay>();
+        kcp2k.KcpTransport kcp = null;
+        if (!Plataforma.Web) // un navegador només pot jugar per internet
+        {
+            kcp = go.AddComponent<kcp2k.KcpTransport>();
+            kcp.Port = NetGame.Port;
+        }
         EstemNetworkManager m = go.AddComponent<EstemNetworkManager>();
-        m.transport = kcp;
+        m.perInternet = relay;
+        m.perXarxaLocal = kcp;
+        m.transport = kcp != null ? (Transport)kcp : relay;
         m.authenticator = go.AddComponent<VersioAuthenticator>(); // només s'hi entra amb la mateixa versió del joc
         m.playerPrefab = null;
         m.autoCreatePlayer = false;              // els jugadors els afegim a mà (OnClientSceneChanged)
@@ -123,6 +131,13 @@ public class EstemNetworkManager : NetworkManager
         base.Update();
         // (aquí i no quan arriba el missatge: Mirror encara n'està llegint)
         if (avisVersio != null && !leaving && NetworkClient.active && !NetworkServer.active) NetworkClient.Disconnect();
+        // no hi ha hagut manera d'obrir la sala per internet
+        if (NetRelay.HaFallat && NetRelay.EnUs && NetworkServer.active)
+        {
+            string motiu = NetRelay.Motiu;
+            Shutdown();
+            NetGame.StatusMessage = motiu;
+        }
         if (raiseNextFrame)
         {
             raiseNextFrame = false;
@@ -132,9 +147,17 @@ public class EstemNetworkManager : NetworkManager
 
     // ---------- API (la fa servir NetGame) ----------
 
-    public void HostGame()
+    // per quin camí anirà la partida que ve (amb l'anterior ja tancada)
+    void TriaTransport(bool internet)
+    {
+        transport = internet || perXarxaLocal == null ? perInternet : perXarxaLocal;
+        Transport.active = transport;
+    }
+
+    public void HostGame(bool internet)
     {
         if (NetGame.Active) Shutdown();
+        TriaTransport(internet);
         ResetLobby();
         leaving = false;
         Stopping = false;
@@ -153,14 +176,16 @@ public class EstemNetworkManager : NetworkManager
             NetworkServer.Shutdown();
             RoomDiscovery.StopAdvertising();
             ResetLobby();
-            NetGame.StatusMessage = "No s'ha pogut crear la partida (el port " + NetGame.Port + " ja està ocupat?)";
+            NetGame.StatusMessage = NetRelay.EnUs ? "No s'ha pogut crear la partida"
+                : "No s'ha pogut crear la partida (el port " + NetGame.Port + " ja està ocupat?)";
         }
         NetGame.RaiseLobbyChanged();
     }
 
-    public void JoinGame(string address)
+    public void JoinGame(string address, bool internet)
     {
         if (NetGame.Active) Shutdown();
+        TriaTransport(internet);
         ResetLobby();
         leaving = false;
         Stopping = false;
@@ -533,7 +558,7 @@ public class EstemNetworkManager : NetworkManager
 
         // no l'hem tancat nosaltres: s'explica al menú
         if (avisVersio != null) NetGame.StatusMessage = avisVersio;
-        else if (!clientConnected) NetGame.StatusMessage = "No s'ha pogut connectar a " + joinAddress;
+        else if (!clientConnected) NetGame.StatusMessage = NetRelay.EnUs && NetRelay.Motiu != null ? NetRelay.Motiu : "No s'ha pogut connectar a " + joinAddress;
         else if (!gotLobbyInfo) NetGame.StatusMessage = "No s'ha pogut entrar a la sala (potser és plena, s'ha acabat o és d'una altra versió del joc)";
         else if (timedOut) NetGame.StatusMessage = "S'ha perdut la connexió amb l'amfitrió";
         else NetGame.StatusMessage = "L'amfitrió ha tancat la partida";

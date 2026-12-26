@@ -15,6 +15,7 @@ using TMPro;
 // se n'escull una o se'n crea una de nova amb un nom. A la sala, cada jugador tria el seu xef
 // i l'amfitrió prem COMENÇAR: tothom passa a l'escena del joc (i aquesta pantalla desapareix sola amb el menú).
 // Si la sala no surt (una VPN que no passa la difusió...), "Per IP..." permet escriure l'adreça de l'amfitrió.
+// Per internet (NetRelay): la sala té un codi curt, i s'hi entra amb "Entrar amb codi". Al navegador només hi ha això.
 // Només parla amb la xarxa a través de NetGame i RoomDiscovery.
 public class NetLobbyScreen : MonoBehaviour
 {
@@ -29,7 +30,7 @@ public class NetLobbyScreen : MonoBehaviour
     const int MaxRows = 5;
 
     enum State { None, Offline, Hosting, Connecting, Connected }
-    enum OfflinePage { Browser, Create, ByIp }
+    enum OfflinePage { Browser, Create, ByIp, ByCode }
 
     private MainMenu menu;
     private float born;
@@ -48,20 +49,23 @@ public class NetLobbyScreen : MonoBehaviour
     const float StatusY = 0.87f; // al mòbil, on surten els avisos
     private TextMeshProUGUI statusText, titleText;
     // pàgines
-    private RectTransform browserPage, createPage, ipPage, connectingPage, lobbyPage;
+    private RectTransform browserPage, createPage, ipPage, codePage, connectingPage, lobbyPage;
     // llista de sales
     private readonly Button[] rowBtns = new Button[MaxRows];
     private readonly TextMeshProUGUI[] rowLabels = new TextMeshProUGUI[MaxRows];
     private readonly CanvasGroup[] rowGroups = new CanvasGroup[MaxRows];
     private readonly RoomDiscovery.Room[] rowRooms = new RoomDiscovery.Room[MaxRows];
     private TextMeshProUGUI emptyText;
-    private Button createBtn, byIpBtn, backBtn;
+    private Button createBtn, byCodeBtn, byIpBtn, backBtn;
     // crear sala
     private TMP_InputField nameField;
-    private Button createOkBtn, createCancelBtn;
+    private Button createOkBtn, createLanBtn, createCancelBtn;
     // per IP
     private TMP_InputField ipField;
     private Button joinBtn, ipCancelBtn;
+    // amb codi
+    private TMP_InputField codeField;
+    private Button codeOkBtn, codeCancelBtn;
     // connectant
     private TextMeshProUGUI connectingText;
     private Button cancelConnectBtn;
@@ -119,7 +123,8 @@ public class NetLobbyScreen : MonoBehaviour
 
         // ---------- LES SALES DE LA XARXA ----------
         browserPage = Page(root, "Sales");
-        Label(browserPage, "Sales a la teva xarxa (un jugador per " + (tactil ? "dispositiu" : "ordinador") + ", fins a 4):", 30f, new Vector2(0.5f, tactil ? 0.815f : 0.74f), new Vector2(1500f, tactil ? 40f : 50f), Soft, false);
+        bool web = Plataforma.Web; // al navegador no es poden buscar sales a la xarxa local ni entrar-hi per IP
+        if (!web) Label(browserPage, "Sales a la teva xarxa (un jugador per " + (tactil ? "dispositiu" : "ordinador") + ", fins a 4):", 30f, new Vector2(0.5f, tactil ? 0.815f : 0.74f), new Vector2(1500f, tactil ? 40f : 50f), Soft, false);
         for (int i = 0; i < MaxRows; i++)
         {
             int captured = i;
@@ -132,10 +137,12 @@ public class NetLobbyScreen : MonoBehaviour
             b.gameObject.SetActive(false);
         }
         emptyText = Label(browserPage, "", 30f, new Vector2(0.5f, 0.5f), new Vector2(1400f, 160f), new Color(1f, 1f, 1f, 0.7f), false);
-        createBtn = EndScreenUI.CreateButton(browserPage, "CREAR SALA", new Vector2(0.3f, tactil ? 0.07f : 0.2f), new Vector2(420f, tactil ? 116f : 86f), UIStyle.Green, ShowCreate);
-        byIpBtn = EndScreenUI.CreateButton(browserPage, "Per IP...", new Vector2(0.53f, tactil ? 0.07f : 0.2f), new Vector2(280f, tactil ? 116f : 72f), OnlineCol, ShowByIp);
-        backBtn = EndScreenUI.CreateButton(browserPage, "Tornar", new Vector2(0.72f, tactil ? 0.07f : 0.2f), new Vector2(260f, tactil ? 116f : 72f), BackCol, () => Close(true));
-        Label(browserPage, (Plataforma.Mobil ? "Cal ser tots al mateix Wi-Fi." : "Cal ser a la mateixa xarxa (o en una VPN com ZeroTier o Radmin).") + " Si no surt cap sala, el tallafocs ha de deixar passar\n"
+        createBtn = EndScreenUI.CreateButton(browserPage, "CREAR SALA", new Vector2(web ? 0.28f : 0.18f, tactil ? 0.07f : 0.2f), new Vector2(380f, tactil ? 116f : 86f), UIStyle.Green, ShowCreate);
+        byCodeBtn = EndScreenUI.CreateButton(browserPage, "Entrar amb codi", new Vector2(web ? 0.52f : 0.42f, tactil ? 0.07f : 0.2f), new Vector2(400f, tactil ? 116f : 86f), OnlineCol, ShowByCode);
+        byIpBtn = EndScreenUI.CreateButton(browserPage, "Per IP...", new Vector2(0.63f, tactil ? 0.07f : 0.2f), new Vector2(280f, tactil ? 116f : 72f), OnlineCol, ShowByIp);
+        byIpBtn.gameObject.SetActive(!web);
+        backBtn = EndScreenUI.CreateButton(browserPage, "Tornar", new Vector2(web ? 0.74f : 0.81f, tactil ? 0.07f : 0.2f), new Vector2(260f, tactil ? 116f : 72f), BackCol, () => Close(true));
+        if (!web) Label(browserPage, "Per internet: crea una sala i digues el codi als altres. A la llista, " + (Plataforma.Mobil ? "només les del mateix Wi-Fi." : "només les de la mateixa xarxa.") + " Si no surt cap sala, el tallafocs ha de deixar passar\n"
               + "els ports UDP " + NetGame.Port + " i " + NetGame.DiscoveryPort + "; també us podeu unir amb la IP de l'amfitrió.",
               24f, new Vector2(0.5f, tactil ? 0.177f : 0.085f), new Vector2(1700f, tactil ? 70f : 80f), new Color(1f, 0.95f, 0.88f, 0.65f), false);
         LinkRows(0);
@@ -144,10 +151,15 @@ public class NetLobbyScreen : MonoBehaviour
         createPage = Page(root, "CrearSala");
         Label(createPage, "Posa un nom a la sala (el veuran els altres):", 34f, new Vector2(0.5f, tactil ? 0.93f : 0.62f), new Vector2(1400f, 60f), Soft, false);
         nameField = BuildField(createPage, new Vector2(0.5f, tactil ? 0.81f : 0.51f), new Vector2(tactil ? 1000f : 720f, tactil ? 112f : 86f), "Nom de la sala", RoomDiscovery.MaxNameLength, CreateRoom);
-        createOkBtn = EndScreenUI.CreateButton(createPage, "CREAR", new Vector2(0.41f, tactil ? 0.57f : 0.36f), new Vector2(320f, tactil ? 116f : 86f), UIStyle.Green, CreateRoom);
-        createCancelBtn = EndScreenUI.CreateButton(createPage, "Cancel·lar", new Vector2(0.59f, tactil ? 0.57f : 0.36f), new Vector2(300f, tactil ? 116f : 72f), BackCol, ShowBrowser);
-        Link(createOkBtn, null, createCancelBtn, null, null);
-        Link(createCancelBtn, createOkBtn, null, null, null);
+        createOkBtn = EndScreenUI.CreateButton(createPage, web ? "CREAR" : "PER INTERNET", new Vector2(web ? 0.41f : 0.27f, tactil ? 0.57f : 0.36f), new Vector2(web ? 320f : 400f, tactil ? 116f : 86f), UIStyle.Green, CreateRoom);
+        createLanBtn = EndScreenUI.CreateButton(createPage, "MATEIXA XARXA", new Vector2(0.51f, tactil ? 0.57f : 0.36f), new Vector2(420f, tactil ? 116f : 86f), OnlineCol, CreateLanRoom);
+        createLanBtn.gameObject.SetActive(!web);
+        createCancelBtn = EndScreenUI.CreateButton(createPage, "Cancel·lar", new Vector2(web ? 0.59f : 0.73f, tactil ? 0.57f : 0.36f), new Vector2(300f, tactil ? 116f : 72f), BackCol, ShowBrowser);
+        Label(createPage, web ? "Un cop creada, digues el codi de la sala als altres." : "Per internet s'hi entra amb un codi, des de qualsevol lloc. A la mateixa xarxa, la sala surt a la llista dels altres.",
+            26f, new Vector2(0.5f, tactil ? 0.46f : 0.27f), new Vector2(1700f, 50f), new Color(1f, 0.95f, 0.88f, 0.65f), false);
+        Link(createOkBtn, null, web ? createCancelBtn : createLanBtn, null, null);
+        Link(createLanBtn, createOkBtn, createCancelBtn, null, null);
+        Link(createCancelBtn, web ? createOkBtn : createLanBtn, null, null, null);
 
         // ---------- PER IP ----------
         ipPage = Page(root, "PerIP");
@@ -160,6 +172,15 @@ public class NetLobbyScreen : MonoBehaviour
         ipCancelBtn = EndScreenUI.CreateButton(ipPage, "Cancel·lar", new Vector2(0.59f, tactil ? 0.57f : 0.36f), new Vector2(300f, tactil ? 116f : 72f), BackCol, ShowBrowser);
         Link(joinBtn, null, ipCancelBtn, null, null);
         Link(ipCancelBtn, joinBtn, null, null, null);
+
+        // ---------- AMB CODI ----------
+        codePage = Page(root, "AmbCodi");
+        Label(codePage, "Escriu el codi de la sala (el veu qui l'ha creada):", 34f, new Vector2(0.5f, tactil ? 0.93f : 0.62f), new Vector2(1400f, 60f), Soft, false);
+        codeField = BuildField(codePage, new Vector2(0.5f, tactil ? 0.81f : 0.51f), new Vector2(tactil ? 1000f : 720f, tactil ? 112f : 86f), "Codi (" + NetRelay.MidaCodi + " lletres i números)", 12, JoinCode);
+        codeOkBtn = EndScreenUI.CreateButton(codePage, "UNIR-SE", new Vector2(0.41f, tactil ? 0.57f : 0.36f), new Vector2(320f, tactil ? 116f : 86f), OnlineCol, JoinCode);
+        codeCancelBtn = EndScreenUI.CreateButton(codePage, "Cancel·lar", new Vector2(0.59f, tactil ? 0.57f : 0.36f), new Vector2(300f, tactil ? 116f : 72f), BackCol, ShowBrowser);
+        Link(codeOkBtn, null, codeCancelBtn, null, null);
+        Link(codeCancelBtn, codeOkBtn, null, null, null);
 
         // ---------- CONNECTANT ----------
         connectingPage = Page(root, "Connectant");
@@ -208,6 +229,8 @@ public class NetLobbyScreen : MonoBehaviour
         SetOfflinePage(OfflinePage.ByIp);
     }
 
+    void ShowByCode() { SetOfflinePage(OfflinePage.ByCode); }
+
     void SetOfflinePage(OfflinePage p)
     {
         offlinePage = p;
@@ -216,7 +239,10 @@ public class NetLobbyScreen : MonoBehaviour
         Refresh();
     }
 
-    void CreateRoom()
+    void CreateRoom() { CreateRoom(true); }
+    void CreateLanRoom() { CreateRoom(false); }
+
+    void CreateRoom(bool internet)
     {
         if (NetGame.Active) return;
         string n = RoomDiscovery.CleanName(nameField != null ? nameField.text : "");
@@ -227,7 +253,7 @@ public class NetLobbyScreen : MonoBehaviour
         }
         ClearStatus();
         RoomDiscovery.StopBrowsing();
-        NetGame.Host(n);
+        NetGame.Host(n, internet);
         Refresh();
     }
 
@@ -255,6 +281,18 @@ public class NetLobbyScreen : MonoBehaviour
         ClearStatus();
         RoomDiscovery.StopBrowsing();
         NetGame.Join(ip);
+        Refresh();
+    }
+
+    void JoinCode()
+    {
+        if (NetGame.Active) return;
+        string codi = NetRelay.NetejaCodi(codeField != null ? codeField.text : "");
+        if (codi.Length < NetRelay.MidaCodi) { Status("El codi té " + NetRelay.MidaCodi + " lletres i números (sense I, O, 0 ni 1)"); return; }
+        connectingTo = "la sala " + codi;
+        ClearStatus();
+        RoomDiscovery.StopBrowsing();
+        NetGame.JoinCode(codi);
         Refresh();
     }
 
@@ -307,6 +345,7 @@ public class NetLobbyScreen : MonoBehaviour
             browserPage.gameObject.SetActive(offline && offlinePage == OfflinePage.Browser);
             createPage.gameObject.SetActive(offline && offlinePage == OfflinePage.Create);
             ipPage.gameObject.SetActive(offline && offlinePage == OfflinePage.ByIp);
+            codePage.gameObject.SetActive(offline && offlinePage == OfflinePage.ByCode);
             connectingPage.gameObject.SetActive(s == State.Connecting);
             lobbyPage.gameObject.SetActive(s == State.Hosting || s == State.Connected);
 
@@ -331,6 +370,7 @@ public class NetLobbyScreen : MonoBehaviour
                 case State.Offline:
                     if (offlinePage == OfflinePage.Browser) pendingSelect = createBtn.gameObject;
                     else if (offlinePage == OfflinePage.Create) pendingSelect = createOkBtn.gameObject;
+                    else if (offlinePage == OfflinePage.ByCode) pendingSelect = codeOkBtn.gameObject;
                     else pendingSelect = joinBtn.gameObject;
                     break;
                 case State.Hosting:
@@ -338,7 +378,7 @@ public class NetLobbyScreen : MonoBehaviour
                     bool host = s == State.Hosting;
                     startBtn.gameObject.SetActive(host);
                     waitText.gameObject.SetActive(!host);
-                    hostIpText.text = host ? HostIpLine() : "";
+                    hostIpText.text = NetRelay.EnUs ? CodeLine() : host ? HostIpLine() : "";
                     if (avisAmfitrio != null) avisAmfitrio.gameObject.SetActive(host);
                     leaveLabel.text = host ? "Tancar la sala" : "Sortir";
                     startLockUntil = 0f;
@@ -381,6 +421,7 @@ public class NetLobbyScreen : MonoBehaviour
     {
         string room = string.IsNullOrEmpty(NetGame.RoomName) ? "Sala" : NetGame.RoomName;
         SetText(roomTitle, room);
+        if (NetRelay.EnUs) SetText(hostIpText, CodeLine());
         int me = NetGame.MySlot;
         for (int i = 0; i < slotTexts.Length; i++)
         {
@@ -428,9 +469,10 @@ public class NetLobbyScreen : MonoBehaviour
         }
 
         string empty = "";
-        if (n == 0 && XarxaLocal.SenseXarxa)
-            empty = "Aquest mòbil no és a cap Wi-Fi.\n<size=80%>Per jugar en línia heu de ser tots al mateix Wi-Fi (amb dades mòbils no funciona).\n"
-                + "Si no n'hi ha cap, un mòbil pot compartir el seu: activa-hi la zona Wi-Fi i que els altres s'hi connectin.</size>";
+        if (Plataforma.Web)
+            empty = "Crea una sala i digues el codi als altres,\no entra a la d'algú amb el codi que et digui.";
+        else if (n == 0 && XarxaLocal.SenseXarxa)
+            empty = "Aquest mòbil no és a cap Wi-Fi.\n<size=80%>Amb dades mòbils podeu jugar per internet: crea una sala o entra-hi amb un codi.</size>";
         else if (n == 0)
         {
             int dots = 1 + (int)(Time.unscaledTime * 2f) % 3;
@@ -447,9 +489,11 @@ public class NetLobbyScreen : MonoBehaviour
         Button last = n > 0 ? rowBtns[n - 1] : null;
         for (int i = 0; i < n; i++)
             Link(rowBtns[i], null, null, i > 0 ? rowBtns[i - 1] : null, i < n - 1 ? rowBtns[i + 1] : createBtn);
-        Link(createBtn, null, byIpBtn, last, null);
-        Link(byIpBtn, createBtn, backBtn, last, null);
-        Link(backBtn, byIpBtn, null, last, null);
+        bool web = Plataforma.Web;
+        Link(createBtn, null, byCodeBtn, last, null);
+        Link(byCodeBtn, createBtn, web ? backBtn : byIpBtn, last, null);
+        Link(byIpBtn, byCodeBtn, backBtn, last, null);
+        Link(backBtn, web ? byCodeBtn : byIpBtn, null, last, null);
     }
 
     static void SetText(TextMeshProUGUI t, string s) { if (t != null && t.text != s) t.text = s; }
@@ -465,6 +509,13 @@ public class NetLobbyScreen : MonoBehaviour
     {
         statusUntil = 0f;
         if (statusText != null) statusText.text = "";
+    }
+
+    // el codi de la sala per internet (tothom el veu: qualsevol el pot dir a un altre)
+    static string CodeLine()
+    {
+        return NetRelay.Codi.Length == 0 ? "Obrint la sala..."
+            : "<size=44>Codi de la sala: <b><color=#FFCC4D>" + NetRelay.Codi + "</color></b></size>";
     }
 
     // la IP (o les IP) d'aquest ordinador, per si algú no veu la sala a la llista
@@ -508,7 +559,7 @@ public class NetLobbyScreen : MonoBehaviour
         }
 
         // al mòbil, l'amfitrió pot canviar de Wi-Fi amb la sala oberta: la seva IP, sempre al dia
-        if (Plataforma.Mobil && shown == State.Hosting && Time.unscaledTime >= nextIp && XarxaLocal.Adreces() != null)
+        if (Plataforma.Mobil && !NetRelay.EnUs && shown == State.Hosting && Time.unscaledTime >= nextIp && XarxaLocal.Adreces() != null)
         {
             nextIp = Time.unscaledTime + 3f;
             SetText(hostIpText, HostIpLine());
@@ -529,7 +580,7 @@ public class NetLobbyScreen : MonoBehaviour
         // amb la tria de xef oberta a sobre, les tecles són seves
         if (ChefSelectScreen.IsOpen) { fieldWasFocused = false; return; }
 
-        bool fieldFocused = (ipField != null && ipField.isFocused) || (nameField != null && nameField.isFocused);
+        bool fieldFocused = (ipField != null && ipField.isFocused) || (nameField != null && nameField.isFocused) || (codeField != null && codeField.isFocused);
         bool early = Time.unscaledTime - born < 0.2f; // la mateixa tecla que ha obert la pantalla no hi fa res
 
         if (!early && pendingSelect != null)
@@ -551,6 +602,7 @@ public class NetLobbyScreen : MonoBehaviour
                 // Esc dins d'un camp de text només en surt
                 if (ipField != null) ipField.DeactivateInputField();
                 if (nameField != null) nameField.DeactivateInputField();
+                if (codeField != null) codeField.DeactivateInputField();
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 fieldFocused = false;
             }

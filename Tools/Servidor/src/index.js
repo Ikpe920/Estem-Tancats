@@ -6,11 +6,11 @@
 //   wss://.../sala/CODI                         hi entra
 //
 // Tots els missatges són binaris i comencen amb un byte:
-//   0 fet, ja hi ets · 1 no [motiu] · 2 dades · 3 ha entrat [id] · 4 ha sortit / fora [id] · 9 segueixo aquí
+//   0 fet, ja hi ets · 1 no [motiu] · 2 dades · 3 ha entrat [id] · 4 ha sortit / fora [id] · 9 segueixo aquí (es torna igual)
 //   dades de l'amfitrió: 2 i, per a cada destí, [id][mida, 4 bytes][dades]; a l'amfitrió li arriben com 2 [id][dades]
 import { DurableObject } from "cloudflare:workers";
 
-const FET = 0, NO = 1, DADES = 2, ENTRA = 3, SURT = 4;
+const FET = 0, NO = 1, DADES = 2, ENTRA = 3, SURT = 4, VIU = 9;
 const NO_HI_ES = 1, PLENA = 2, CODI_OCUPAT = 3;
 const MAX_CONVIDATS = 6;          // el joc en deixa entrar 3: la resta els avisa ell que és plena
 const MAX_MISSATGE = 1000 * 1000;
@@ -62,6 +62,7 @@ export class Sala extends DurableObject {
     const b = new Uint8Array(missatge);
     const qui = ws.deserializeAttachment();
     if (!qui || b.length === 0) return;
+    if (b[0] === VIU) return this.envia(ws, [VIU]);
 
     if (!qui.amfitrio) {
       const a = b[0] === DADES && this.amfitrio();
