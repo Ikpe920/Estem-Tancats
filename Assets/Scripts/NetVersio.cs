@@ -15,7 +15,7 @@ public static class NetVersio
     //     dibuixos que s'envien per número (NetSprites), les sales, els tipus d'efectes (NetFxKind)...
     // Si només canvien textos, menús o números que decideix l'amfitrió, no cal. En cas de dubte, puja'l.
     // (els jocs d'abans d'haver-hi aquest número compten com a 0)
-    public const int Protocol = 1;
+    public const int Protocol = 2;
 
     // el que es diu a qui vol entrar en una sala d'una altra versió
     public static string Avis(int laDeLaSala)

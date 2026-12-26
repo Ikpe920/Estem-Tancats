@@ -193,15 +193,23 @@ public class DashFireTrail : MonoBehaviour
     IEnumerator Fire(Vector2 pos)
     {
         float radius = 0.7f * DishArea.Of(this);
-        SpriteRenderer sr = HazardFx.MakeCircle(pos, radius, new Color(1f, 0.55f, 0.15f, 0.4f), -2);
+        SpriteRenderer sr = Draw(pos, radius);
+        NetDish.Send(DishFx.FocDash, this, pos, default, radius);
         for (float t = 0f; t < 1.5f; t += 0.3f)
         {
-            Fx.Flames(pos, radius * 0.6f, 0.4f);
+            Animate(sr, pos, radius, t);
             DishUtil.HitCircle(pos, radius, 2 + DishUtil.BonusOf(this), 0f, DmgKind.Fire);
-            if (sr != null) sr.color = new Color(1f, 0.55f, 0.15f, 0.4f * (1f - t / 1.5f));
             yield return new WaitForSeconds(0.3f);
         }
         if (sr != null) Destroy(sr.gameObject);
+    }
+
+    // el dibuix (en línia també el fan els altres ordinadors: NetDish)
+    public static SpriteRenderer Draw(Vector2 pos, float radius) { return HazardFx.MakeCircle(pos, radius, new Color(1f, 0.55f, 0.15f, 0.4f), -2); }
+    public static void Animate(SpriteRenderer sr, Vector2 pos, float radius, float t)
+    {
+        using (NetFx.LocalOnly()) Fx.Flames(pos, radius * 0.6f, 0.4f);
+        if (sr != null) sr.color = new Color(1f, 0.55f, 0.15f, 0.4f * (1f - t / 1.5f));
     }
 }
 
@@ -322,7 +330,8 @@ public class SoupTrail : MonoBehaviour
         StartCoroutine(Puddle(transform.position, radius, evo ? 5f : Life));
     }
 
-    IEnumerator Puddle(Vector2 pos, float radius, float life)
+    // el dibuix (en línia també el fan els altres ordinadors: NetDish)
+    public static SpriteRenderer Draw(Vector2 pos, float radius)
     {
         if (soup == null) soup = Resources.Load<Sprite>("DishFx/Sopa");
         SpriteRenderer sr = HazardFx.MakeCircle(pos, radius, new Color(0.95f, 0.7f, 0.3f, 0.35f), -2);
@@ -331,6 +340,21 @@ public class SoupTrail : MonoBehaviour
             sr.sprite = soup; // el toll de sopa de galets (1 unitat de diàmetre, com el cercle)
             sr.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         }
+        return sr;
+    }
+
+    public static void Animate(SpriteRenderer sr, Vector2 pos, float radius, float t, float life)
+    {
+        if (sr != null) sr.color = soup != null ? new Color(1f, 1f, 1f, Mathf.Clamp01((life - t) / 1f) * 0.9f)
+                                                : new Color(0.95f, 0.7f, 0.3f, 0.35f * (1f - t / life) + 0.1f);
+        if (Random.value < 0.3f) Fx.Ripple(pos + Random.insideUnitCircle * radius * 0.6f, 0.6f, new Color(1f, 0.9f, 0.6f));
+        if (Random.value < 0.6f) Fx.Sparkle(pos + Random.insideUnitCircle * radius * 0.8f, new Color(1f, 0.9f, 0.6f));
+    }
+
+    IEnumerator Puddle(Vector2 pos, float radius, float life)
+    {
+        SpriteRenderer sr = Draw(pos, radius);
+        NetDish.Send(DishFx.Sopa, this, pos, default, radius, life);
         int dmg = Damage(level, DishUtil.BonusOf(this));
         bool slow = SetBonuses.Has(SetId.SopaPedra, this); // conjunt Sopa de pedra: els tolls frenen
         for (float t = 0f; t < life; t += 0.5f)
@@ -349,10 +373,7 @@ public class SoupTrail : MonoBehaviour
                 }
                 finally { Phys.Release(hits); }
             }
-            if (sr != null) sr.color = soup != null ? new Color(1f, 1f, 1f, Mathf.Clamp01((life - t) / 1f) * 0.9f)
-                                                    : new Color(0.95f, 0.7f, 0.3f, 0.35f * (1f - t / life) + 0.1f);
-            if (Random.value < 0.3f) Fx.Ripple(pos + Random.insideUnitCircle * radius * 0.6f, 0.6f, new Color(1f, 0.9f, 0.6f));
-            if (Random.value < 0.6f) Fx.Sparkle(pos + Random.insideUnitCircle * radius * 0.8f, new Color(1f, 0.9f, 0.6f));
+            Animate(sr, pos, radius, t, life);
             yield return new WaitForSeconds(0.5f);
         }
         if (sr != null) Destroy(sr.gameObject);
@@ -388,6 +409,17 @@ public class PieRain : MonoBehaviour
     IEnumerator Drop(Vector2 pos)
     {
         float radius = 1.4f * DishArea.Of(this);
+        NetDish.Send(DishFx.Pastis, this, pos, default, radius);
+        yield return Fall(pos, radius, this);
+        AudioManager.Play("table", 0.6f, 1.3f);
+        int dmg = Damage(level, DishUtil.BonusOf(this));
+        if (SetBonuses.Has(SetId.Berenar, this)) dmg *= 2; // conjunt Berenar: els pastissos fan el doble de mal
+        DishUtil.HitCircle(pos, radius, dmg);
+    }
+
+    // el dibuix: el pastís que cau, l'esclat i la taca (en línia també el fan els altres ordinadors: NetDish)
+    public static IEnumerator Fall(Vector2 pos, float radius, MonoBehaviour host)
+    {
         if (pie == null) pie = Resources.Load<Sprite>("DishFx/Pastis");
         if (splat == null) splat = Resources.Load<Sprite>("DishFx/Nata");
         SpriteRenderer shadow = HazardFx.MakeCircle(pos, radius, new Color(0f, 0f, 0f, 0.15f), -2);
@@ -397,7 +429,7 @@ public class PieRain : MonoBehaviour
             falling = new GameObject("PastisQueCau").AddComponent<SpriteRenderer>();
             falling.sprite = pie;
             falling.sortingOrder = 20;
-            falling.transform.localScale = Vector3.one * 1.3f * Mathf.Sqrt(DishArea.Of(this));
+            falling.transform.localScale = Vector3.one * 1.3f * Mathf.Sqrt(radius / 1.4f);
             Destroy(falling.gameObject, 1f);
         }
         for (float t = 0f; t < 0.6f; t += Time.deltaTime)
@@ -409,17 +441,16 @@ public class PieRain : MonoBehaviour
         }
         if (shadow != null) Destroy(shadow.gameObject);
         if (falling != null) Destroy(falling.gameObject);
-        if (splat != null) StartCoroutine(Splat(pos, radius));
-        Fx.Shockwave(pos, radius * 0.6f, new Color(1f, 0.97f, 0.9f));
-        Fx.Sparkles(pos, new Color(1f, 0.95f, 0.9f), 8, radius);
-        AudioManager.Play("table", 0.6f, 1.3f);
-        int dmg = Damage(level, DishUtil.BonusOf(this));
-        if (SetBonuses.Has(SetId.Berenar, this)) dmg *= 2; // conjunt Berenar: els pastissos fan el doble de mal
-        DishUtil.HitCircle(pos, radius, dmg);
+        if (splat != null) host.StartCoroutine(Splat(pos, radius));
+        using (NetFx.LocalOnly()) // cada ordinador ja fa els seus
+        {
+            Fx.Shockwave(pos, radius * 0.6f, new Color(1f, 0.97f, 0.9f));
+            Fx.Sparkles(pos, new Color(1f, 0.95f, 0.9f), 8, radius);
+        }
     }
 
     // la taca de nata que queda a terra i s'esvaeix
-    IEnumerator Splat(Vector2 pos, float radius)
+    static IEnumerator Splat(Vector2 pos, float radius)
     {
         SpriteRenderer sr = new GameObject("TacaDeNata").AddComponent<SpriteRenderer>();
         sr.sprite = splat;
@@ -455,13 +486,20 @@ public class CavaPop : MonoBehaviour
         next = Time.time + Every(level) * (evo ? 0.5f : 1f);
         float radius = 2.2f * DishArea.Of(this) * (evo ? 1.5f : 1f);
         Vector2 pos = transform.position;
-        Fx.Shockwave(pos, radius * 0.55f, new Color(1f, 0.95f, 0.7f));
-        for (int i = 0; i < 6; i++) Fx.Sparkle(pos + Random.insideUnitCircle * radius, new Color(1f, 0.97f, 0.8f));
-        Fx.Bubbles(pos, radius, 14); // bombolles de cava de debò
+        Show(pos, radius);
+        NetDish.Send(DishFx.Cava, this, pos, default, radius);
         AudioManager.Play("pickup", 0.5f, 0.8f);
         int dmg = Damage(level, DishUtil.BonusOf(this));
         if (SetBonuses.Has(SetId.Brindis, this)) dmg *= 2; // conjunt Brindis: les bombolles fan el doble de mal
         DishUtil.HitCircle(pos, radius, dmg, 9f, DmgKind.Explosion);
+    }
+
+    // el dibuix (en línia també el fan els altres ordinadors: NetDish)
+    public static void Show(Vector2 pos, float radius)
+    {
+        using (NetFx.LocalOnly()) Fx.Shockwave(pos, radius * 0.55f, new Color(1f, 0.95f, 0.7f));
+        for (int i = 0; i < 6; i++) Fx.Sparkle(pos + Random.insideUnitCircle * radius, new Color(1f, 0.97f, 0.8f));
+        Fx.Bubbles(pos, radius, 14); // bombolles de cava de debò
     }
 }
 
@@ -473,6 +511,8 @@ public class Flamethrower : MonoBehaviour
 
     // els números de cada nivell (les cartes també els fan servir, a DishText)
     public const float Tick = 0.35f;
+    public const float NetEvery = 0.12f; // en línia: cada quant es diu als altres cap on apunta
+    private float nextNet;
     public static float Range(int level) { return 2.4f + 0.35f * (level - 1); }
     public static int Damage(int level, int bonus) { return 1 + (level - 1) / 2 + bonus / 2; }
 
@@ -489,7 +529,12 @@ public class Flamethrower : MonoBehaviour
         float range = Range(level) * DishArea.Of(this) * (evo ? 1.5f : 1f);
         float half = evo ? 32f : 20f;
         Vector2 pos = transform.position;
-        Fx.FlameJet(pos, aim, range, half, 0.8f); // el raig de flames, a cada fotograma
+        using (NetFx.LocalOnly()) Fx.FlameJet(pos, aim, range, half, 0.8f); // el raig de flames, a cada fotograma
+        if (Time.time >= nextNet)
+        {
+            nextNet = Time.time + NetEvery;
+            NetDish.Send(DishFx.Flames, this, pos, aim * range, half, 0.8f); // en línia, els altres fan el seu raig
+        }
 
         if (Time.time < next) return;
         next = Time.time + Tick;
@@ -533,7 +578,8 @@ public class BombDropper : MonoBehaviour
         }
     }
 
-    IEnumerator Bomb(Vector2 pos)
+    // el dibuix (en línia també el fan els altres ordinadors: NetDish)
+    public static SpriteRenderer Draw(Vector2 pos)
     {
         if (bombSprite == null) bombSprite = Resources.Load<Sprite>("DishFx/Bomba");
         SpriteRenderer sr;
@@ -546,22 +592,32 @@ public class BombDropper : MonoBehaviour
             sr.sortingOrder = 3;
         }
         else sr = HazardFx.MakeCircle(pos, 0.3f, new Color(0.25f, 0.18f, 0.15f, 1f), 3);
+        return sr;
+    }
+
+    public static void Blink(SpriteRenderer sr, Vector2 pos)
+    {
+        bool on = Mathf.Repeat(Time.time * 4f, 1f) < 0.5f;
+        if (bombSprite != null) sr.color = on ? new Color(1f, 0.6f, 0.55f) : Color.white;
+        else sr.color = on ? new Color(0.9f, 0.25f, 0.2f) : new Color(0.25f, 0.18f, 0.15f);
+        if (bombSprite != null && Random.value < 0.15f) Fx.Sparkle(pos + new Vector2(0.27f, 0.4f), new Color(1f, 0.85f, 0.3f)); // la metxa
+    }
+
+    IEnumerator Bomb(Vector2 pos)
+    {
+        SpriteRenderer sr = Draw(pos);
+        NetDish.Send(DishFx.Bomba, this, pos);
         float radius = 2f * DishArea.Of(this);
         float armedAt = Time.time + 0.6f;
         float dieAt = Time.time + Fuse;
         while (Time.time < dieAt)
         {
-            if (sr != null && Time.time > armedAt)
-            {
-                bool on = Mathf.Repeat(Time.time * 4f, 1f) < 0.5f;
-                if (bombSprite != null) sr.color = on ? new Color(1f, 0.6f, 0.55f) : Color.white;
-                else sr.color = on ? new Color(0.9f, 0.25f, 0.2f) : new Color(0.25f, 0.18f, 0.15f);
-                if (bombSprite != null && Random.value < 0.15f) Fx.Sparkle(pos + new Vector2(0.27f, 0.4f), new Color(1f, 0.85f, 0.3f)); // la metxa
-            }
+            if (sr != null && Time.time > armedAt) Blink(sr, pos);
             if (Time.time > armedAt && DishUtil.NearestEnemy(pos, 1.1f) != null) break;
             yield return null;
         }
         if (sr != null) Destroy(sr.gameObject);
+        NetDish.Send(DishFx.Bomba, this, pos, default, 0f, 0f, 1);
         Fx.Explosion(pos, radius, 1.2f);
         AudioManager.Play("explosion", 0.5f);
         DishUtil.HitCircle(pos, radius, Damage(level, DishUtil.BonusOf(this)), 6f, DmgKind.Explosion);
@@ -598,6 +654,7 @@ public class FuetWhip : MonoBehaviour
         float h = 0.9f * Mathf.Sqrt(DishArea.Of(this));
         Vector2 center = (Vector2)transform.position + new Vector2(dir * (w * 0.5f + 0.3f), 0.1f);
         StartCoroutine(Show(center, w, h, dir));
+        NetDish.Send(DishFx.Fuet, this, center, center - (Vector2)transform.position, w, h);
         lashed.Clear(); // un client amb més d'un collider només rep un cop per fuetada
         foreach (Collider2D c in Physics2D.OverlapBoxAll(center, new Vector2(w, h), 0f))
         {
@@ -613,7 +670,8 @@ public class FuetWhip : MonoBehaviour
     static Sprite[] frames;
 
     // el cop de fuet de debò (Tools/SpriteGen/dish_fx.py): s'enrotlla, s'estira i peta
-    IEnumerator Show(Vector2 center, float w, float h, float dir)
+    // (en línia també el fan els altres ordinadors: NetDish)
+    public static IEnumerator Show(Vector2 center, float w, float h, float dir)
     {
         if (frames == null)
             frames = new[] { Resources.Load<Sprite>("DishFx/Fuet_0"), Resources.Load<Sprite>("DishFx/Fuet_1"), Resources.Load<Sprite>("DishFx/Fuet_2") };
@@ -632,7 +690,7 @@ public class FuetWhip : MonoBehaviour
             yield return null;
         }
         if (go != null) Destroy(go);
-        Fx.Hit(center + new Vector2(dir * w * 0.45f, 0f), new Vector2(-dir, 0f), false);
+        using (NetFx.LocalOnly()) Fx.Hit(center + new Vector2(dir * w * 0.45f, 0f), new Vector2(-dir, 0f), false);
     }
 }
 

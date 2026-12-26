@@ -30,12 +30,33 @@ public class OrbitingOlives : MonoBehaviour
         count += n;
         while (olives.Count < count)
         {
-            GameObject go = new GameObject("Oliva");
-            go.transform.SetParent(transform, false);
-            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = PropArt.Olive();
-            sr.sortingOrder = 4;
-            olives.Add(go.transform);
+            olives.Add(Draw(transform));
+        }
+        nextNet = 0f;
+    }
+
+    public const float NetEvery = 1f; // en línia: cada quant es diu als altres quantes olives hi ha i on són
+    private float nextNet;
+
+    public static Transform Draw(Transform parent)
+    {
+        GameObject go = new GameObject("Oliva");
+        go.transform.SetParent(parent, false);
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = PropArt.Olive();
+        sr.sortingOrder = 4;
+        return go.transform;
+    }
+
+    // les olives, repartides en cercle
+    public static void Place(List<Transform> olives, Vector3 center, float angle, float r)
+    {
+        for (int i = 0; i < olives.Count; i++)
+        {
+            if (olives[i] == null) continue;
+            float a = (angle + i * 360f / olives.Count) * Mathf.Deg2Rad;
+            olives[i].position = center + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * r;
+            olives[i].rotation = Quaternion.identity;
         }
     }
 
@@ -48,6 +69,14 @@ public class OrbitingOlives : MonoBehaviour
         if (evo) dmg *= 3;
         float r = (radius + (evo ? 0.6f : 0f)) * DishArea.Of(this);
 
+        Place(olives, transform.position, angle, r);
+        if (Time.unscaledTime >= nextNet)
+        {
+            nextNet = Time.unscaledTime + NetEvery;
+            NetDish.Send(DishFx.Olives, this, transform.position,
+                new Vector2(degreesPerSecond * (evo ? 1.5f : 1f), Mathf.Repeat(angle, 360f)) / 100f, olives.Count, r);
+        }
+
         // cada client pot rebre una olivada cada 0,5 s
         // (sobre una còpia, feta un cop per fotograma: un client que mor pot fer-ne sortir d'altres, com el Golafre)
         buffer.Clear();
@@ -55,10 +84,7 @@ public class OrbitingOlives : MonoBehaviour
 
         for (int i = 0; i < olives.Count; i++)
         {
-            float a = (angle + i * 360f / olives.Count) * Mathf.Deg2Rad;
-            Vector3 world = transform.position + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * r;
-            olives[i].position = world;
-            olives[i].rotation = Quaternion.identity;
+            Vector3 world = olives[i].position;
 
             foreach (Enemy e in buffer)
             {

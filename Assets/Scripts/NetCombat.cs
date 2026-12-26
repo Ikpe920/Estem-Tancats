@@ -15,13 +15,14 @@ public struct NetBullet
     public byte pierce;
     public byte bounces;
     public byte radius;    // radi de l'explosió ×20 (0 = no explota)
-    public byte sprite;    // 0 = el del prefab, 1 = pizza, 2 = ganivet
+    public byte sprite;    // 0 = el del prefab; si no, el de NetCombat.Sprites (1 = el primer)
 }
 
 // els trets que un jugador ha llançat en un fotograma
 public struct ShotVolleyMsg : NetworkMessage
 {
     public byte slot;
+    public Vector2 from;        // on era el xef en llançar-los
     public NetBullet[] bullets;
 }
 
@@ -81,7 +82,9 @@ public static class NetCombat
 {
     const int MaxPending = 256;
     static readonly List<NetBullet> pending = new List<NetBullet>();
-    static Sprite pizza, knife;
+    // els dibuixos dels trets que no són els del prefab (a Resources/Projectiles)
+    static readonly string[] Sprites = { "Pizza", "Ganivet", "Truita", "Panellet" };
+    static readonly Sprite[] loaded = new Sprite[Sprites.Length];
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { pending.Clear(); }
@@ -140,8 +143,7 @@ public static class NetCombat
         Sprite s = p.CurrentSprite;
         if (s != null && s != p.DefaultSprite)
         {
-            if (s.name == "Pizza") spr = 1;
-            else if (s.name == "Ganivet") spr = 2;
+            spr = (byte)(System.Array.IndexOf(Sprites, s.name) + 1);
         }
         Vector2 pos = p.transform.position;
         pending.Add(new NetBullet
@@ -166,7 +168,8 @@ public static class NetCombat
     {
         if (pending.Count == 0) return;
         if (!NetGame.Active) { pending.Clear(); return; }
-        ShotVolleyMsg msg = new ShotVolleyMsg { slot = (byte)NetPlayers.LocalSlot, bullets = pending.ToArray() };
+        Transform me = NetworkClient.localPlayer != null ? NetworkClient.localPlayer.transform : PlayerRef.Transform;
+        ShotVolleyMsg msg = new ShotVolleyMsg { slot = (byte)NetPlayers.LocalSlot, from = me != null ? (Vector2)me.position : Vector2.zero, bullets = pending.ToArray() };
         pending.Clear();
         if (NetworkServer.active) SendToOthers(msg, null);
         else if (NetworkClient.isConnected && NetworkClient.ready) NetworkClient.Send(msg);
@@ -200,13 +203,16 @@ public static class NetCombat
         PlayerShooting ps = PlayerRef.Shooting;
         if (ps == null || ps.projectilePrefabs == null || ps.projectilePrefabs.Length == 0) return;
         Transform owner = NetPlayers.TransformOf(msg.slot);
+        // aquí el xef es veu una mica endarrerit: els trets han de sortir d'ell, no d'on ja és al seu ordinador
+        Vector2 shift = owner != null ? (Vector2)owner.position - msg.from : Vector2.zero;
+        if (shift.sqrMagnitude > 9f) shift = Vector2.zero; // un salt (acaba d'aparèixer): on diu el missatge
         using (NetFx.LocalOnly())
         {
             foreach (NetBullet b in msg.bullets)
             {
                 GameObject prefab = ps.projectilePrefabs[b.prefab < ps.projectilePrefabs.Length ? b.prefab : 0];
                 float ang = b.angle / 10f;
-                Vector2 pos = new Vector2(b.x / 100f, b.y / 100f);
+                Vector2 pos = new Vector2(b.x / 100f, b.y / 100f) + shift;
                 Projectile p = Projectile.Get(prefab, pos, Quaternion.Euler(0f, 0f, ang));
                 if (p == null) continue;
                 p.cosmetic = true;
@@ -218,8 +224,12 @@ public static class NetCombat
                 p.pierce = b.pierce;
                 p.bounces = b.bounces;
                 p.explosionRadius = b.radius / 20f;
-                if (b.sprite == 1) { if (pizza == null) pizza = Resources.Load<Sprite>("Projectiles/Pizza"); p.SetSprite(pizza); }
-                else if (b.sprite == 2) { if (knife == null) knife = Resources.Load<Sprite>("Projectiles/Ganivet"); p.SetSprite(knife); }
+                int spr = b.sprite - 1;
+                if (spr >= 0 && spr < Sprites.Length)
+                {
+                    if (loaded[spr] == null) loaded[spr] = Resources.Load<Sprite>("Projectiles/" + Sprites[spr]);
+                    p.SetSprite(loaded[spr]);
+                }
                 Vector2 dir = new Vector2(Mathf.Cos(ang * Mathf.Deg2Rad), Mathf.Sin(ang * Mathf.Deg2Rad));
                 p.Launch(dir * Mathf.HalfToFloat(b.speed));
             }

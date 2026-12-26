@@ -110,6 +110,10 @@ public class WaveSpawner : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        // si el component Act Manager és al mateix objecte, el trobem sols (aquí i no a l'Start: en línia, els
+        // convidats també els necessiten per canviar de sala)
+        if (actManager == null) actManager = GetComponent<ActManager>();
+        if (boonManager == null) boonManager = GetComponent<BoonManager>();
         AddNewBosses();
     }
 
@@ -145,10 +149,6 @@ public class WaveSpawner : MonoBehaviour
         NetGameState.HostBossMusic = false; // "Tornar a jugar" després d'acabar amb un cap: la música torna a ser la normal
 
         HazardManager.EnsureExists(); // taules, caixes i portes, segur (abans de fer sortir cap client)
-
-        // si el component Act Manager és al mateix objecte, el trobem sols
-        if (actManager == null) actManager = GetComponent<ActManager>();
-        if (boonManager == null) boonManager = GetComponent<BoonManager>();
 
         LostRecipes.ResetRun();
         if (DailyChallenge.Active) DailyChallenge.Apply(this); // el repte del dia: 15 onades, la llavor i la regla del dia
