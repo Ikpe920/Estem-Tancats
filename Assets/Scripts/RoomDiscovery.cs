@@ -133,7 +133,7 @@ public class RoomDiscovery : NetworkDiscoveryBase<RoomAskMessage, RoomInfoMessag
     // l'amfitrió: respondre als que busquen (es diu a l'EstemNetworkManager en crear la partida)
     public static void Advertise()
     {
-        if (!SupportedOnThisPlatform) return;
+        if (!SupportedOnThisPlatform || NetRelay.EnUs) return; // (a les sales per internet s'hi entra amb el codi)
         RoomDiscovery d = Ensure();
         Browsing = false;
         rooms.Clear();

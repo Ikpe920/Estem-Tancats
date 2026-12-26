@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>Estem Tancats</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estem Tancats">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#231f20">
+<link rel="apple-touch-icon" href="icona-180.png">
+<link rel="icon" href="icona-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #231f20; color: #f5e6c8; font: 18px/1.4 system-ui, sans-serif;
+    position: fixed; inset: 0; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* als costats, el joc deixa lliures la càmera i les cantonades rodones del telèfon */
+  #joc { position: absolute; top: 0; bottom: 0; left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
+  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  .capa { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px 48px; text-align: center; background: #231f20; }
+  .capa[hidden] { display: none; }
+  .capa img { width: 84px; border-radius: 19px; }
+  .capa p { margin: 0; max-width: 34em; }
+  button { font: 600 18px system-ui, sans-serif; color: #231f20; background: #ffcc4d; border: 0; border-radius: 12px; padding: 12px 26px; }
+  #barra { width: min(320px, 60vw); height: 12px; border-radius: 6px; background: #47403f; overflow: hidden; }
+  #ple { width: 0; height: 100%; background: #ffcc4d; }
+  #gira { display: none; z-index: 2; }
+  @media (orientation: portrait) and (pointer: coarse) { #gira { display: flex; } }
+</style>
+</head>
+<body>
+<div id="joc"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
+
+<div id="installar" class="capa" hidden>
+  <img src="icona-180.png" alt="">
+  <p><b>Per tenir-lo com una aplicació:</b> toca el botó de compartir de Safari i tria <b>«Afegir a la pantalla d'inici»</b>. Després obre'l des de la icona.</p>
+  <p>El que guanyis jugant aquí, al navegador, no passa a la icona.</p>
+  <button id="jugar">Jugar aquí mateix</button>
+</div>
+
+<div id="carrega" class="capa" hidden>
+  <img src="icona-180.png" alt="">
+  <div id="barra"><div id="ple"></div></div>
+  <p id="text">Carregant...</p>
+</div>
+
+<div id="gira" class="capa"><p>Gira el telèfon per jugar</p></div>
+
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var mobil = iphone || /Android/i.test(navigator.userAgent);
+  var icona = navigator.standalone === true || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); }); // el zoom amb dos dits del Safari
+
+  function error(m) { $("carrega").hidden = false; $("text").textContent = m; }
+
+  function engega() {
+    $("installar").hidden = true;
+    $("carrega").hidden = false;
+    var config = {
+      arguments: [],
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "{{{ COMPANY_NAME }}}",
+      productName: "{{{ PRODUCT_NAME }}}",
+      productVersion: "{{{ PRODUCT_VERSION }}}",
+      // un iPhone té 3 punts per píxel: amb 2 es veu igual de bé i va molt més lleuger
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, mobil ? 2 : 1.5),
+      showBanner: function (m, tipus) { if (tipus === "error") error(m); else console.warn(m); }
+    };
+    var s = document.createElement("script");
+    s.src = "Build/{{{ LOADER_FILENAME }}}";
+    s.onerror = function () { error("No s'ha pogut baixar el joc. Mira la connexió i torna-ho a obrir."); };
+    s.onload = function () {
+      createUnityInstance($("unity-canvas"), config, function (p) { $("ple").style.width = Math.round(p * 100) + "%"; })
+        .then(function () { $("carrega").hidden = true; })
+        .catch(function (m) { error("No s'ha pogut obrir el joc: " + m); });
+    };
+    document.body.appendChild(s);
+  }
+
+  $("jugar").onclick = engega;
+  if (iphone && !icona) $("installar").hidden = false;
+  else engega();
+</script>
+</body>
+</html>

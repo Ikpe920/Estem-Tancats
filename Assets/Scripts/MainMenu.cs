@@ -30,7 +30,7 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
-        if (!Plataforma.Tactil || Application.platform == RuntimePlatform.IPhonePlayer) return;
+        if (!Plataforma.Tactil || !Plataforma.PotSortir) return;
         if (PantallaOberta || Iris.Busy) { frameOcupat = Time.frameCount; sortirFins = -1f; return; }
         Keyboard kb = Keyboard.current;
         if (kb == null || !kb.escapeKey.wasPressedThisFrame || Time.frameCount - frameOcupat <= 1) return;

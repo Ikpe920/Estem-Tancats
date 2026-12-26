@@ -1,0 +1,14 @@
+# El servidor de sales del joc en línia (Cloudflare Workers, pla gratuït). El puja .github/workflows/servidor.yml
+# L'adreça que surt en pujar-lo ha de ser la de Assets/Scripts/NetRelay.cs (Servidor)
+name = "estem-tancats"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "SALES"
+class_name = "Sala"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]

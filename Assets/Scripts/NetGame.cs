@@ -78,22 +78,23 @@ public static class NetGame
     // el xef que es farà servir en aquest ordinador (un de bloquejat no es pot: el Xef)
     public static int LocalChef => Progression.IsChefUnlocked(ChefRoster.Selected) ? ChefRoster.Selected : 0;
 
-    // crea la sala amb aquest nom i l'anuncia a la xarxa local
-    public static void Host(string roomName)
+    // crea la sala amb aquest nom: per internet (s'hi entra amb un codi) o a la xarxa local (s'hi anuncia)
+    public static void Host(string roomName, bool internet)
     {
         string n = RoomDiscovery.CleanName(roomName);
         if (n.Length == 0) n = "Sala";
         RoomName = n;
         LastRoomName = n;
-        EstemNetworkManager.Ensure().HostGame();
+        EstemNetworkManager.Ensure().HostGame(internet);
     }
-    public static void Host() { Host(string.IsNullOrEmpty(RoomName) ? LastRoomName : RoomName); }
     // a la sala: aquest ordinador ha canviat de xef (se n'avisa l'amfitrió)
     public static void SendChef() { if (EstemNetworkManager.Instance != null) EstemNetworkManager.Instance.SendChef(); }
     // per IP (escrita a mà): es recorda per a la propera vegada
-    public static void Join(string address) { LastAddress = address; RoomName = ""; EstemNetworkManager.Ensure().JoinGame(address); }
+    public static void Join(string address) { LastAddress = address; RoomName = ""; EstemNetworkManager.Ensure().JoinGame(address, false); }
+    // una sala per internet, amb el codi que diu l'amfitrió
+    public static void JoinCode(string codi) { RoomName = ""; EstemNetworkManager.Ensure().JoinGame(NetRelay.NetejaCodi(codi), true); }
     // una sala de la llista (el nom de veritat arriba amb l'estat de la sala)
-    public static void JoinRoom(string address, string roomName) { RoomName = roomName ?? ""; EstemNetworkManager.Ensure().JoinGame(address); }
+    public static void JoinRoom(string address, string roomName) { RoomName = roomName ?? ""; EstemNetworkManager.Ensure().JoinGame(address, false); }
     // només l'amfitrió: tothom passa a l'escena del joc
     public static void StartGame() { if (IsHost) EstemNetworkManager.Ensure().StartGame(); }
     // surt de la partida en línia (sigui amfitrió o client)

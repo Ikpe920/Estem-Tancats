@@ -36,13 +36,16 @@ En prémer **Jugar** al menú principal tries el mode i després el xef:
 - L'**experiència i el nivell són de tots dos** (una sola barra; les monedes van cap al xef dret que tingui més a prop). A cada nivell **cadascú tria el seu plat**: primer el J1 (teclat i ratolí) i després el J2 (només amb el seu comandament, "J2 · Tria un plat"). Els cofres dels caps també: un per a cadascú. Els plats, els conjunts i els plats estrella de cadascú només li fan efecte a ell; el Safrà (el foc fa més mal) i els plats que alenteixen o acceleren els clients sí que valen per a tothom.
 
 **En línia:** a la tria de mode, **Jugar en línia** → la llista de sales de la teva xarxa. Un jugador per ordinador o mòbil, fins a 4.
+
+- **Per internet:** crea una sala **per internet** i digues el codi de 5 lletres als altres, que hi entren amb **Entrar amb codi**. Funciona amb qualsevol Wi-Fi o amb dades mòbils, i entre Android, ordinador i la versió web. Els missatges passen per un servidor petit (`Tools/Servidor`, a Cloudflare), que puja sol `.github/workflows/servidor.yml`.
+- **A la mateixa xarxa:** com s'explica aquí sota, sense servidor.
 - L'amfitrió prem **Crear sala** i li posa un nom (fins a 20 lletres). La sala surt sola a la llista dels altres, amb els jugadors que hi ha (p. ex. *Sala de cuina 42 · 2/4 jugadors*); la llista es refresca cada segon. Les sales que ja han començat (o plenes) surten en gris i no s'hi pot entrar.
 - Els altres trien la sala (clic o A al comandament) i entren a la **sala d'espera**. Allà cada jugador tria **el seu xef** (*Canviar de xef*) i tothom veu el xef de cadascú. La dificultat la tria l'amfitrió. Quan hi són tots, l'amfitrió prem **Començar**.
 - Les sales es troben per la xarxa local (difusió UDP): cal ser a la mateixa xarxa (wifi de casa o de l'institut) o en una VPN que passi la difusió, com **ZeroTier** o **Radmin VPN**.
 - Si la sala no surt a la llista (una VPN que no passa la difusió, una xarxa que la bloqueja...), **Per IP...** permet escriure la IP de l'amfitrió, que surt a la seva sala d'espera.
 - Tallafocs: cal deixar passar els ports **UDP 7777** (la partida) i **UDP 47777** (per trobar les sales). Per internet sense VPN, l'amfitrió ha d'obrir el 7777 (UDP) del router i els altres s'hi uneixen per IP.
 - Tothom juga la mateixa partida, que es calcula al dispositiu de l'amfitrió: per això va millor que sigui un ordinador.
-- **Mòbils i ordinadors** poden jugar junts si són al mateix Wi-Fi, o connectats a la zona Wi-Fi d'un dels mòbils. Amb dades mòbils no funciona. Si no surt cap sala, apagueu la VPN del mòbil; i si el Wi-Fi no té internet, també les dades mòbils.
+- **Mòbils i ordinadors** poden jugar junts si són al mateix Wi-Fi, o connectats a la zona Wi-Fi d'un dels mòbils. Amb dades mòbils cal una sala per internet. Si no surt cap sala, apagueu la VPN del mòbil; i si el Wi-Fi no té internet, també les dades mòbils.
 - Cal tenir **la mateixa versió en línia** del joc: una sala d'una altra versió surt en gris i, si s'hi vol entrar, el joc diu qui s'ha d'actualitzar. Per a qui programa: quan un canvi fa que dues versions ja no puguin jugar juntes, cal pujar `NetVersio.Protocol`.
 - Per provar-ho sol: fes un build, obre'l alhora que l'Editor i connecta't a `localhost`.
 - La xarxa la fa **Mirror** (llicència MIT), que ja ve dins del projecte a `Assets/Mirror`: no cal instal·lar res.
@@ -226,6 +229,10 @@ El menú de pausa també permet canviar el filtre i la vibració i tornar a veur
 
 Per fer el build: *File → Build Profiles*. Les escenes ja estan a la llista en aquest ordre: MainMenu, Story, Game, GameOver i Win.
 
+### Versió web (iPhone)
+
+Cada cop que es fusiona a `main` un canvi del joc, `.github/workflows/web.yml` el publica a <https://ikpe920.github.io/Estem-Tancats/>. A l'iPhone: obre'l amb Safari, toca el botó de compartir i **Afegir a la pantalla d'inici**. En línia, només s'hi pot jugar per internet (amb codi).
+
 ### APK automàtic (Android)
 
 Cada cop que es fusiona a `main` un canvi del joc, GitHub genera l'APK (`.github/workflows/apk-android.yml`) i el penja a la release **mobil**: <https://github.com/Ikpe920/Estem-Tancats/releases/tag/mobil>. També es pot llançar a mà a *Actions → APK d'Android → Run workflow*.
@@ -271,6 +278,7 @@ Scripts principals:
 - `SetBonuses`: els conjunts de plats.
 - `PlayerMovement`, `PlayerShooting` i `PlayerHealth`: el xef (amb la caiguda i el reviure del cooperatiu). `PlayerRef` dona accés ràpid al jugador principal i a la llista de tots els jugadors (`All`, `Nearest`...). `PlayerControls`: els controls de cada jugador; `FontsControls`: d'on surten (teclat i ratolí, comandament, pantalla tàctil). `ControlsTactils`: els joysticks i els botons de la pantalla del mòbil; `Vibracio`: la vibració del telèfon. `CicleVida`: què passa en sortir del joc i tornar-hi (desar, pantalla encesa, connexió). `XarxaLocal`: l'adreça Wi-Fi del telèfon. `Versio`: la versió que es veu al menú; la icona (`Assets/Icona`) es genera amb `python3 Tools/SpriteGen/icona.py`.
 - `CoopLobbyScreen`, `CoopLocal` i `CoopPlayerUI`: el cooperatiu al mateix ordinador (la sala on s'uneix el J2, fer-lo sortir en començar la partida, i els cors, l'etiqueta i la recàrrega de l'habilitat del company). Els plats del J2 els porta un segon `BoonManager` (`BoonManager.CreateFor`).
+- `NetRelay`: el transport de Mirror de les sales per internet.
 - `NetGame`, `EstemNetworkManager`, `NetPlayer` i `NetLobbyScreen`: el cooperatiu en línia (la porta d'entrada que fan servir els menús, el gestor de xarxa de Mirror, el xef de cada jugador a la xarxa i la sala d'espera).
 - `Enemy`: els clients. `EnemyVariants` en fa els clients especials.
 - `BossBrain`: el comportament de cada cap (atacs, 2a fase i punt feble), una classe per cap (`BossCriticBrain`, `BossDrunkBrain`...). `BossProves` en té les proves (els seus números són a `ProvaXifres`). `BossIntroScreen` és el cartell de presentació i `BossManager`, la barra de vida. Els scripts antics `BossMelee`, `BossCharger`, `BossSummoner`, `BossTeleporter` i `BossPhases` ja no es fan servir.
