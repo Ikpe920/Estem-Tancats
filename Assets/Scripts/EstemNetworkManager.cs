@@ -366,6 +366,13 @@ public class EstemNetworkManager : NetworkManager
 
     public override void OnStartServer()
     {
+        // al navegador, Mirror no obre mai el transport de l'amfitrió (normalment no pot escoltar ningú); el nostre sí
+        // que pot, perquè surt cap al servidor de sales (NetworkServer.Shutdown ja el tanca)
+        if (Plataforma.Web && !Transport.active.ServerActive())
+        {
+            NetworkServer.maxConnections = maxConnections;
+            Transport.active.ServerStart();
+        }
         ResetLobby();
         NetSprites.Clear();
         NetWorld.ServerStarted();

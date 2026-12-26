@@ -198,6 +198,7 @@ public class MainMenuDecor : MonoBehaviour
 
             if (quit != null) ((RectTransform)quit.transform).anchoredPosition = prt.anchoredPosition + new Vector2(0f, -304f);
 
+            if (quit != null && !Plataforma.PotSortir) quit.gameObject.SetActive(false);
             if (Plataforma.Tactil)
             {
                 // botons grans per al dit: Jugar a dalt i els altres de dos en dos
