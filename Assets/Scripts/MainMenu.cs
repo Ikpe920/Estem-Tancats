@@ -30,7 +30,7 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
-        if (!Plataforma.Tactil || Application.platform == RuntimePlatform.IPhonePlayer) return;
+        if (!Plataforma.Tactil || !Plataforma.PotSortir) return;
         if (PantallaOberta || Iris.Busy) { frameOcupat = Time.frameCount; sortirFins = -1f; return; }
         Keyboard kb = Keyboard.current;
         if (kb == null || !kb.escapeKey.wasPressedThisFrame || Time.frameCount - frameOcupat <= 1) return;
@@ -115,6 +115,12 @@ public class MainMenu : MonoBehaviour
     {
         Time.timeScale = 1f;
         if (ChefSelectScreen.IsOpen || NetLobbyScreen.IsOpen) return;
+        if (Plataforma.Web)
+        {
+            // un navegador no pot obrir sales ni buscar-ne a la xarxa: falta el servidor que uneixi els jugadors
+            StartCoroutine(ShowNotice("El joc en línia encara no funciona a la versió web", 2.5f));
+            return;
+        }
         BossRush.Active = false;
         DailyChallenge.Active = false;
         CoopLocal.ClearLobby();

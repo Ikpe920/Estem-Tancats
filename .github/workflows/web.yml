@@ -1,0 +1,97 @@
+# Genera el joc per al navegador (per jugar-hi des d'un iPhone) i el publica a GitHub Pages.
+# Corre quan es fusiona alguna cosa a main que canviï el joc, o a mà: Actions > Joc per al web > Run workflow.
+# Des d'una branca claude/... només es genera (queda a l'execució, a "Artifacts"): serveix per provar-lo abans de fusionar.
+# Cal activar-ho un cop: Settings > Pages > Source: GitHub Actions.
+name: Joc per al web
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Mirar els secrets
+    runs-on: ubuntu-latest
+    outputs:
+      hi-son: ${{ steps.mira.outputs.hi-son }}
+    steps:
+      - id: mira
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          falten=""
+          for s in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            [ -n "${!s}" ] || falten="$falten $s"
+          done
+          if [ -n "$falten" ]; then
+            echo "::warning::No es genera el joc. Falten aquests secrets:$falten"
+            echo "hi-son=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "hi-son=si" >> "$GITHUB_OUTPUT"
+          fi
+
+  construir:
+    name: Web
+    needs: secrets
+    if: needs.secrets.outputs.hi-son == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Fer lloc al disc
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          buildName: EstemTancats
+          versioning: None # la del projecte
+
+      - name: Mirar que hi és tot
+        run: |
+          sudo chown -R "$USER" build
+          test -f build/WebGL/EstemTancats/index.html
+          test -f build/WebGL/EstemTancats/manifest.webmanifest
+          ls -lh build/WebGL/EstemTancats build/WebGL/EstemTancats/Build
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: build/WebGL/EstemTancats
+          retention-days: 7
+
+  publicar:
+    name: Publicar a GitHub Pages
+    needs: construir
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - id: pagina
+        uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0

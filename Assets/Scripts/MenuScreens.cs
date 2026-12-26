@@ -204,8 +204,7 @@ public class MainMenuDecor : MonoBehaviour
                 Posa(play, 0f, -5f, 860f, 130f);
                 Posa(options, -220f, -145f, 420f, 120f);
                 Posa(codex, 220f, -145f, 420f, 120f);
-                // a l'iPhone les aplicacions no es tanquen soles
-                bool sortir = quit != null && Application.platform != RuntimePlatform.IPhonePlayer;
+                bool sortir = quit != null && Plataforma.PotSortir;
                 if (quit != null) quit.gameObject.SetActive(sortir);
                 Posa(rebost, sortir ? -220f : 0f, -280f, sortir ? 420f : 860f, 120f);
                 if (sortir) Posa(quit, 220f, -280f, 420f, 120f);

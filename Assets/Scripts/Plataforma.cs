@@ -14,6 +14,12 @@ public static class Plataforma
     // el joc corre en un telèfon o una tauleta
     public static bool Mobil => Application.isMobilePlatform;
 
+    // el joc corre en un navegador (la versió web, per a l'iPhone)
+    public static bool Web => Application.platform == RuntimePlatform.WebGLPlayer;
+
+    // ni a l'iPhone ni en una pàgina web les aplicacions no es tanquen soles
+    public static bool PotSortir => !Web && Application.platform != RuntimePlatform.IPhonePlayer;
+
     // es juga amb els controls a la pantalla (vegeu ControlsTactils)
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     public static bool Tactil => Mobil || Prova;
@@ -98,7 +104,7 @@ public static class Plataforma
     static void AplicaRendiment()
     {
         if (!Mobil) return;
-        Application.targetFrameRate = Fps30 ? 30 : 60;
+        Application.targetFrameRate = Fps30 ? 30 : Web ? -1 : 60; // al web, -1 = el ritme del navegador (el més fluid)
         // la configuració d'URP és la mateixa que a l'ordinador: aquí només es canvia a la memòria del telèfon
         // (a l'Editor no s'hi arriba mai, i el fitxer no es toca)
         UniversalRenderPipelineAsset urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
