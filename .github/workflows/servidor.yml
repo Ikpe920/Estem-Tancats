@@ -47,3 +47,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: wrangler deploy
+      - name: Provar el de veritat, amb l'adreça que fa servir el joc
+        run: |
+          adreca=$(sed -n 's/.*const string Servidor = "\([^"]*\)".*/\1/p' ../../Assets/Scripts/NetRelay.cs)
+          for i in 1 2 3 4 5 6; do
+            node prova.mjs "wss://$adreca" && exit 0
+            sleep 10
+          done
+          exit 1

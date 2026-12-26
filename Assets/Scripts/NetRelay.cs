@@ -16,7 +16,7 @@ using Mirror;
 // Les dades d'un jugador són paquets seguits de Mirror: [mida, 4 bytes][paquet].
 public class NetRelay : Transport
 {
-    const string Servidor = "pendent.invalid"; // PENDENT: l'adreça del servidor de sales, quan tingui el nom definitiu
+    const string Servidor = "estem-tancats.estemtancats.workers.dev"; // la mostra servidor.yml en pujar-lo
     public static string Url = "wss://" + Servidor;
 
     const byte Fet = 0, No = 1, Dades = 2, Entra = 3, Surt = 4, Viu = 9;
