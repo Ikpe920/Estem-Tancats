@@ -50,6 +50,7 @@ public class ActManager : MonoBehaviour
     public bool Overtime { get; private set; }
     public int OvertimeRooms { get; private set; }   // sales visitades fent hores extres
     private int overtimeStartWave;                    // la primera onada de les hores extres (la una)
+    public int OvertimeStartWave => overtimeStartWave;
     private int waveNow;                              // l'onada que s'està jugant
     private bool nightNow;
     private Color skyNow = Color.white, skyTarget = Color.white;

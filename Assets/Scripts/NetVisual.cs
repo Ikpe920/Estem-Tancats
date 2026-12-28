@@ -10,7 +10,12 @@ public class NetVisual : NetworkBehaviour
 {
     const byte Version = 1;
 
+    // els tolls dels caps que cremen o són de neu: el nom porta quin efecte fan
+    public const string PuddlePrefix = "TollCap:";
+
     NetRig rig;
+    string puddleFx;
+    float nextFx;
 
     void Awake()
     {
@@ -21,7 +26,15 @@ public class NetVisual : NetworkBehaviour
     void Update()
     {
         if (isServer) { if (rig.Poll()) SetDirty(); }
-        else rig.RetryPending();
+        else
+        {
+            rig.RetryPending();
+            if (puddleFx != null && Time.time >= nextFx)
+            {
+                nextFx = Time.time + 0.15f;
+                BossPuddle.Particles(puddleFx, transform.position, transform.localScale.x * 0.5f);
+            }
+        }
     }
 
     public override void OnSerialize(NetworkWriter w, bool initialState)
@@ -42,6 +55,7 @@ public class NetVisual : NetworkBehaviour
         if (initialState)
         {
             name = r.ReadString();
+            if (name.StartsWith(PuddlePrefix, System.StringComparison.Ordinal)) puddleFx = name.Substring(PuddlePrefix.Length);
             NetRig.ReadPose(r, transform);
         }
         rig.Read(r);

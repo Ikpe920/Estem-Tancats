@@ -276,6 +276,13 @@ public class BossManager : MonoBehaviour
             weakText.text = sp != null ? "<color=#FF9A40>PUNT FEBLE:</color> " + DamageKind.Name(boss.weakness) : "";
     }
 
+    // els caps que ara tenen barra (per a qui entra en línia a mitja partida)
+    public void ForEachTracked(System.Action<Enemy, string, Color> act)
+    {
+        foreach (var kv in tracked)
+            if (kv.Key != null && !kv.Key.IsDead) act(kv.Key, kv.Value.name, kv.Value.color);
+    }
+
     void UpdateExtras()
     {
         if (currentBoss == null || phaseMark == null) return;
@@ -284,6 +291,7 @@ public class BossManager : MonoBehaviour
             // ha entrat a la 2a fase: la marca s'encén de vermell i ho diu
             phase2Shown = true;
             phasePulse = 1.2f;
+            if (currentBoss.IsPuppet) AudioManager.SetBossPhase2(true); // el BossBrain només corre a l'amfitrió
             shake = 0.35f;
         }
         if (phase2Shown)

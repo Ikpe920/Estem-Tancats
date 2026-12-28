@@ -22,7 +22,7 @@ public enum FlowKind : byte
     ActTransition,  // a = la sala següent
     Overtime,       // a = la primera onada de les hores extres
     BossIntro,      // a = índex del cap (-1 = el Fantasma), b = 1 enfurismat, s = rètol
-    TrackBoss,      // netId, s = nom, a = color
+    TrackBoss,      // netId, s = nom, a = color, b = punt feble
     Chest,          // s = títol
     BossIntroSkip,  // l'amfitrió ha saltat (una part de) la presentació del cap
     HostDeciding,   // a = 1: l'amfitrió tria si continuen en mode infinit (els clients esperen); a = 0: ja ha triat
@@ -176,6 +176,17 @@ public static class NetGameState
     {
         if (conn == null || conn is LocalConnectionToClient) return;
         conn.Send(Build());
+        // si entra (o torna) a mitges: que ja es fan hores extres, i la barra dels caps que hi ha ara
+        WaveSpawner ws = WaveSpawner.Instance;
+        if (ws == null) return;
+        if (ws.actManager != null && ws.actManager.Overtime)
+            conn.Send(new FlowMsg { kind = FlowKind.Overtime, a = ws.actManager.OvertimeStartWave, b = ws.currentWave });
+        if (ws.bossManager != null)
+            ws.bossManager.ForEachTracked((e, name, color) =>
+            {
+                uint id = NetWorld.IdOf(e);
+                if (id != 0) conn.Send(new FlowMsg { kind = FlowKind.TrackBoss, a = PackColor(color), b = (int)e.weakness, s = name, netId = id });
+            });
     }
 
     // l'amfitrió anuncia un moment de la partida (sense xarxa no fa res)
@@ -242,7 +253,11 @@ public static class NetGameState
             case FlowKind.Overtime:
                 if (ws != null) ws.endless = true;
                 RunStats.endless = true;
-                if (act != null) act.StartOvertime(m.a);
+                if (act != null)
+                {
+                    act.StartOvertime(m.a);
+                    if (m.b > 0) act.OnWaveStarted(m.b); // qui entra a mitges: la llum i el rellotge d'ara
+                }
                 break;
             case FlowKind.BossIntro:
                 {
@@ -251,7 +266,7 @@ public static class NetGameState
                 }
                 break;
             case FlowKind.TrackBoss:
-                NetCombat.Run(TrackBossSoon(m.netId, m.s, (uint)m.a));
+                NetCombat.Run(TrackBossSoon(m.netId, m.s, (uint)m.a, (DmgKind)m.b));
                 break;
             case FlowKind.Chest:
                 if (Boons != null) Boons.OpenChestOnline(m.s);
@@ -275,7 +290,7 @@ public static class NetGameState
     }
 
     // el cap arriba per xarxa una mica després de l'avís: s'espera (fins a 5 s)
-    static IEnumerator TrackBossSoon(uint netId, string name, uint rgba)
+    static IEnumerator TrackBossSoon(uint netId, string name, uint rgba, DmgKind weakness)
     {
         Color color = new Color32((byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8), 255);
         float until = Time.unscaledTime + 5f;
@@ -285,6 +300,7 @@ public static class NetGameState
             WaveSpawner ws = WaveSpawner.Instance;
             if (e != null && ws != null && ws.bossManager != null)
             {
+                e.weakness = weakness; // abans de la barra: hi surt escrit
                 ws.bossManager.TrackBoss(e, name, color);
                 yield break;
             }

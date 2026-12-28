@@ -113,7 +113,18 @@ public static class Achievements
 
     static void OnKilled(Enemy e)
     {
-        if (e == null || SceneManager.GetActiveScene().name != SceneNames.Game || e.isBoss) return;
+        if (e == null || SceneManager.GetActiveScene().name != SceneNames.Game) return;
+        if (e.isBoss)
+        {
+            // a l'amfitrió ho diu el BossBrain; als clients no n'hi ha
+            if (e.IsPuppet)
+            {
+                NetEnemy ne = e.GetComponent<NetEnemy>();
+                OnBossKilled(e, ne != null && LastPlayerHit < ne.Born);
+                AudioManager.SetBossPhase2(false);
+            }
+            return;
+        }
         Unlock("kill1");
         int total = Stats.Get("kills");
         if (total >= 500) Unlock("kill500");
