@@ -78,6 +78,8 @@ public class BossManager : MonoBehaviour
         }
     }
 
+    const float FilaExtres = -56f; // on comença la fila de la fase i el punt feble, des de la barra
+
     void BuildExtras()
     {
         if (healthSlider.fillRect != null)
@@ -93,18 +95,20 @@ public class BossManager : MonoBehaviour
             phaseMark = m.GetComponent<Image>();
             phaseMark.raycastTarget = false;
 
-            phaseText = NewText(mrt, "2a FASE", 20f, new Vector2(0.5f, 0f), new Vector2(0f, -16f), new Vector2(160f, 26f), TextAlignmentOptions.Center);
         }
         if (barRt != null)
         {
-            // el punt feble, a la dreta de la barra: la icona i el nom
+            // a sota del nom (que és al mig i pot ser llarg): a l'esquerra, la fase; a la dreta, el punt feble
+            phaseText = NewText(barRt, "2a FASE", 22f, Vector2.zero, new Vector2(4f, FilaExtres - 22f), new Vector2(200f, 40f), TextAlignmentOptions.Left);
+            phaseText.name = "Fase";
+            phaseText.rectTransform.pivot = new Vector2(0f, 0.5f);
             GameObject ic = new GameObject("PuntFeble", typeof(RectTransform), typeof(Image));
             RectTransform irt = ic.GetComponent<RectTransform>();
             irt.SetParent(barRt, false);
             irt.anchorMin = irt.anchorMax = new Vector2(1f, 0f);
             irt.pivot = new Vector2(1f, 1f);
             irt.sizeDelta = new Vector2(44f, 44f);
-            irt.anchoredPosition = new Vector2(-4f, -14f);
+            irt.anchoredPosition = new Vector2(-4f, FilaExtres);
             weakIcon = ic.GetComponent<Image>();
             weakIcon.preserveAspect = true;
             weakIcon.raycastTarget = false;
@@ -226,12 +230,12 @@ public class BossManager : MonoBehaviour
         {
             bar2 = Instantiate(healthBarRoot, healthBarRoot.transform.parent);
             bar2.name = "BossHealthBar2";
-            // la còpia no porta el punt feble del primer cap (el seu es posa a sota)
+            // la còpia no porta el punt feble ni la fase del primer cap
             foreach (Transform t in bar2.GetComponentsInChildren<Transform>(true))
-                if (t != null && t.name == "PuntFeble") Destroy(t.gameObject);
+                if (t != null && (t.name == "PuntFeble" || t.name == "Fase")) Destroy(t.gameObject);
             RectTransform r1 = healthBarRoot.GetComponent<RectTransform>();
             RectTransform r2 = bar2.GetComponent<RectTransform>();
-            if (r1 != null && r2 != null) r2.anchoredPosition = r1.anchoredPosition + new Vector2(0f, -r1.sizeDelta.y - 70f);
+            if (r1 != null && r2 != null) r2.anchoredPosition = r1.anchoredPosition + new Vector2(0f, -r1.sizeDelta.y - 115f);
             slider2 = bar2.GetComponentInChildren<Slider>(true);
             foreach (TextMeshProUGUI t in bar2.GetComponentsInChildren<TextMeshProUGUI>(true))
                 if (healthBarName != null && t.name == healthBarName.name) { name2 = t; break; }
@@ -276,6 +280,13 @@ public class BossManager : MonoBehaviour
             weakText.text = sp != null ? "<color=#FF9A40>PUNT FEBLE:</color> " + DamageKind.Name(boss.weakness) : "";
     }
 
+    // els caps que ara tenen barra (per a qui entra en línia a mitja partida)
+    public void ForEachTracked(System.Action<Enemy, string, Color> act)
+    {
+        foreach (var kv in tracked)
+            if (kv.Key != null && !kv.Key.IsDead) act(kv.Key, kv.Value.name, kv.Value.color);
+    }
+
     void UpdateExtras()
     {
         if (currentBoss == null || phaseMark == null) return;
@@ -284,6 +295,7 @@ public class BossManager : MonoBehaviour
             // ha entrat a la 2a fase: la marca s'encén de vermell i ho diu
             phase2Shown = true;
             phasePulse = 1.2f;
+            if (currentBoss.IsPuppet) AudioManager.SetBossPhase2(true); // el BossBrain només corre a l'amfitrió
             shake = 0.35f;
         }
         if (phase2Shown)

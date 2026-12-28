@@ -262,7 +262,7 @@ public class BossPuddle : MonoBehaviour
     public static BossPuddle Spawn(Vector2 pos, float radius, float life, Sprite sprite, Color color,
                                    float slow, string text, bool hurts = false, string fx = null)
     {
-        GameObject go = new GameObject("TollCap");
+        GameObject go = new GameObject(string.IsNullOrEmpty(fx) ? "TollCap" : NetVisual.PuddlePrefix + fx);
         go.transform.position = pos;
         go.transform.localScale = Vector3.one * radius * 2f;
         go.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
@@ -288,6 +288,15 @@ public class BossPuddle : MonoBehaviour
         return p;
     }
 
+    // les flametes o la neu del toll (en línia, cada client es fa les seves: NetVisual)
+    public static void Particles(string fx, Vector2 pos, float radius)
+    {
+        if (fx == "foc" && Random.value < 0.6f)
+            Fx.Flames(pos + Random.insideUnitCircle * radius * 0.6f, radius * 0.4f, 0.4f);
+        else if (fx == "neu" && Random.value < 0.3f)
+            Fx.Snowflake(pos + Random.insideUnitCircle * radius);
+    }
+
     bool Inside(Vector2 q)
     {
         Vector2 d = q - (Vector2)transform.position;
@@ -308,10 +317,7 @@ public class BossPuddle : MonoBehaviour
         if (Time.time < nextTick) return;
         nextTick = Time.time + 0.15f;
 
-        if (fx == "foc" && Random.value < 0.6f)
-            Fx.Flames((Vector2)transform.position + Random.insideUnitCircle * radius * 0.6f, radius * 0.4f, 0.4f);
-        else if (fx == "neu" && Random.value < 0.3f)
-            Fx.Snowflake((Vector2)transform.position + Random.insideUnitCircle * radius);
+        Particles(fx, transform.position, radius);
 
         // cooperatiu: cada jugador dret que trepitja el toll (frenat i mal, cadascú el seu)
         IReadOnlyList<PlayerHealth> all = PlayerRef.All;

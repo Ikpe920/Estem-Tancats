@@ -16,11 +16,24 @@ public class NetEnemy : NetworkBehaviour
     int lastHealth = int.MinValue, lastMax;
     bool lastDead;
 
+    // client: quan ha aparegut (per a la medalla de vèncer un cap sense que et toquin)
+    public float Born { get; private set; }
+
+    // client: el cos d'un cap. Quan s'amaga no hi és (ni s'hi topa ni rep trets), i mentre carrega no empeny:
+    // el cop i l'empenta els decideix l'amfitrió
+    const float ChargeSpeed = 9f, ChargeGrace = 0.4f; // els caps caminen a 2-4; la càrrega va a 17
+    Collider2D body;
+    SpriteRenderer look;
+    Vector2 lastPos;
+    float passUntil;
+    bool passing;
+
     void Awake()
     {
         enemy = GetComponent<Enemy>();
         rig = new NetRig(transform);
         syncInterval = 0f; // el ritme el posa NetRig.Poll
+        Born = Time.time;
     }
 
     void Update()
@@ -32,7 +45,29 @@ public class NetEnemy : NetworkBehaviour
             if (enemy.CurrentHealth != lastHealth || enemy.MaxHealth != lastMax || enemy.IsDead != lastDead) dirty = true;
             if (dirty) SetDirty();
         }
-        else rig.RetryPending();
+        else
+        {
+            rig.RetryPending();
+            if (enemy != null && enemy.isBoss) BossBody();
+        }
+    }
+
+    void BossBody()
+    {
+        if (body == null) { body = GetComponent<Collider2D>(); lastPos = transform.position; }
+        if (look == null) look = GetComponent<SpriteRenderer>();
+        if (body == null) return;
+        if (look != null && body.enabled != look.enabled) body.enabled = look.enabled;
+
+        Vector2 pos = transform.position;
+        if (Time.deltaTime > 0f && (pos - lastPos).magnitude > ChargeSpeed * Time.deltaTime) passUntil = Time.time + ChargeGrace;
+        lastPos = pos;
+        bool pass = Time.time < passUntil;
+        if (pass == passing) return;
+        PlayerHealth me = PlayerRef.Health;
+        if (me == null || !me.TryGetComponent(out Collider2D c)) return;
+        passing = pass;
+        Physics2D.IgnoreCollision(body, c, pass);
     }
 
     public override void OnSerialize(NetworkWriter w, bool initialState)

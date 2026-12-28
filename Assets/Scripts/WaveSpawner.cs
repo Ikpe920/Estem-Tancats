@@ -897,7 +897,7 @@ public class WaveSpawner : MonoBehaviour
         float until = Time.unscaledTime + 3f;
         while (e != null && NetWorld.IdOf(e) == 0 && Time.unscaledTime < until) yield return null;
         if (e != null && NetWorld.IdOf(e) != 0)
-            NetGameState.Flow(FlowKind.TrackBoss, NetGameState.PackColor(color), 0, bossName, NetWorld.IdOf(e));
+            NetGameState.Flow(FlowKind.TrackBoss, NetGameState.PackColor(color), (int)e.weakness, bossName, NetWorld.IdOf(e));
     }
 
     IEnumerator GhostFight()
