@@ -204,6 +204,8 @@ public class ActManager : MonoBehaviour
     // L'amfitrió avisa quan salta el cartell mut i quan acaba la seqüència; els clients tanquen la seva
     // en aquell moment (encara que hagin carregat més tard). Els clients no aturen el joc pels cartells.
     int titleSeq;
+    // l'última seqüència que ja s'ha acabat (-1: encara cap): qui entra a mitja partida no l'ha de veure
+    public int TitlesDone => PausedForTitle || changingAct ? titleSeq - 1 : titleSeq;
     static int remoteTitleEnd = -1, remoteIntertitleSkip = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -258,6 +260,7 @@ public class ActManager : MonoBehaviour
 
         if (pauses && !wasPaused) Time.timeScale = 1f;
         if (pauses) PausedForTitle = false;
+        if (Overtime) skyNow = Color.white; // qui entra fent hores extres: la llum de l'hora, que el fos ha trepitjat (Update l'hi torna a posar)
         NetGameState.Flow(FlowKind.TitleEnd, seq); // en línia: els clients tanquen els seus cartells
     }
 

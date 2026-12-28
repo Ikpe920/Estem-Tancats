@@ -176,9 +176,11 @@ public static class NetGameState
     {
         if (conn == null || conn is LocalConnectionToClient) return;
         conn.Send(Build());
-        // si entra (o torna) a mitges: que ja es fan hores extres, i la barra dels caps que hi ha ara
+        // si entra (o torna) a mitges: sense els cartells que ja han passat, que ja es fan hores extres,
+        // i la barra dels caps que hi ha ara
         WaveSpawner ws = WaveSpawner.Instance;
         if (ws == null) return;
+        if (ws.InWave && ws.actManager != null) conn.Send(new FlowMsg { kind = FlowKind.TitleEnd, a = ws.actManager.TitlesDone });
         if (ws.actManager != null && ws.actManager.Overtime)
             conn.Send(new FlowMsg { kind = FlowKind.Overtime, a = ws.actManager.OvertimeStartWave, b = ws.currentWave });
         if (ws.bossManager != null)
