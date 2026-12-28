@@ -494,7 +494,7 @@ public partial class BoonManager
         tagFrame.raycastTarget = false;
         Image tagFace = Box(tagRt, "Fons", tagCol, Vector2.zero, Vector2.one,
             new Vector2(u * 0.5f, u * 0.5f), new Vector2(-u * 0.5f, -u * 0.5f));
-        Label(tagFace.rectTransform, tag, tagSize, TextAlignmentOptions.Center, Paper, true, false);
+        Label(tagFace.rectTransform, tag, tagSize, TextAlignmentOptions.Center, Paper, true, false).textWrappingMode = TextWrappingModes.NoWrap; // en una sola línia
 
         // a baix de la capçalera: la raresa (i si la carta és brillant)
         if (showRarity && (rarity != Rarity.Comu || shiny.Contains(boon)))
@@ -507,7 +507,7 @@ public partial class BoonManager
             rFrame.raycastTarget = false;
             Image rFace = Box(rRt, "Fons", shiny.Contains(boon) ? new Color(0.85f, 0.65f, 0.1f) : Color.Lerp(RarityColor(rarity), Color.black, 0.25f), Vector2.zero, Vector2.one,
                 new Vector2(u * 0.5f, u * 0.5f), new Vector2(-u * 0.5f, -u * 0.5f));
-            Label(rFace.rectTransform, rtxt, tagSize, TextAlignmentOptions.Center, Paper, true, false);
+            Label(rFace.rectTransform, rtxt, tagSize, TextAlignmentOptions.Center, Paper, true, false).textWrappingMode = TextWrappingModes.NoWrap; // en una sola línia
         }
 
         // a dalt a la dreta: NOU, o el nivell al qual el pujaràs

@@ -14,6 +14,7 @@ public class ProvaWebTemporal : MonoBehaviour
     static Enemy Cap() { foreach (Enemy e in Enemy.All) if (e != null && e.isBoss && !e.isDecoy && !e.IsDead) return e; return null; }
 
     public void Cors() { PlayerHealth.GodMode = true; }
+    public void Mortal() { PlayerHealth.GodMode = false; if (PlayerRef.Health != null) PlayerRef.Health.GrantInvulnerability(60f); }
     public void Onada(string n) { Debug.Log("ESTAT salt=" + WaveSpawner.Instance.DebugJumpToWave(int.Parse(n))); }
     public void Vida(string pct) { Enemy e = Cap(); if (e != null) e.NetApply(Mathf.Max(1, e.MaxHealth * int.Parse(pct) / 100), e.MaxHealth, false); }
     public void Mata() { foreach (Enemy e in new List<Enemy>(Enemy.All)) if (e != null && !e.IsPuppet) { e.hitFilter = null; DamageKind.Hit(e, 9999999, e.weakness == DmgKind.None ? DmgKind.Fire : e.weakness, true); } }
